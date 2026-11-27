@@ -1,0 +1,992 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Taylor expansions</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mathlive/dist/mathlive.min.js"></script>
+<style>
+:root{--bg:#fafaf7;--fg:#1d1d1b;--mut:#8a8a85;--line:#d9d9d2;--acc:#2a6fdb;--bad:#c23b3b;--cell:#fff;--lead:#e8f0fe}
+@media (prefers-color-scheme:dark){:root{--bg:#1b1c1e;--fg:#e8e8e4;--mut:#8d8f93;--line:#3a3c40;--acc:#7fb0ff;--bad:#ff8a8a;--cell:#232427;--lead:#26354f}}
+*{box-sizing:border-box}
+body{margin:0;padding:20px;background:var(--bg);color:var(--fg);font:15px/1.4 system-ui,sans-serif}
+header{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
+h1{font-size:18px;margin:0 8px 0 0;font-weight:600}
+.sp{flex:1}
+button,select{font:inherit;color:var(--fg);background:var(--cell);border:1px solid var(--line);border-radius:6px;padding:3px 10px;cursor:pointer}
+button:hover:not(:disabled){border-color:var(--acc)}
+button:disabled{opacity:.35;cursor:default}
+.wrap{overflow-x:auto}
+table{border-collapse:collapse;background:var(--cell)}
+th,td{border:1px solid var(--line);padding:6px 12px;text-align:center;vertical-align:middle;min-width:92px;height:54px}
+th{font-weight:500;color:var(--mut);height:auto;padding:5px 12px}
+td.ctl,th.ctl{text-align:left;min-width:380px;max-width:460px}
+.rowhead{display:flex;align-items:center;gap:6px}
+.rowhead math-field{flex:1;min-width:150px;font-size:19px;border:1px solid var(--line);border-radius:6px;background:var(--bg);padding:2px 6px}
+math-field::part(menu-toggle),math-field::part(virtual-keyboard-toggle){display:none}
+.btns{display:flex;gap:3px}
+.btns button{padding:2px 8px;min-width:28px}
+.sg{min-width:30px;font-weight:700;color:var(--acc)}
+.err{color:var(--bad);font-size:12.5px;margin-top:3px}
+td.zero{color:var(--mut)}
+td.cancel{color:var(--bad);text-decoration:line-through;text-decoration-thickness:1.5px}
+#degbox{display:inline-flex;align-items:center;gap:6px}
+#step{width:4.6em;font:inherit;color:var(--fg);background:var(--cell);border:1px solid var(--line);border-radius:6px;padding:3px 7px;text-align:center}
+#step.bad{border-color:var(--bad);color:var(--bad)}
+#degval{display:inline-block;min-width:2.6em;text-align:center;font-weight:600;padding:3px 10px;border:1px solid var(--line);border-radius:6px;background:var(--cell)}
+.pop{position:fixed;z-index:50;width:600px;height:430px;min-width:300px;min-height:160px;max-width:96vw;max-height:92vh;resize:both;overflow:hidden;display:flex;flex-direction:column;background:var(--cell);border:1px solid var(--acc);border-radius:10px;box-shadow:0 10px 36px rgba(0,0,0,.28)}
+.pophead{display:flex;align-items:center;gap:8px;padding:7px 10px;cursor:move;background:var(--lead);border-bottom:1px solid var(--line);user-select:none;touch-action:none}
+.poptitle{flex:1;overflow:hidden;white-space:nowrap}
+.popbody{flex:1;overflow:auto;padding:8px 14px 14px}
+.st-text{color:var(--mut);font-size:13px;margin:12px 0 3px}
+.st-tex.hlrow{border-radius:4px}
+.st-tex.hlrow:hover{background:color-mix(in srgb,var(--lead) 60%,transparent)}
+.st-tex{margin:3px 0;overflow-x:auto;overflow-y:hidden;padding:2px 0}
+details{margin:6px 0 6px 4px;border-left:2px solid var(--line);padding-left:10px}
+summary{cursor:pointer;color:var(--acc);font-size:13px}
+tr.sum td{border-top:2px solid var(--fg);font-weight:500}
+tr.sum td.lead{background:var(--lead)}
+#summary{margin:16px 2px 4px;font-size:1.1em;min-height:30px}
+.hint{color:var(--mut);font-size:13px;max-width:780px}
+#addrow{margin-top:10px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Taylor expansions</h1>
+  <label>variable <select id="var"></select></label>
+  <label title="degree increment: 1, 1/2, 1/3 … (use 1/2 for √x, 1/3 for ∛x)">step <input id="step" value="1" size="5" spellcheck="false"></label>
+  <span class="sp"></span>
+  <span id="degbox"><button id="allm" title="one degree less in every row">− all</button><span id="degval" title="current expansion degree">3</span><button id="allp" title="one degree more in every row">+ all</button></span>
+  <button id="ex">Example</button>
+  <button id="clr">Clear</button>
+</header>
+<div class="wrap">
+  <table id="grid"><thead><tr id="head"></tr></thead><tbody id="body"></tbody></table>
+</div>
+<button id="addrow">+ term</button>
+<div id="summary"></div>
+<p class="hint">Type one term per row (e.g. <i>sin 2t</i>, <i>e^(2x)</i>, <i>ln(1+sin x)</i>, <i>sin²x</i>, <i>x cos x</i>, <i>e^x arctan x</i>, <i>(sin x − x)/x³</i>). The ± chip sets the sign of the row in Σ. − all / + all set the expansion degree for every row (the number between them). ⋯ opens a draggable popup with the steps that give the row’s expansion (composition, product, quotient or sum), truncated at the current degree. Red struck-through cells cancel in Σ; the shaded cell is the leading term. The <i>step</i> field sets the degree increment (1/q only): use 1/2 for √x, 1/3 for ∛x, 1/6 to mix both; − all / + all then move by one step.</p>
+
+<script>
+// ==ENGINE START==
+const CAP=28; let MAXDEG=12, QS=1;
+const babs=a=>a<0n?-a:a;
+const bgcd=(a,b)=>{a=babs(a);b=babs(b);while(b){[a,b]=[b,a%b]}return a};
+class Q{
+  constructor(n,d=1n){ if(d===0n) throw new Error('Division by zero'); if(d<0n){n=-n;d=-d} const g=bgcd(n,d)||1n; this.n=n/g; this.d=d/g; }
+  add(o){return new Q(this.n*o.d+o.n*this.d,this.d*o.d)}
+  sub(o){return new Q(this.n*o.d-o.n*this.d,this.d*o.d)}
+  mul(o){return new Q(this.n*o.n,this.d*o.d)}
+  div(o){return new Q(this.n*o.d,this.d*o.n)}
+  neg(){return new Q(-this.n,this.d)}
+  isZero(){return this.n===0n}
+  isInt(){return this.d===1n}
+}
+const q0=new Q(0n), q1=new Q(1n), qi=n=>new Q(BigInt(n));
+
+// Laurent series: powers lo..prec-1 known, coefficients in c
+function mk(lo,c,prec){ prec=Math.min(prec,CAP); if(prec<lo) prec=lo; const n=prec-lo; const a=c.slice(0,n); while(a.length<n)a.push(q0); return {lo,c:a,prec}; }
+const coef=(s,p)=>p<s.lo?q0:(p>=s.prec?null:s.c[p-s.lo]);
+function val(s){ for(let i=0;i<s.c.length;i++) if(!s.c[i].isZero()) return s.lo+i; return s.prec; }
+const constS=q=>mk(0,[q],CAP);
+let X=mk(0,[q0,q1],CAP);
+function setStep(q){ QS=q; MAXDEG=Math.min(24,12*q); X=mk(0,Array(q).fill(q0).concat([q1]),CAP); }
+function add(a,b){ const lo=Math.min(a.lo,b.lo), prec=Math.min(a.prec,b.prec); const c=[]; for(let p=lo;p<prec;p++) c.push(coef(a,p).add(coef(b,p))); return mk(lo,c,prec); }
+const scaleQ=(a,q)=>mk(a.lo,a.c.map(x=>x.mul(q)),a.prec);
+const neg=a=>scaleQ(a,qi(-1));
+function mul(a,b){
+  const va=val(a), vb=val(b);
+  const prec=Math.min(a.prec+vb,b.prec+va,CAP);
+  const lo=a.lo+b.lo;
+  const n=Math.max(0,prec-lo);
+  const c=[]; for(let i=0;i<n;i++)c.push(q0);
+  for(let i=0;i<a.c.length;i++){
+    if(a.c[i].isZero())continue;
+    for(let j=0;j<b.c.length;j++){
+      const k=i+j; if(k>=n)break;
+      if(b.c[j].isZero())continue;
+      c[k]=c[k].add(a.c[i].mul(b.c[j]));
+    }
+  }
+  return mk(lo,c,prec);
+}
+function inv(a){
+  const v=val(a);
+  if(v>=a.prec) throw new Error('Division by zero');
+  const m=a.prec-v;
+  const u=[]; for(let k=0;k<m;k++)u.push(coef(a,v+k));
+  const i0=q1.div(u[0]); const b=[i0];
+  for(let k=1;k<m;k++){ let s=q0; for(let j=1;j<=k;j++) s=s.add(u[j].mul(b[k-j])); b.push(s.mul(i0).neg()); }
+  return mk(-v,b,-v+m);
+}
+const div=(a,b)=>mul(a,inv(b));
+function powInt(a,n){
+  if(n<0) return powInt(inv(a),-n);
+  let r=constS(q1), b=a;
+  while(n>0){ if(n&1) r=mul(r,b); n>>=1; if(n) b=mul(b,b); }
+  return r;
+}
+
+const fact=[1n]; for(let i=1;i<=2*CAP+5;i++) fact.push(fact[i-1]*BigInt(i));
+const binomC=(n,k)=>fact[n]/(fact[k]*fact[n-k]);
+const coefCache={};
+function coefs(kind){
+  if(coefCache[kind]) return coefCache[kind];
+  const c=[];
+  for(let k=0;k<CAP;k++){
+    let v=q0;
+    switch(kind){
+      case 'exp': v=new Q(1n,fact[k]); break;
+      case 'sin': if(k%2) v=new Q((((k-1)/2)%2?-1n:1n),fact[k]); break;
+      case 'cos': if(k%2===0) v=new Q(((k/2)%2?-1n:1n),fact[k]); break;
+      case 'sinh': if(k%2) v=new Q(1n,fact[k]); break;
+      case 'cosh': if(k%2===0) v=new Q(1n,fact[k]); break;
+      case 'arctan': if(k%2) v=new Q((((k-1)/2)%2?-1n:1n),BigInt(k)); break;
+      case 'arctanh': if(k%2) v=new Q(1n,BigInt(k)); break;
+      case 'arcsin': if(k%2){const m=(k-1)/2; v=new Q(binomC(2*m,m),(4n**BigInt(m))*BigInt(k));} break;
+      case 'arcsinh': if(k%2){const m=(k-1)/2; v=new Q((m%2?-1n:1n)*binomC(2*m,m),(4n**BigInt(m))*BigInt(k));} break;
+      case 'ln1p': if(k>=1) v=new Q(k%2?1n:-1n,BigInt(k)); break;
+    }
+    c.push(v);
+  }
+  return coefCache[kind]=c;
+}
+// sum_k cs[k] u^k, u must vanish at 0
+function compose(cs,u){
+  const v=val(u);
+  if(v<1) throw new Error('internal: argument must vanish at 0');
+  const K=Math.min(CAP-1,Math.floor((CAP-1)/v));
+  let r=constS(cs[K]);
+  for(let k=K-1;k>=0;k--) r=add(constS(cs[k]),mul(u,r));
+  return r;
+}
+function needVanish(s,name){
+  const v=val(s);
+  if(v<0) throw new Error(name+': argument is singular at 0');
+  if(v<1) throw new Error(name+': argument must vanish at 0 (a non-zero constant term would give constants like sin(1) that are not supported)');
+}
+function iroot(n,k){
+  if(n<2n) return n;
+  const K=BigInt(k); let lo=0n, hi=1n;
+  while(hi**K<=n) hi*=2n;
+  while(lo<hi-1n){ const mid=(lo+hi)/2n; if(mid**K<=n) lo=mid; else hi=mid; }
+  return lo;
+}
+function ratPow(c,al){
+  if(c.n===c.d) return q1;
+  const q=Number(al.d), p=al.n;
+  const rn=iroot(c.n,q), rd=iroot(c.d,q);
+  if(rn**BigInt(q)!==c.n||rd**BigInt(q)!==c.d) throw new Error('constant term raised to a fractional power is irrational');
+  const pa=babs(p); if(pa>60n) throw new Error('exponent too large');
+  const r=new Q(rn,rd); let res=q1; for(let i=0n;i<pa;i++)res=res.mul(r);
+  return p<0n?q1.div(res):res;
+}
+function powAlpha(s,al){
+  const v0=val(s);
+  if(v0>=s.prec) throw new Error('fractional power of 0');
+  if(v0!==0){
+    // base = t^v0 * unit  ->  t^(v0*al) * unit^al ; needs v0*al integer (in units of the step)
+    const m=al.mul(qi(v0));
+    if(!m.isInt()){
+      const e=al.mul(new Q(BigInt(v0),BigInt(QS)));
+      throw new Error('fractional exponent '+e.n+'/'+e.d+' needs a finer step: set step to 1/'+e.d+' (or finer)');
+    }
+    const unit=mk(0,s.c.slice(v0-s.lo),s.prec-v0);
+    const r=powAlpha(unit,al); const mm=Number(m.n);
+    return mk(r.lo+mm,r.c,r.prec+mm);
+  }
+  const c=coef(s,0);
+  if(c.n<0n) throw new Error('fractional power: base must be positive at 0');
+  const r=ratPow(c,al);
+  const w=add(scaleQ(s,q1.div(c)),constS(qi(-1)));
+  const bc=[q1]; for(let k=1;k<CAP;k++) bc.push(bc[k-1].mul(al.sub(qi(k-1))).div(qi(k)));
+  return scaleQ(compose(bc,w),r);
+}
+function applyFn(name,s){
+  const simple={sin:1,cos:1,sinh:1,cosh:1,arctan:1,arcsin:1,arctanh:1,arcsinh:1,exp:1};
+  if(simple[name]){ needVanish(s,name); return compose(coefs(name),s); }
+  switch(name){
+    case 'tan': return div(applyFn('sin',s),applyFn('cos',s));
+    case 'tanh': return div(applyFn('sinh',s),applyFn('cosh',s));
+    case 'cot': return div(applyFn('cos',s),applyFn('sin',s));
+    case 'sec': return inv(applyFn('cos',s));
+    case 'csc': return inv(applyFn('sin',s));
+    case 'ln': {
+      if(val(s)!==0||!coef(s,0).sub(q1).isZero()) throw new Error('ln: argument must equal 1 at 0, i.e. ln(1+…)');
+      return compose(coefs('ln1p'),add(s,constS(qi(-1))));
+    }
+    case 'arccos': throw new Error('arccos involves π (not supported); use arcsin');
+  }
+  throw new Error('Unknown function '+name);
+}
+
+// ---------- parser (LaTeX from MathLive) ----------
+const FUNCALIAS={sin:'sin',cos:'cos',tan:'tan',cot:'cot',sec:'sec',csc:'csc',sinh:'sinh',cosh:'cosh',tanh:'tanh',
+  arcsin:'arcsin',arccos:'arccos',arctan:'arctan',arctanh:'arctanh',arcsinh:'arcsinh',arsinh:'arcsinh',artanh:'arctanh',
+  ln:'ln',log:'ln',exp:'exp'};
+function tokenize(s){
+  s=s.replace(/\{,\}/g,'.');
+  const out=[]; let i=0;
+  while(i<s.length){
+    const ch=s[i];
+    if(/\s/.test(ch)){i++;continue}
+    if(ch==='\\'){
+      const nx=s[i+1];
+      if(nx&&/[,;:! ]/.test(nx)){i+=2;continue}
+      if(nx&&/[{}]/.test(nx)){out.push({k:'op',v:nx});i+=2;continue}
+      let j=i+1; while(j<s.length&&/[a-zA-Z]/.test(s[j]))j++;
+      const name=s.slice(i+1,j); i=j;
+      if(name==='left'||name==='right'){ if(s[i]==='.')i++; continue }
+      if(name==='lparen'){out.push({k:'op',v:'('});continue}
+      if(name==='rparen'){out.push({k:'op',v:')'});continue}
+      if(name==='cdot'||name==='times'){out.push({k:'op',v:'*'});continue}
+      if(name==='div'){out.push({k:'op',v:'/'});continue}
+      out.push({k:'cmd',v:name}); continue;
+    }
+    if(/[0-9.]/.test(ch)){let j=i; while(j<s.length&&/[0-9.]/.test(s[j]))j++; out.push({k:'num',v:s.slice(i,j)}); i=j; continue}
+    if(/[a-zA-Z]/.test(ch)){out.push({k:'id',v:ch});i++;continue}
+    out.push({k:'op',v:ch}); i++;
+  }
+  return out;
+}
+function parseQ(str){
+  if(!/^\d*\.?\d*$/.test(str)||str==='.') throw new Error('Bad number '+str);
+  const [a,b='']=str.split('.');
+  return new Q(BigInt((a||'0')+b),10n**BigInt(b.length));
+}
+function parse(latex,VAR){
+  const T=tokenize(latex); let p=0;
+  const isOp=v=>T[p]&&T[p].k==='op'&&T[p].v===v;
+  const isCmd=v=>T[p]&&T[p].k==='cmd'&&T[p].v===v;
+  const expect=v=>{ if(!isOp(v)) throw new Error('Expected '+v); p++; };
+  const isFuncTok=()=>T[p]&&T[p].k==='cmd'&&(FUNCALIAS[T[p].v]||T[p].v==='operatorname');
+  const startsFactor=()=>{
+    const t=T[p]; if(!t) return false;
+    if(t.k==='num'||t.k==='id') return true;
+    if(t.k==='op') return t.v==='(';
+    return ['frac','dfrac','tfrac','sqrt','exponentialE','mathrm','operatorname','pi'].includes(t.v)||!!FUNCALIAS[t.v];
+  };
+  const one=n=>({t:'num',v:qi(n)});
+  function parseExpr(){
+    let a=parseTerm();
+    for(;;){
+      if(isOp('+')){p++;a={t:'add',a,b:parseTerm()}}
+      else if(isOp('-')){p++;a={t:'sub',a,b:parseTerm()}}
+      else break;
+    }
+    return a;
+  }
+  function parseTerm(){
+    let a=parseUnary();
+    for(;;){
+      if(isOp('*')){p++;a={t:'mul',a,b:parseUnary()}}
+      else if(isOp('/')){p++;a={t:'div',a,b:parseUnary()}}
+      else if(startsFactor()){a={t:'mul',a,b:parsePower()}}
+      else break;
+    }
+    return a;
+  }
+  function parseUnary(){
+    if(isOp('-')){p++;return {t:'neg',a:parseUnary()}}
+    if(isOp('+')){p++;return parseUnary()}
+    return parsePower();
+  }
+  function parseExpOperand(){
+    if(isOp('{')){p++;const e=parseExpr();expect('}');return e}
+    if(isOp('-')){p++;return {t:'neg',a:parseAtom()}}
+    return parseAtom();
+  }
+  function parsePower(){
+    const base=parseAtom();
+    if(isOp('^')){p++;return {t:'pow',a:base,b:parseExpOperand()}}
+    return base;
+  }
+  function group(){expect('{');const e=parseExpr();expect('}');return e}
+  function braceName(){
+    expect('{'); let s='';
+    while(T[p]&&!isOp('}')){ s+=T[p].v; p++; }
+    expect('}'); return s;
+  }
+  function parseFnArg(){
+    if(isOp('(')) return parseAtom();
+    if(isOp('-')){p++;return {t:'neg',a:parseFnArg()}}
+    let a=parsePower();
+    while(startsFactor()&&!isFuncTok()) a={t:'mul',a,b:parsePower()};
+    return a;
+  }
+  function parseFn(name){
+    let ex=null;
+    if(isOp('^')){p++;ex=parseExpOperand();}
+    const arg=parseFnArg();
+    let node={t:'fn',name,a:arg};
+    if(ex){
+      const c=constVal(ex);
+      if(c&&c.n===-1n&&c.d===1n&&(name==='sin'||name==='tan')) return {t:'fn',name:name==='sin'?'arcsin':'arctan',a:arg};
+      node={t:'pow',a:node,b:ex};
+    }
+    return node;
+  }
+  function parseAtom(){
+    const tk=T[p];
+    if(!tk) throw new Error('Incomplete expression');
+    if(tk.k==='num'){p++;return {t:'num',v:parseQ(tk.v)}}
+    if(tk.k==='id'){
+      p++;
+      if(tk.v==='e') return {t:'e'};
+      if(tk.v===VAR) return {t:'var'};
+      throw new Error('Unknown symbol '+tk.v+' (variable is '+VAR+')');
+    }
+    if(tk.k==='op'){
+      if(tk.v==='('){p++;const e=parseExpr();expect(')');return e}
+      if(tk.v==='{'){p++;const e=parseExpr();expect('}');return e}
+      throw new Error('Unexpected '+tk.v);
+    }
+    const c=tk.v; p++;
+    if(c==='frac'||c==='dfrac'||c==='tfrac'){const a=group(),b=group();return {t:'div',a,b}}
+    if(c==='sqrt'){
+      let n=one(2);
+      if(isOp('[')){p++;n=parseExpr();expect(']')}
+      const a=isOp('{')?group():parseAtom();
+      return {t:'pow',a,b:{t:'div',a:one(1),b:n}};
+    }
+    if(c==='exponentialE') return {t:'e'};
+    if(c==='mathrm'){const nm=braceName(); if(nm==='e') return {t:'e'}; throw new Error('Unsupported \\mathrm{'+nm+'}')}
+    if(c==='operatorname'){const nm=braceName(); if(FUNCALIAS[nm]) return parseFn(FUNCALIAS[nm]); throw new Error('Unknown function '+nm)}
+    if(c==='pi') throw new Error('π is not supported');
+    if(FUNCALIAS[c]) return parseFn(FUNCALIAS[c]);
+    throw new Error('Unsupported command \\'+c);
+  }
+  if(!T.length) throw new Error('Empty');
+  const ast=parseExpr();
+  if(p<T.length) throw new Error('Unexpected '+T[p].v);
+  return ast;
+}
+function constVal(n){
+  switch(n.t){
+    case 'num': return n.v;
+    case 'neg': {const a=constVal(n.a); return a&&a.neg()}
+    case 'add': {const a=constVal(n.a),b=constVal(n.b); return a&&b&&a.add(b)}
+    case 'sub': {const a=constVal(n.a),b=constVal(n.b); return a&&b&&a.sub(b)}
+    case 'mul': {const a=constVal(n.a),b=constVal(n.b); return a&&b&&a.mul(b)}
+    case 'div': {const a=constVal(n.a),b=constVal(n.b); return a&&b&&!b.isZero()?a.div(b):null}
+    case 'pow': {
+      const a=constVal(n.a),b=constVal(n.b);
+      if(!a||!b||!b.isInt()||babs(b.n)>60n||(a.isZero()&&b.n<0n)) return null;
+      let r=q1; for(let i=0n;i<babs(b.n);i++) r=r.mul(a);
+      return b.n<0n?q1.div(r):r;
+    }
+  }
+  return null;
+}
+function evalPow(n){
+  if(n.a.t==='e') return applyFn('exp',evalAst(n.b));
+  const cq=constVal(n.b);
+  if(cq===null) throw new Error('variable exponents are supported only with base e');
+  const base=evalAst(n.a);
+  if(cq.isInt()){
+    if(babs(cq.n)>200n) throw new Error('exponent too large');
+    return powInt(base,Number(cq.n));
+  }
+  return powAlpha(base,cq);
+}
+function evalAst(n){
+  switch(n.t){
+    case 'num': return constS(n.v);
+    case 'var': return X;
+    case 'e': throw new Error('the constant e alone is irrational (not supported); use e^(…)');
+    case 'neg': return neg(evalAst(n.a));
+    case 'add': return add(evalAst(n.a),evalAst(n.b));
+    case 'sub': return add(evalAst(n.a),neg(evalAst(n.b)));
+    case 'mul': return mul(evalAst(n.a),evalAst(n.b));
+    case 'div': return div(evalAst(n.a),evalAst(n.b));
+    case 'fn': return applyFn(n.name,evalAst(n.a));
+    case 'pow': return evalPow(n);
+  }
+  throw new Error('Cannot evaluate');
+}
+
+// ---------- LaTeX output ----------
+let VARNAME='x';
+const FN_L={sin:'\\sin',cos:'\\cos',tan:'\\tan',cot:'\\cot',sec:'\\sec',csc:'\\csc',sinh:'\\sinh',cosh:'\\cosh',tanh:'\\tanh',
+  arcsin:'\\arcsin',arccos:'\\arccos',arctan:'\\arctan',arctanh:'\\operatorname{artanh}',arcsinh:'\\operatorname{arsinh}',ln:'\\ln',exp:'\\exp'};
+function qL(q){ const an=babs(q.n); const b=q.d===1n?String(an):`\\frac{${an}}{${q.d}}`; return (q.n<0n?'-':'')+b; }
+function tl(n,min=0){
+  let s,p=5;
+  switch(n.t){
+    case 'num': s=qL(n.v); p=(n.v.d===1n&&n.v.n>=0n)?5:2; break;
+    case 'var': s=VARNAME; break;
+    case 'e': s='e'; break;
+    case 'neg': s='-'+tl(n.a,3); p=3; break;
+    case 'add': s=tl(n.a,1)+'+'+tl(n.b,1); p=1; break;
+    case 'sub': s=tl(n.a,1)+'-'+tl(n.b,2); p=1; break;
+    case 'mul': {const a=tl(n.a,2),b=tl(n.b,2); s=a+((/^\d/.test(b))?'\\cdot ':' ')+b; p=2; break}
+    case 'div': s=`\\frac{${tl(n.a)}}{${tl(n.b)}}`; break;
+    case 'fn': s=FN_L[n.name]+`\\left(${tl(n.a)}\\right)`; break;
+    case 'pow': {
+      const c=constVal(n.b);
+      if(c&&c.n===1n&&c.d===2n){ s=`\\sqrt{${tl(n.a)}}`; break; }
+      if(n.a.t==='fn'){ s=FN_L[n.a.name]+`^{${tl(n.b)}}\\left(${tl(n.a.a)}\\right)`; break; }
+      s=tl(n.a,5)+`^{${tl(n.b)}}`; p=4; break;
+    }
+  }
+  return p<min?`\\left(${s}\\right)`:s;
+}
+function expL(p,raw){
+  if(raw||QS===1) return p===1?'':`^{${p}}`;
+  const g=Number(bgcd(BigInt(p),BigInt(QS))), pn=p/g, qd=QS/g;
+  if(qd===1) return pn===1?'':`^{${pn}}`;
+  return `^{${pn<0?'-':''}\\frac{${Math.abs(pn)}}{${qd}}}`;
+}
+const xp=(V,p)=>V+expL(p);
+function degLabel(p){
+  if(QS===1) return String(p);
+  const g=Number(bgcd(BigInt(p),BigInt(QS))), pn=p/g, qd=QS/g;
+  return qd===1?String(pn):`${pn}/${qd}`;
+}
+function termL(q,p,V,raw){
+  if(q.isZero()) return '0';
+  const neg=q.n<0n, an=neg?-q.n:q.n;
+  const frac=q.d===1n?String(an):`\\frac{${an}}{${q.d}}`;
+  if(p===0) return (neg?'-':'')+frac;
+  const c=(an===1n&&q.d===1n)?'':frac;
+  return (neg?'-':'')+c+V+expL(p,raw);
+}
+// top-level breakdown for the "⋯" detail rows
+function flatMul(n,out){ if(n.t==='mul'){flatMul(n.a,out);flatMul(n.b,out)} else out.push(n); return out; }
+function flatAdd(n,sg,out){
+  if(n.t==='add'){flatAdd(n.a,sg,out);flatAdd(n.b,sg,out)}
+  else if(n.t==='sub'){flatAdd(n.a,sg,out);flatAdd(n.b,-sg,out)}
+  else if(n.t==='neg'){flatAdd(n.a,-sg,out)}
+  else out.push({n,sg});
+  return out;
+}
+function children(ast){
+  if(!ast) return [];
+  if(ast.t==='mul'){ const f=flatMul(ast,[]); return f.length>1?f.map(n=>({n,sg:1,op:'×'})):[]; }
+  if(ast.t==='add'||ast.t==='sub'){ const f=flatAdd(ast,1,[]); return f.length>1?f.map(x=>({n:x.n,sg:x.sg,op:'+'})):[]; }
+  return [];
+}
+// ---------- step-by-step explanations ----------
+const parQ=q=>q.n<0n?`\\left(${qL(q)}\\right)`:qL(q);
+const isAtomic=n=>n.t==='var'||n.t==='num'||n.t==='e';
+const isOne=q=>q.n===1n&&q.d===1n;
+function pair(a,c){ if(isOne(a)) return parQ(c); if(isOne(c)) return parQ(a); return `${parQ(a)}\\cdot ${parQ(c)}`; }
+const dg=p=>p<0?'m'+(-p):String(p);
+let hlSeq=0;
+const hlPart=(rid,j,str)=>`\\htmlClass{c-${rid}-${j}}{${str}}`;
+function joinTerms(items){
+  return items.map((it,i)=>{
+    const ng=it.t[0]==='-';
+    const x=it.cls?`\\htmlClass{${it.cls}}{${(ng&&i)?'{}':''}${it.t}}`:it.t;
+    return (i&&!ng?'+':'')+x;
+  }).join('');
+}
+function polyL(s,N,V,wrap,tag){
+  const top=Math.min(N,s.prec-1); const items=[];
+  for(let p=s.lo;p<=top;p++){ const c=coef(s,p); if(!c.isZero()) items.push({t:termL(c,p,V),cls:tag?`s-${tag}-d${dg(p)}`:null}); }
+  let exact=true;
+  for(let p=Math.max(top+1,s.lo);p<s.prec;p++){ if(!coef(s,p).isZero()){exact=false;break;} }
+  let str=items.length?joinTerms(items):'0';
+  if(!exact) str+='+\\cdots';
+  return wrap?`\\left(${str}\\right)`:str;
+}
+const STD={sin:'\\sin u',cos:'\\cos u',sinh:'\\sinh u',cosh:'\\cosh u',arctan:'\\arctan u',arcsin:'\\arcsin u',
+  arctanh:'\\operatorname{artanh}u',arcsinh:'\\operatorname{arsinh}u',exp:'e^{u}'};
+const isNum1=n=>n.t==='num'&&isOne(n.v);
+// g = 1 + u  ->  returns the node u, or null
+function unit1(g){
+  if(g.t==='add'){ if(isNum1(g.a)) return g.b; if(isNum1(g.b)) return g.a; }
+  if(g.t==='sub'&&isNum1(g.a)) return {t:'neg',a:g.b};
+  return null;
+}
+// F(u) = sum a_k u^k, then substitute the expansion of u
+function isLinearU(u){
+  if(u.prec<2||!coef(u,0).isZero()) return false;
+  let cnt=0; for(let p=1;p<u.prec;p++){ if(!coef(u,p).isZero()) cnt++; }
+  return cnt===1;
+}
+function compBlocks(o){
+  const {name,lhs,cs,u,uSym,simple,det,mult,res,N,V}=o;
+  const U='h'+(++hlSeq);
+  const B=[]; const v=Math.max(1,val(u));
+  const lin=isLinearU(u);
+  const ks=[]; for(let k=0;k<CAP;k++){ if(k>0&&k*v>N) break; if(!cs[k].isZero()) ks.push(k); }
+  const std=ks.length?joinTerms(ks.map(k=>({t:termL(cs[k],k,'u',true),cls:`s-${U}std-d${dg(k)}`}))):'0';
+  const pre=isOne(mult)?'':qL(mult);
+  const wrapM=x=>pre?`${pre}\\left(${x}+\\cdots\\right)`:`${x}+\\cdots`;
+  const join=f=>{
+    let x='';
+    ks.forEach((k,i)=>{
+      const a=cs[k], isNeg=a.n<0n, aa=isNeg?a.neg():a;
+      const cstr=(isOne(aa)&&k>0)?'':qL(aa);
+      const piece=k===0?qL(aa):cstr+f(k,cstr==='');
+      x+=(isNeg?'-':(i?'+':''))+piece;
+    });
+    return x;
+  };
+  const simp=simple||lin;
+  const symW=(k,nc)=>k===1?((simp&&nc&&uSym[0]!=='-')?uSym:`\\left(${uSym}\\right)`):`\\left(${uSym}\\right)^{${k}}`;
+  B.push({k:'text',text:'Standard expansion (u → 0)'});
+  B.push({k:'tex',tex:`${name}=${std}+\\cdots`});
+  if(!ks.length){ B.push({k:'tex',tex:`${lhs}=0+\\cdots`}); return B; }
+  if(lin){
+    B.push({k:'text',text:'Substitute u'});
+    B.push({k:'tex',tex:`u=${uSym}`});
+    B.push({k:'tex',tex:`${lhs}=${wrapM(join(symW))}`});
+    B.push({k:'tex',tex:`${lhs}=${polyL(res,N,V)}`});
+    return B;
+  }
+  B.push({k:'text',text:'Expansion of the inner function u'});
+  B.push({k:'tex',tex:`u=${uSym}=${polyL(u,N,V,false,U+'u')}`});
+  if(det) B.push(det);
+  B.push({k:'text',text:'Substitute u'});
+  B.push({k:'tex',tex:`${lhs}=${wrapM(join(symW))}`});
+  const pu=polyL(u,N,V,true);
+  B.push({k:'tex',tex:`${lhs}=${wrapM(join(k=>k===1?pu:`${pu}^{${k}}`))}`});
+  const pw=[constS(q1),u]; for(let k=2;k<=ks[ks.length-1];k++) pw.push(mul(pw[k-1],u));
+  const big=ks.filter(k=>k>=2);
+  if(big.length){
+    B.push({k:'text',text:'Expand the powers of u'});
+    big.forEach(k=>B.push({k:'tex',tex:`${pu}^{${k}}=${polyL(pw[k],N,V,false,U+'pw'+k)}`}));
+  }
+  B.push({k:'text',text:'Collect degree by degree'});
+  for(let p=0;p<=N;p++){
+    const parts=[], hl=[]; const rid=`${U}r${dg(p)}`;
+    ks.forEach(k=>{
+      const c=coef(pw[k],p);
+      if(c&&!c.isZero()){
+        const j=parts.length;
+        parts.push(hlPart(rid,j,pair(cs[k],c)));
+        hl.push({c:`c-${rid}-${j}`,s:[`s-${U}std-d${dg(k)}`,k===0?null:(k===1?`s-${U}u-d${dg(p)}`:`s-${U}pw${k}-d${dg(p)}`)].filter(Boolean)});
+      }
+    });
+    if(!parts.length) continue;
+    const sum=parts.join('+'); const cv=coef(res,p);
+    B.push({k:'tex',hl,tex:`\\left[${xp(V,p)}\\right]:\\;${pre?`${pre}\\left(${sum}\\right)`:sum}=${cv?qL(cv):'?'}`});
+  }
+  B.push({k:'tex',tex:`${lhs}=${polyL(res,N,V)}`});
+  return B;
+}
+// u^k with u a series: squares, double products, ... (multinomial expansion)
+function powIntBlocks(n,k,sb,lhs,res,N,V,mkDet){
+  const U='h'+(++hlSeq); const B=[];
+  B.push({k:'text',text:'Expansion of the base u'});
+  B.push({k:'tex',tex:`u=${tl(n.a)}=${polyL(sb,N,V,false,U+'u')}`});
+  const d=mkDet('How the base u is obtained',n.a,N); if(d) B.push(d);
+  const terms=[]; for(let p=sb.lo;p<=Math.min(N,sb.prec-1);p++){ const c=coef(sb,p); if(c&&!c.isZero()) terms.push({p,c}); }
+  const byDeg={}; let count=0, over=false;
+  (function rec(start,left,idx,deg){
+    if(over) return;
+    if(left===0){ (byDeg[deg]=byDeg[deg]||[]).push(idx.slice()); if(++count>4000) over=true; return; }
+    for(let i=start;i<terms.length;i++){
+      if(deg+left*terms[i].p>N) break;
+      idx.push(i); rec(i,left-1,idx,deg+terms[i].p); idx.pop();
+    }
+  })(0,k,[],0);
+  if(over||!terms.length||k>12){
+    B.push({k:'text',text:`Raise to the power ${k}`});
+    B.push({k:'tex',tex:`u^{${k}}=${polyL(sb,N,V,true)}^{${k}}=${polyL(res,N,V)}`});
+    return B;
+  }
+  B.push({k:'text',text:`Expand u^${k}: every term is a product of ${k} terms of u, weighted by its multinomial coefficient`});
+  const shown=terms.slice(0,6).map((t,i)=>`t_{${i+1}}=${termL(t.c,t.p,V)}`).join(',\\;')+(terms.length>6?',\\;\\dots':'');
+  B.push({k:'tex',tex:`u=t_1+t_2+\\cdots,\\qquad ${shown}`});
+  if(k===2) B.push({k:'tex',tex:`u^{2}=\\underbrace{\\sum_i t_i^{2}}_{\\text{squares}}+\\underbrace{\\sum_{i<j}2\\,t_it_j}_{\\text{double products}}`});
+  else if(k===3) B.push({k:'tex',tex:`u^{3}=\\underbrace{\\sum_i t_i^{3}}_{\\text{cubes}}+\\underbrace{\\sum_{i\\ne j}3\\,t_i^{2}t_j}_{\\text{square}\\times\\text{term}}+\\underbrace{\\sum_{i<j<l}6\\,t_it_jt_l}_{\\text{triple products}}`});
+  else B.push({k:'tex',tex:`u^{${k}}=\\sum\\frac{${k}!}{m_1!\\,m_2!\\cdots}\\,t_1^{m_1}t_2^{m_2}\\cdots,\\qquad m_1+m_2+\\cdots=${k}`});
+  B.push({k:'text',text:'Collect degree by degree'});
+  const v=val(sb);
+  for(let p=k*v;p<=N;p++){
+    const list=byDeg[p]; if(!list) continue;
+    const rid=`${U}r${dg(p)}`; const parts=[], hl=[]; let tot=q0;
+    list.forEach((idx,j)=>{
+      const groups=[]; idx.forEach(i=>{ const g=groups[groups.length-1]; if(g&&g.i===i) g.m++; else groups.push({i,m:1}); });
+      let mult=fact[k]; groups.forEach(g=>{ mult/=fact[g.m]; });
+      let val_=new Q(mult);
+      const pieces=groups.map(g=>{
+        for(let r=0;r<g.m;r++) val_=val_.mul(terms[g.i].c);
+        const c=terms[g.i].c;
+        if(g.m===1) return parQ(c);
+        return isOne(c)?`1^{${g.m}}`:`\\left(${qL(c)}\\right)^{${g.m}}`;
+      });
+      tot=tot.add(val_);
+      parts.push(hlPart(rid,j,(mult>1n?`${mult}\\cdot `:'')+pieces.join('\\cdot ')));
+      hl.push({c:`c-${rid}-${j}`,s:groups.map(g=>`s-${U}u-d${dg(terms[g.i].p)}`)});
+    });
+    const cv=coef(res,p);
+    if(cv&&!tot.sub(cv).isZero()) throw new Error('internal: power expansion mismatch');
+    B.push({k:'tex',hl,tex:`\\left[${xp(V,p)}\\right]:\\;${parts.join('+')}=${cv?qL(cv):'?'}`});
+  }
+  B.push({k:'tex',tex:`${lhs}=${polyL(res,N,V)}`});
+  return B;
+}
+function fnBlocks(nm,a,lhs,res,N,V,mkDet){
+  const B=[];
+  if(nm==='tan'||nm==='tanh'||nm==='cot'){
+    const [p,q]={tan:['sin','cos'],tanh:['sinh','cosh'],cot:['cos','sin']}[nm];
+    B.push({k:'text',text:`${nm} u = ${p} u / ${q} u`});
+    return B.concat(explain({t:'div',a:{t:'fn',name:p,a},b:{t:'fn',name:q,a}},N,V));
+  }
+  if(nm==='sec'||nm==='csc'){
+    const q=nm==='sec'?'cos':'sin';
+    B.push({k:'text',text:`${nm} u = 1 / ${q} u`});
+    return B.concat(explain({t:'div',a:{t:'num',v:q1},b:{t:'fn',name:q,a}},N,V));
+  }
+  if(nm==='ln'){
+    const un=unit1(a)||{t:'sub',a,b:{t:'num',v:q1}};
+    if(un.t==='var'){ B.push({k:'text',text:'Standard series'},{k:'tex',tex:`${lhs}=${polyL(res,N,V)}`}); return B; }
+    return compBlocks({name:'\\ln(1+u)',lhs,cs:coefs('ln1p'),u:evalAst(un),uSym:tl(un),simple:un.t==='fn',
+      det:mkDet('How the inner function u is obtained',un,N),mult:q1,res,N,V});
+  }
+  if(a.t==='var'){ B.push({k:'text',text:'Standard series'},{k:'tex',tex:`${lhs}=${polyL(res,N,V)}`}); return B; }
+  return compBlocks({name:STD[nm],lhs,cs:coefs(nm),u:evalAst(a),uSym:tl(a),simple:a.t==='fn'||a.t==='num',
+    det:mkDet('How the inner function u is obtained',a,N),mult:q1,res,N,V});
+}
+function explain(n,N,V){
+  const res=evalAst(n), lhs=tl(n); const B=[];
+  const mkDet=(text,node,D)=>isAtomic(node)?null:{k:'det',text,blocks:explain(node,D,V)};
+  switch(n.t){
+    case 'neg': {
+      const sa=evalAst(n.a);
+      const inner=explain(n.a,N,V);
+      return inner.concat([{k:'text',text:'Change the sign'},{k:'tex',tex:`-${polyL(sa,N,V,true)}=${polyL(res,N,V)}`}]);
+    }
+    case 'fn': return fnBlocks(n.name,n.a,lhs,res,N,V,mkDet);
+    case 'pow': {
+      if(n.a.t==='e') return fnBlocks('exp',n.b,lhs,res,N,V,mkDet);
+      const cq=constVal(n.b);
+      if(cq.isInt()){
+        const k=Number(cq.n);
+        if(k<0){
+          B.push({k:'text',text:`u^(-${-k}) = 1 / u^${-k}`});
+          return B.concat(explain({t:'div',a:{t:'num',v:q1},b:{t:'pow',a:n.a,b:{t:'num',v:qi(-k)}}},N,V));
+        }
+        if(n.a.t==='var'||k<=1){ B.push({k:'tex',tex:`${lhs}=${polyL(res,N,V)}`}); return B; }
+        return powIntBlocks(n,k,evalAst(n.a),lhs,res,N,V,mkDet);
+      }
+      const sb0=evalAst(n.a);
+      if(val(sb0)!==0){
+        if(n.a.t==='var'){ B.push({k:'text',text:'A single power of '+V},{k:'tex',tex:`${lhs}=${polyL(res,N,V)}`}); return B; }
+        B.push({k:'text',text:'Expansion of the base'});
+        B.push({k:'tex',tex:`${tl(n.a)}=${polyL(sb0,N,V)}`});
+        const d0=mkDet('How the base is obtained',n.a,N); if(d0) B.push(d0);
+        B.push({k:'text',text:'Factor out the lowest power of the base, then raise each factor to the exponent'});
+        B.push({k:'tex',tex:`${lhs}=${polyL(res,N,V)}`});
+        return B;
+      }
+      const sb=sb0, c=coef(sb,0), al=cq;
+      const mult=ratPow(c,al);
+      const un=isOne(c)?unit1(n.a):null;
+      const bc=[q1]; for(let k=1;k<CAP;k++) bc.push(bc[k-1].mul(al.sub(qi(k-1))).div(qi(k)));
+      const name=`(1+u)^{${qL(al)}}`;
+      if(un&&un.t==='var'){ B.push({k:'text',text:'Binomial series'},{k:'tex',tex:`${lhs}=${polyL(res,N,V)}`}); return B; }
+      if(!isOne(c)){
+        B.push({k:'text',text:'Write the base as c(1+u)'});
+        B.push({k:'tex',tex:`${tl(n.a)}=${qL(c)}\\left(1+u\\right),\\quad ${qL(c)}^{${qL(al)}}=${qL(mult)}`});
+      }
+      const w=add(scaleQ(sb,q1.div(c)),constS(qi(-1)));
+      const uNode=un||null;
+      const uSym=uNode?tl(uNode):(isOne(c)?tl(n.a)+'-1':`\\frac{${tl(n.a)}}{${qL(c)}}-1`);
+      return compBlocks({name,lhs,cs:bc,u:w,uSym,simple:!!uNode&&uNode.t==='fn',
+        det:uNode?mkDet('How the inner function u is obtained',uNode,N):mkDet('How the base is obtained',n.a,N),
+        mult,res,N,V});
+    }
+    case 'mul': {
+      const U='h'+(++hlSeq);
+      const f=flatMul(n,[]); const S=f.map(x=>evalAst(x)); const vs=S.map(x=>Math.min(val(x),CAP));
+      const tot=vs.reduce((a,b)=>a+b,0), m=f.length;
+      const Df=S.map((x,i)=>Math.min(N-(tot-vs[i]),x.prec-1));
+      const Ds=f.map((_,i)=>{ let t=N; for(let j=i+1;j<m;j++) t-=vs[j]; return t; });
+      B.push({k:'text',text:'Expand each factor'});
+      f.forEach((x,i)=>{
+        B.push({k:'tex',tex:`${tl(x,2)}=${polyL(S[i],Df[i],V,false,`${U}f${i}`)}`});
+        const d=mkDet(`How factor ${i+1} is obtained`,x,Df[i]); if(d) B.push(d);
+      });
+      let acc=S[0];
+      for(let i=1;i<m;i++){
+        const nx=mul(acc,S[i]);
+        const accKey=i===1?`${U}f0`:`${U}acc${i-1}`;
+        B.push({k:'text',text:m===2?'Multiply degree by degree':`Multiply by factor ${i+1} (product of the first ${i} so far)`});
+        for(let p=val(acc)+vs[i];p<=Ds[i];p++){
+          const parts=[], hl=[]; const rid=`${U}s${i}p${dg(p)}`;
+          for(let ia=acc.lo;ia<=Math.min(Ds[i-1],p-S[i].lo);ia++){
+            const ib=p-ia; if(ib>Df[i]) continue;
+            const ca=coef(acc,ia), cb=coef(S[i],ib);
+            if(ca&&cb&&!ca.isZero()&&!cb.isZero()){
+              const j=parts.length;
+              parts.push(hlPart(rid,j,pair(ca,cb)));
+              hl.push({c:`c-${rid}-${j}`,s:[`s-${accKey}-d${dg(ia)}`,`s-${U}f${i}-d${dg(ib)}`]});
+            }
+          }
+          const c=coef(nx,p);
+          B.push({k:'tex',hl,tex:`\\left[${xp(V,p)}\\right]:\\;${parts.length?parts.join('+'):'0'}=${c?qL(c):'?'}`});
+        }
+        if(i<m-1) B.push({k:'tex',tex:`\\text{partial product}=${polyL(nx,Ds[i],V,false,`${U}acc${i}`)}`});
+        acc=nx;
+      }
+      B.push({k:'tex',tex:`${lhs}=${polyL(res,N,V)}`});
+      return B;
+    }
+    case 'div': {
+      const sa=evalAst(n.a), sb=evalAst(n.b); const vd=val(sb), vn=val(sa);
+      const Dn=Math.min(N+vd,sa.prec-1), Dd=Math.min(N+2*vd-vn,sb.prec-1);
+      B.push({k:'text',text:'Expand numerator and denominator'});
+      B.push({k:'tex',tex:`\\text{num}=${tl(n.a)}=${polyL(sa,Dn,V)}`});
+      let d=mkDet('How the numerator is obtained',n.a,Dn); if(d) B.push(d);
+      B.push({k:'tex',tex:`\\text{den}=${tl(n.b)}=${polyL(sb,Dd,V)}`});
+      d=mkDet('How the denominator is obtained',n.b,Dd); if(d) B.push(d);
+      B.push({k:'text',text:'Solve q · den = num degree by degree'});
+      if(vd!==0) B.push({k:'tex',tex:`\\text{den}=${xp(V,vd)}\\left(d_0+d_1${xp(V,1)}+d_2${xp(V,2)}+\\cdots\\right)`});
+      B.push({k:'tex',tex:`q_p=\\frac{n_{p+${vd}}-\\left(d_1q_{p-1}+d_2q_{p-2}+\\cdots\\right)}{d_0}`});
+      const d0=coef(sb,vd), pmin=vn-vd;
+      for(let p=pmin;p<=N;p++){
+        const nr=coef(sa,p+vd); const terms=[];
+        for(let j=1;j<=p-pmin;j++){
+          const dj=coef(sb,vd+j), qq=coef(res,p-j);
+          if(dj&&qq&&!dj.isZero()&&!qq.isZero()) terms.push(pair(dj,qq));
+        }
+        const cv=coef(res,p);
+        B.push({k:'tex',tex:`\\left[${xp(V,p)}\\right]:\\;\\frac{${nr?qL(nr):'?'}${terms.length?`-\\left(${terms.join('+')}\\right)`:''}}{${qL(d0)}}=${cv?qL(cv):'?'}`});
+      }
+      B.push({k:'tex',tex:`${lhs}=${polyL(res,N,V)}`});
+      return B;
+    }
+    case 'add': case 'sub': {
+      const U='h'+(++hlSeq);
+      const T=flatAdd(n,1,[]); const S=T.map(x=>evalAst(x.n));
+      B.push({k:'text',text:'Expand each term'});
+      T.forEach((x,i)=>{
+        B.push({k:'tex',tex:`${x.sg<0?'-':'+'}\\;${tl(x.n,2)}=${polyL(S[i],N,V,false,`${U}t${i}`)}`});
+        const d=mkDet(`How term ${i+1} is obtained`,x.n,N); if(d) B.push(d);
+      });
+      B.push({k:'text',text:'Add degree by degree'});
+      const lo=Math.min(...S.map(x=>x.lo));
+      for(let p=lo;p<=N;p++){
+        let str='', any=false; const hl=[]; const rid=`${U}p${dg(p)}`;
+        T.forEach((x,i)=>{
+          const c=coef(S[i],p);
+          if(c&&!c.isZero()){
+            const j=hl.length;
+            str+=(any?(x.sg<0?'-':'+'):(x.sg<0?'-':''))+hlPart(rid,j,parQ(c));
+            hl.push({c:`c-${rid}-${j}`,s:[`s-${U}t${i}-d${dg(p)}`]});
+            any=true;
+          }
+        });
+        if(!any) continue;
+        const cv=coef(res,p);
+        B.push({k:'tex',hl,tex:`\\left[${xp(V,p)}\\right]:\\;${str}=${cv?qL(cv):'?'}`});
+      }
+      B.push({k:'tex',tex:`${lhs}=${polyL(res,N,V)}`});
+      return B;
+    }
+  }
+  return B;
+}
+// ==ENGINE END==
+
+// ---------- UI ----------
+const $=s=>document.querySelector(s);
+const body=$('#body');
+const rows=[]; const state={v:'x',N:3,q:1,stepStr:'1'}; let nid=1, zTop=50;
+const openKeys=new Set();
+const VARS=['x','t','y','z','u','s'];
+VARS.forEach(v=>{const o=document.createElement('option');o.value=o.textContent=v;$('#var').appendChild(o)});
+function kt(el,l){ try{ if(window.katex) katex.render(l,el,{throwOnError:false,strict:false,trust:c=>c.command==='\\htmlClass'}); else el.textContent=l; }catch(e){ el.textContent=l; } }
+function save(){ try{localStorage.setItem('taylor-app',JSON.stringify({v:state.v,N:state.N,q:state.q,stepStr:state.stepStr,rows:rows.map(r=>({latex:r.latex,sign:r.sign}))}))}catch(e){} }
+function load(){ try{ const d=JSON.parse(localStorage.getItem('taylor-app')); if(d&&d.rows&&d.rows.length){state.v=d.v||'x'; if(typeof d.N==='number')state.N=d.N; if(typeof d.q==='number'&&d.q>=1){state.q=d.q;state.stepStr=d.stepStr||('1/'+d.q);} d.rows.forEach(addRow)} }catch(e){} }
+let tm; function sched(){ clearTimeout(tm); tm=setTimeout(()=>{render();save()},120); }
+
+// ----- draggable step popup -----
+function ensurePop(r){
+  if(r.pop) return r.pop;
+  const pop=document.createElement('div'); pop.className='pop';
+  pop.innerHTML='<div class="pophead"><span class="poptitle"></span><button class="popx" title="close">×</button></div><div class="popbody"></div>';
+  document.body.appendChild(pop);
+  const off=(rows.indexOf(r)%6)*30;
+  pop.style.left=(150+off)+'px'; pop.style.top=(110+off)+'px'; pop.style.zIndex=++zTop;
+  pop.addEventListener('pointerdown',()=>{pop.style.zIndex=++zTop});
+  const head=pop.querySelector('.pophead');
+  head.addEventListener('pointerdown',e=>{
+    if(e.target.closest('button')) return;
+    const sx=e.clientX, sy=e.clientY, ox=pop.offsetLeft, oy=pop.offsetTop;
+    head.setPointerCapture(e.pointerId);
+    const mv=ev=>{ pop.style.left=Math.max(0,ox+ev.clientX-sx)+'px'; pop.style.top=Math.max(0,oy+ev.clientY-sy)+'px'; };
+    const up=()=>{ head.removeEventListener('pointermove',mv); head.removeEventListener('pointerup',up); };
+    head.addEventListener('pointermove',mv); head.addEventListener('pointerup',up);
+  });
+  pop.querySelector('.popx').onclick=()=>{ r.open=false; pop.style.display='none'; r.btn.dt.style.borderColor=''; };
+  r.pop=pop; return pop;
+}
+const PAL=['#d63a3a','#2f6fe0','#1f9d55','#e08a1f','#8e44ad','#16a2a8'];
+function bindHl(d,hl,root){
+  d.classList.add('hlrow');
+  const paint=on=>{
+    hl.forEach((h,j)=>{
+      [h.c].concat(h.s).forEach(cls=>root.querySelectorAll('.'+cls).forEach(el=>{ el.style.color=on?PAL[j%PAL.length]:''; }));
+    });
+  };
+  d.addEventListener('mouseenter',()=>paint(true));
+  d.addEventListener('mouseleave',()=>paint(false));
+}
+function renderBlocks(box,blocks,key,root){
+  blocks.forEach((b,i)=>{
+    const kk=key+'/'+i;
+    if(b.k==='text'){ const d=document.createElement('div'); d.className='st-text'; d.textContent=b.text; box.appendChild(d); }
+    else if(b.k==='tex'){ const d=document.createElement('div'); d.className='st-tex'; kt(d,b.tex); if(b.hl&&b.hl.length) bindHl(d,b.hl,root); box.appendChild(d); }
+    else if(b.k==='det'){
+      const det=document.createElement('details'); det.open=openKeys.has(kk);
+      const sm=document.createElement('summary'); sm.textContent=b.text; det.appendChild(sm);
+      const inner=document.createElement('div'); renderBlocks(inner,b.blocks,kk,root); det.appendChild(inner);
+      det.addEventListener('toggle',()=>{ if(det.open) openKeys.add(kk); else openKeys.delete(kk); });
+      box.appendChild(det);
+    }
+  });
+}
+function updatePop(r){
+  if(!r.open){ if(r.pop) r.pop.style.display='none'; return; }
+  const pop=ensurePop(r); pop.style.display='flex';
+  const bodyEl=pop.querySelector('.popbody'), top=bodyEl.scrollTop;
+  bodyEl.innerHTML='';
+  if(!r.ast||!r.s){ pop.querySelector('.poptitle').textContent='Steps'; bodyEl.textContent=r.err||'Enter an expression.'; return; }
+  kt(pop.querySelector('.poptitle'),`${tl(r.ast)}\\;\\;\\text{(up to degree ${degLabel(state.N)})}`);
+  try{ renderBlocks(bodyEl,explain(r.ast,state.N,state.v),String(r.id),bodyEl); }
+  catch(e){ bodyEl.textContent='Cannot show the steps: '+(e.message||e); }
+  bodyEl.scrollTop=top;
+}
+
+function addRow(init){
+  const r=Object.assign({latex:'',sign:1,open:false},init||{});
+  r.open=false; r.id=nid++;
+  const tr=document.createElement('tr'); tr.className='row';
+  const td=document.createElement('td'); td.className='ctl';
+  td.innerHTML='<div class="rowhead"><button class="sg" title="sign of this row in Σ">+</button><math-field class="mf"></math-field><div class="btns"><button class="dt" title="show the steps (draggable popup)">⋯</button><button class="rm" title="remove row">×</button></div></div><div class="err"></div>';
+  tr.appendChild(td); body.appendChild(tr);
+  r.tr=tr; r.mf=td.querySelector('.mf'); r.errEl=td.querySelector('.err');
+  r.btn={sg:td.querySelector('.sg'),dt:td.querySelector('.dt')};
+  try{ r.mf.mathVirtualKeyboardPolicy='manual'; r.mf.menuItems=[]; }catch(e){}
+  r.mf.value=r.latex;
+  r.mf.addEventListener('input',()=>{r.latex=r.mf.value;sched()});
+  r.btn.sg.onclick=()=>{r.sign=-r.sign;sched()};
+  r.btn.dt.onclick=()=>{r.open=!r.open;sched()};
+  td.querySelector('.rm').onclick=()=>{ const i=rows.indexOf(r); rows.splice(i,1); tr.remove(); if(r.pop) r.pop.remove(); if(!rows.length)addRow(); sched(); };
+  rows.push(r);
+  return r;
+}
+function clearRows(){ rows.splice(0).forEach(r=>{ r.tr.remove(); if(r.pop) r.pop.remove(); }); }
+
+function render(){
+  setStep(state.q); $('#step').value=state.stepStr; $('#step').classList.remove('bad');
+  VARNAME=state.v; const V=state.v;
+  $('#var').value=V;
+  const valid=[];
+  rows.forEach(r=>{
+    r.err=null; r.s=null; r.ast=null;
+    if(!r.latex.trim()) return;
+    try{
+      r.ast=parse(r.latex,V); r.s=evalAst(r.ast);
+      r.L=Math.min(0,val(r.s)); r.maxk=Math.min(MAXDEG,r.s.prec-1);
+      valid.push(r);
+    }catch(e){ r.err=e.message||String(e); }
+  });
+  const dmin=valid.length?Math.min(...valid.map(r=>r.L)):0;
+  const minMax=valid.length?Math.min(...valid.map(r=>r.maxk)):MAXDEG;
+  state.N=Math.max(dmin,Math.min(state.N,minMax,MAXDEG));
+  const N=state.N;
+  $('#degval').textContent=degLabel(N);
+  $('#allm').disabled=N<=dmin;
+  $('#allp').disabled=N>=minMax;
+
+  const degs=[]; for(let p=dmin;p<=N;p++)degs.push(p);
+  const head=$('#head'); head.innerHTML='<th class="ctl">term</th>';
+  degs.forEach(p=>{const th=document.createElement('th');th.textContent='degree '+degLabel(p);head.appendChild(th)});
+
+  const sumC={}, cancel={};
+  if(valid.length) degs.forEach(p=>{
+    let s=q0, any=false;
+    valid.forEach(r=>{ const c=coef(r.s,p); if(!c.isZero())any=true; s=s.add(c.mul(qi(r.sign))); });
+    sumC[p]=s; if(valid.length>1&&any&&s.isZero()) cancel[p]=true;
+  });
+
+  body.querySelectorAll('tr.dyn').forEach(e=>e.remove());
+  rows.forEach(r=>{
+    const tr=r.tr; while(tr.children.length>1) tr.lastChild.remove();
+    r.errEl.textContent=r.err||'';
+    r.btn.sg.textContent=r.sign>0?'+':'−';
+    r.btn.dt.style.visibility=(r.ast&&!isAtomic(r.ast))?'visible':'hidden';
+    r.btn.dt.style.borderColor=r.open?'var(--acc)':'';
+    if(r.s){
+      degs.forEach(p=>{
+        const td=document.createElement('td');
+        const c=coef(r.s,p);
+        if(c.isZero()){td.textContent='/';td.className='zero'}
+        else{kt(td,termL(c,p,V)); if(cancel[p]) td.classList.add('cancel');}
+        tr.appendChild(td);
+      });
+    }
+    updatePop(r);
+  });
+
+  if(valid.length>1){
+    const tr=document.createElement('tr'); tr.className='dyn sum';
+    const t0=document.createElement('td'); t0.className='ctl'; kt(t0,'\\Sigma\\;\\text{(signed sum)}'); tr.appendChild(t0);
+    let leadDone=false;
+    degs.forEach(p=>{
+      const td=document.createElement('td'); const s=sumC[p];
+      if(s.isZero()){td.textContent='/';td.className='zero'}
+      else{ kt(td,termL(s,p,V)); if(!leadDone){td.classList.add('lead');leadDone=true;} }
+      tr.appendChild(td);
+    });
+    body.appendChild(tr);
+  }
+
+  const sm=$('#summary');
+  if(!valid.length||N<dmin){ sm.innerHTML=''; }
+  else{
+    const terms=[]; for(let p=dmin;p<=N;p++){ if(!sumC[p].isZero()) terms.push(termL(sumC[p],p,V)); }
+    const poly=terms.length?terms.map((t,i)=>i&&t[0]!=='-'?'+'+t:t).join('')+'+':'';
+    kt(sm,(valid.length>1?'\\Sigma':'f')+`(${V})=${poly}o\\!\\left(${xp(V,N)}\\right)`);
+  }
+}
+
+$('#var').onchange=e=>{state.v=e.target.value;sched()};
+function parseStep(str){
+  str=str.trim().replace(',','.'); let n,d;
+  try{
+    if(str.includes('/')){ const [a,b]=str.split('/').map(x=>x.trim()); if(!/^\d+$/.test(a)||!/^\d+$/.test(b)) return null; n=BigInt(a); d=BigInt(b); }
+    else if(/^(\d+\.?\d*|\.\d+)$/.test(str)){ const [a,b='']=str.split('.'); n=BigInt((a||'0')+b); d=10n**BigInt(b.length); }
+    else return null;
+  }catch(e){ return null; }
+  if(n===0n||d===0n) return null;
+  const g=bgcd(n,d); n/=g; d/=g;
+  if(n!==1n||d>12n) return null;
+  return Number(d);
+}
+$('#step').addEventListener('input',e=>{
+  const q=parseStep(e.target.value);
+  if(q===null){ e.target.classList.add('bad'); return; }
+  e.target.classList.remove('bad');
+  if(q!==state.q){ state.N=Math.round(state.N*q/state.q); state.q=q; }
+  state.stepStr=e.target.value.trim(); sched();
+});
+$('#step').addEventListener('blur',()=>{ $('#step').value=state.stepStr; $('#step').classList.remove('bad'); });
+$('#addrow').onclick=()=>{const r=addRow(); sched(); r.mf.focus();};
+$('#allm').onclick=()=>{state.N--;sched()};
+$('#allp').onclick=()=>{state.N++;sched()};
+$('#clr').onclick=()=>{clearRows();addRow();sched()};
+$('#ex').onclick=()=>{
+  clearRows(); state.v='t'; state.N=3; state.q=1; state.stepStr='1';
+  addRow({latex:'\\sin\\left(2t\\right)',sign:1});
+  addRow({latex:'2\\arctan\\left(t\\right)',sign:-1});
+  sched();
+};
+window.addEventListener('load',()=>{
+  try{ MathfieldElement.soundsDirectory=null; }catch(e){}
+  load(); if(!rows.length) addRow();
+  render();
+});
+</script>
+</body>
+</html>
