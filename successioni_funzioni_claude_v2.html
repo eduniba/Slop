@@ -1,0 +1,4649 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Parametric Limit Visualizer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Syne:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjs/12.4.0/math.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/hammer.js/2.0.8/hammer.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-zoom@2.0.1/dist/chartjs-plugin-zoom.min.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/jsxgraph@1.9.2/distrib/jsxgraph.css">
+<script src="https://cdn.jsdelivr.net/npm/jsxgraph@1.9.2/distrib/jsxgraphcore.js"></script>
+<script>
+  window.MathJax = {
+    tex: { inlineMath: [['$', '$'], ['\\(', '\\)']] },
+    options: {
+      skipHtmlTags: ['script','noscript','style','textarea','input','pre','code'],
+      processHtmlClass: 'mathjax'
+    },
+    startup: { typeset: false }
+  };
+</script>
+<script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mathlive@0.101.0/dist/mathlive.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/lines/LineSegmentsGeometry.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/lines/LineGeometry.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/lines/LineMaterial.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/lines/LineSegments2.js"></script>
+<style>
+  :root {
+    --bg:       #f7f4ef;
+    --ink:      #1a1714;
+    --muted:    #9a9488;
+    --border:   #e0dbd2;
+    --surface:  #ffffff;
+    --accent:   #c0392b;
+    --accent2:  #2980b9;
+    --accent3:  #27ae60;
+    --tag-bg:   #ede9e2;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: 'Syne', sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* Subtle dot grid background */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: radial-gradient(circle, rgba(26,23,20,0.08) 1px, transparent 1px);
+    background-size: 24px 24px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  header {
+    position: relative;
+    z-index: 1;
+    padding: 2rem 3rem;
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    border-bottom: 1.5px solid var(--border);
+  }
+
+  .title {
+    font-family: 'Instrument Serif', serif;
+    font-style: italic;
+    font-size: 1.8rem;
+    letter-spacing: -0.02em;
+    color: var(--ink);
+  }
+
+  .title span { color: var(--accent); }
+
+  @keyframes rainbow-wave {
+    0%   { color: #e74c3c; transform: translateY(0); }
+    16%  { color: #e67e22; transform: translateY(-4px); }
+    33%  { color: #f1c40f; transform: translateY(0); }
+    50%  { color: #2ecc71; transform: translateY(-4px); }
+    66%  { color: #3498db; transform: translateY(0); }
+    83%  { color: #9b59b6; transform: translateY(-4px); }
+    100% { color: #e74c3c; transform: translateY(0); }
+  }
+
+  .rainbow-word { display: inline-block; }
+  .rl {
+    display: inline-block;
+    animation: rainbow-wave 2s ease-in-out infinite;
+    animation-delay: calc(var(--i) * 0.12s);
+  }
+
+  .subtitle {
+    font-size: 0.68rem;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--muted);
+    font-weight: 500;
+  }
+
+  main {
+    position: relative;
+    z-index: 1;
+    flex: 1;
+    display: grid;
+    grid-template-columns: 360px 1fr;
+    gap: 0;
+  }
+
+  /* ── Controls panel ── */
+  .controls {
+    border-right: 1.5px solid var(--border);
+    padding: 2rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+    background: rgba(255,255,255,0.5);
+    overflow-y: auto;
+    max-height: 100vh;
+  }
+
+  .field-label {
+    font-size: 0.62rem;
+    font-weight: 600;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 0.4rem;
+    display: block;
+  }
+
+  input[type=text], input[type=number] {
+    width: 100%;
+    background: var(--surface);
+    border: 1.5px solid var(--border);
+    border-radius: 4px;
+    padding: 0.55rem 0.8rem;
+    font-family: initial;
+    font-size: 0.88rem;
+    color: var(--ink);
+    outline: none;
+    transition: border-color 0.15s;
+  }
+  input:focus { border-color: var(--accent); }
+
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+
+  .plot-btn {
+    background: var(--ink);
+    color: var(--bg);
+    border: none;
+    border-radius: 4px;
+    padding: 0.75rem 1rem;
+    font-family: 'Syne', sans-serif;
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: background 0.15s;
+    width: 100%;
+  }
+  .plot-btn:hover { background: var(--accent); }
+
+  .divider {
+    border: none;
+    border-top: 1px solid var(--border);
+    margin: 0;
+  }
+
+  /* Examples */
+  .examples-label {
+    font-size: 0.62rem;
+    font-weight: 600;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 0.6rem;
+  }
+
+  .example-list { display: flex; flex-direction: column; gap: 0.35rem; }
+
+  .ex {
+    background: var(--tag-bg);
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    padding: 0.45rem 0.75rem;
+    cursor: pointer;
+    font-size: 0.78rem;
+    color: var(--ink);
+    text-align: left;
+    font-family: 'Syne', sans-serif;
+    transition: all 0.12s;
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+  }
+  .ex:hover { border-color: var(--accent); background: #fdf0ee; }
+  .ex .ex-expr { font-weight: 600; font-size: 0.82rem; }
+  .ex .ex-meta { font-size: 0.65rem; color: var(--muted); }
+
+  /* Legend */
+  .legend {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+    margin-top: auto;
+  }
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.68rem;
+    color: var(--muted);
+    letter-spacing: 0.05em;
+  }
+  .legend-dot {
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  /* ── Chart area ── */
+  .chart-area {
+    padding: 2rem 2.5rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+  }
+
+  .chart-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    flex-wrap: wrap;
+  }
+  #customLegend .leg-item {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+  }
+  #customLegend .leg-swatch {
+    width: 18px;
+    height: 2px;
+    border-radius: 1px;
+    flex-shrink: 0;
+  }
+  #customLegend .leg-item svg {
+    margin: 0 !important;
+    padding: 0 !important;
+    vertical-align: middle;
+  }
+  #customLegend .leg-item mjx-container {
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  .chart-title {
+    font-family: 'Instrument Serif', serif;
+    font-style: italic;
+    font-size: 1.1rem;
+    color: var(--ink);
+  }
+
+  .status-pill {
+    font-size: 0.65rem;
+    font-weight: 600;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    padding: 0.25rem 0.75rem;
+    border-radius: 20px;
+    background: var(--tag-bg);
+    color: var(--muted);
+    border: 1px solid var(--border);
+    transition: all 0.2s;
+  }
+  .status-pill.computing { background: #fff8e1; color: #b7791f; border-color: #f6e05e; }
+  .status-pill.done { background: #f0fff4; color: #276749; border-color: #9ae6b4; }
+  .status-pill.error { background: #fff5f5; color: #9b2c2c; border-color: #feb2b2; }
+
+  .canvas-wrap {
+    background: var(--surface);
+    border: 1.5px solid var(--border);
+    border-radius: 6px;
+    padding: 1.5rem;
+    flex: 1;
+    min-height: 400px;
+    position: relative;
+  }
+
+  .canvas-wrap canvas { width: 100% !important; }
+
+  .placeholder {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.75rem;
+    color: var(--muted);
+  }
+
+  .placeholder-sym {
+    font-family: 'Instrument Serif', serif;
+    font-style: italic;
+    font-size: 3.5rem;
+    opacity: 0.25;
+  }
+
+  .placeholder-text {
+    font-size: 0.72rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    opacity: 0.5;
+  }
+
+  /* Stats bar */
+  .stats-bar {
+    display: flex;
+    gap: 2rem;
+    font-size: 0.7rem;
+    color: var(--muted);
+    padding: 0.75rem 1rem;
+    background: var(--tag-bg);
+    border-radius: 4px;
+    border: 1px solid var(--border);
+  }
+  .stat { display: flex; flex-direction: column; gap: 0.15rem; }
+  .stat-label { font-size: 0.58rem; font-weight: 600; letter-spacing: 0.15em; text-transform: uppercase; }
+  .stat-value { font-size: 0.82rem; color: var(--ink); font-weight: 600; }
+
+  footer {
+    position: relative; z-index: 1;
+    padding: 0.9rem 3rem;
+    border-top: 1.5px solid var(--border);
+    font-size: 0.62rem;
+    color: var(--muted);
+    display: flex;
+    justify-content: space-between;
+    letter-spacing: 0.08em;
+    background: rgba(255,255,255,0.4);
+  }
+
+  #nDecBtn:hover, #nIncBtn:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+  #nPreview::-webkit-inner-spin-button,
+  #nPreview::-webkit-outer-spin-button { opacity: 1; }
+
+  .quick-btn {
+    background: var(--accent);
+    color: white;
+    border: none;
+    border-radius: 3px;
+    padding: 0.35rem 0.65rem;
+    font-family: 'Syne', sans-serif;
+    font-size: 0.7rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: opacity 0.12s;
+    white-space: nowrap;
+  }
+  .quick-btn:hover { opacity: 0.8; }
+  .quick-btn:hover { opacity: 0.8; }
+
+  .debug-bar {
+    position: relative;
+    z-index: 1;
+    border-top: 1.5px solid var(--border);
+    background: rgba(255,255,255,0.4);
+  }
+  .debug-toggle {
+    width: 100%;
+    background: none;
+    border: none;
+    padding: 0.6rem 2rem;
+    font-family: 'Syne', sans-serif;
+    font-size: 0.65rem;
+    font-weight: 600;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--muted);
+    cursor: pointer;
+    text-align: left;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  .debug-toggle:hover { color: var(--ink); }
+  .debug-toggle .arrow { transition: transform 0.2s; display:inline-block; }
+  .debug-toggle.open .arrow { transform: rotate(90deg); }
+  .debug-content {
+    display: none;
+    padding: 1.5rem 2rem 2rem;
+    display: none;
+    gap: 2rem;
+    flex-wrap: wrap;
+  }
+  .debug-content.open { display: flex; }
+  .debug-group { display: flex; flex-direction: column; gap: 0.4rem; min-width: 160px; }
+  .debug-group .field-label { margin-bottom: 0; }
+  .debug-examples { flex: 1; min-width: 280px; }
+  .sidebar-section { padding: 0; border: none; }
+
+  @media (max-width: 800px) {
+    main { grid-template-columns: 1fr; }
+    .controls { border-right: none; border-bottom: 1.5px solid var(--border); }
+    header, footer { padding: 1.25rem 1.5rem; }
+    .chart-area { padding: 1.5rem; }
+  }
+
+  /* ── v2: MathLive fields ── */
+  math-field {
+    display: block;
+    width: 100%;
+    background: var(--surface);
+    border: 1.5px solid var(--border);
+    border-radius: 4px;
+    padding: 0.2rem 0.55rem;
+    font-size: 1.05rem;
+    color: var(--ink);
+    outline: none;
+    transition: border-color 0.15s;
+    --caret-color: var(--accent);
+    --selection-background-color: rgba(192,57,43,0.18);
+    --contains-highlight-background-color: transparent;
+    --placeholder-color: #bdb7ab;
+  }
+  math-field:focus-within { border-color: var(--accent); }
+  math-field.bad { border-color: #c0392b; background: #fff8f7; }
+  math-field::part(virtual-keyboard-toggle),
+  math-field::part(menu-toggle) { display: none; }
+  .mf-main { font-size: 1.15rem; padding: 0.3rem 0.6rem; }
+  .expr-preview { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.64rem; color: var(--muted);
+                  margin-top: 0.3rem; min-height: 0.9em; word-break: break-all; }
+  .mf-err { font-size: 0.64rem; color: #c0392b; display: none; margin-top: 0.3rem; }
+
+  /* ── v2: cases ── */
+  .cases { display: flex; align-items: stretch; gap: 0.35rem; margin-top: 0.15rem; }
+  .cases-brace { width: 11px; flex-shrink: 0; color: var(--ink); opacity: 0.7; }
+  #casesRows { flex: 1; display: flex; flex-direction: column; gap: 0.35rem; min-width: 0; }
+  .case-row { display: grid; grid-template-columns: 1fr auto 1fr auto; align-items: center; gap: 0.35rem; }
+  .case-row math-field { font-size: 0.95rem; min-width: 0; }
+  .case-if { font-size: 0.62rem; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+  .case-del { width: 22px; height: 22px; border: 1.5px solid var(--border); background: var(--surface); border-radius: 4px;
+              color: var(--muted); cursor: pointer; line-height: 1; font-size: 0.95rem; }
+  .case-del:hover { color: var(--accent); border-color: var(--accent); }
+  .mini-btn { border: 1.5px solid var(--border); background: var(--surface); border-radius: 4px; padding: 0.2rem 0.6rem;
+              font-family: 'Syne', sans-serif; font-size: 0.65rem; font-weight: 600; letter-spacing: 0.06em; cursor: pointer; color: var(--ink); }
+  .mini-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .cases-hint { font-size: 0.58rem; color: var(--muted); }
+
+  /* ── v2: 2D/3D toggle + 3D board ── */
+  .seg { display: inline-flex; border: 1.5px solid var(--border); border-radius: 5px; overflow: hidden; background: var(--surface); }
+  .seg button { border: 0; background: transparent; padding: 0.3rem 0.85rem; font-family: 'Syne', sans-serif; font-size: 0.68rem;
+                font-weight: 700; letter-spacing: 0.12em; cursor: pointer; color: var(--muted); }
+  .seg button.on { background: var(--ink); color: var(--bg); }
+
+  .t3-bar { display: none; flex-wrap: wrap; align-items: center; gap: 0.6rem 1.1rem; padding: 0.6rem 0.9rem;
+            background: rgba(255,255,255,0.7); border: 1.5px solid var(--border); border-radius: 6px; }
+  .t3-grp { display: flex; align-items: center; gap: 0.4rem; }
+  .t3-grp .field-label { margin: 0; white-space: nowrap; }
+  .t3-bar input[type=number] { width: 62px; padding: 0.25rem 0.4rem; font-family: 'Syne', sans-serif; font-size: 0.74rem; }
+  .t3-bar input[type=range] { width: 130px; accent-color: var(--accent2); cursor: pointer; }
+  .t3-chk { display: flex; align-items: center; gap: 0.35rem; cursor: pointer; user-select: none;
+            font-size: 0.68rem; font-weight: 600; color: var(--muted); letter-spacing: 0.04em; }
+  .t3-chk input { cursor: pointer; accent-color: var(--accent); }
+  .t3-val { font-size: 0.7rem; font-weight: 600; min-width: 2.4em; color: var(--ink); font-variant-numeric: tabular-nums; }
+  .t3-bar .mini-btn.cam { padding: 0.2rem 0.5rem; }
+  #t3Legend { display: flex; align-items: center; gap: 0.4rem; margin-left: auto; font-size: 0.72rem; color: var(--muted); }
+  .t3-grad { width: 70px; height: 8px; border-radius: 4px; display: inline-block; }
+  .t3-sw { width: 16px; height: 3px; border-radius: 2px; display: inline-block; margin-left: 0.6rem; }
+  .t3-lg-txt i, .t3-label i { font-family: 'Instrument Serif', serif; font-size: 1.05em; }
+
+  .canvas-wrap.is3d { padding: 0; min-height: 580px; overflow: hidden; }
+  #threeBox { display: none; position: absolute; inset: 0; cursor: grab; }
+  #threeBox:active { cursor: grabbing; }
+  #threeBox canvas { width: 100% !important; height: 100% !important; display: block; }
+  #t3Labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+  .t3-label { position: absolute; left: 0; top: 0; white-space: nowrap; font-size: 0.74rem; font-weight: 600; line-height: 1;
+              padding: 0.18rem 0.42rem; border: 1.5px solid currentColor; border-radius: 10px; background: rgba(255,255,255,0.85); }
+  .t3-label sub { font-size: 0.72em; vertical-align: baseline; position: relative; top: 0.25em; }
+  .t3-label.lim { font-weight: 700; }
+  .t3-label.ax { border: 0; background: none; padding: 0; color: var(--muted); font-size: 0.62rem; font-weight: 500; }
+
+  .t3-bar select { font-family: 'Syne', sans-serif; font-size: 0.72rem; padding: 0.25rem 0.4rem; border: 1.5px solid var(--border);
+                   border-radius: 4px; background: var(--surface); color: var(--ink); cursor: pointer; }
+  .t3-label:not(.ax) { pointer-events: auto; cursor: pointer; }
+  .t3-label.focus { background: #fff; box-shadow: 0 0 0 2px currentColor; }
+  .cases-hint code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.95em; color: var(--ink); }
+
+  .mf-wrap { position: relative; }
+  .mf-ph { position: absolute; left: calc(0.6rem + 1.5px); top: calc(0.3rem + 1.5px); pointer-events: none;
+           font: italic 1.15rem/1.5 KaTeX_Main, 'Times New Roman', serif; color: #bdb7ab; }
+
+</style>
+</head>
+<body>
+
+<header>
+  <div class="title"><span class="rainbow-word"><span class="rl" style="--i:0">L</span><span class="rl" style="--i:1">i</span><span class="rl" style="--i:2">m</span><span class="rl" style="--i:3">i</span><span class="rl" style="--i:4">t</span></span> Visualizer</div>
+  <!-- <div class="subtitle">Numerical heuristic · n → ∞</div> -->
+</header>
+
+<main>
+  <!-- Controls -->
+  <div class="controls">
+    <div>
+      <label class="field-label">Function f<sub>n</sub>(x)</label>
+      <math-field id="exprMF" class="mf-main"></math-field>
+      <input type="hidden" id="expr" value="x^n">
+      <div id="exprPreview" class="expr-preview"></div>
+      <div id="exprError" class="mf-err"></div>
+    </div>
+
+    <div>
+      <label class="field-label" style="margin-bottom:10px">Limit computation method</label>
+      <div style="display:flex;align-items:center;gap:0.75rem;margin-bottom:0.5rem;flex-wrap:wrap">
+        <label style="display:flex;align-items:center;gap:0.3rem;cursor:pointer;font-size:0.7rem;font-weight:600;color:var(--muted)">
+          <input type="radio" name="limitMode" id="modeHybrid" value="hybrid" checked style="accent-color:#7c4dff;cursor:pointer">
+          <span style="color:#7c4dff">hybrid</span>
+        </label>
+        <label style="display:flex;align-items:center;gap:0.3rem;cursor:pointer;font-size:0.7rem;font-weight:600;color:var(--muted)">
+          <input type="radio" name="limitMode" id="modeHeuristic" value="heuristic" style="accent-color:var(--accent);cursor:pointer">
+          heuristic
+        </label>
+        <label style="display:flex;align-items:center;gap:0.3rem;cursor:pointer;font-size:0.7rem;font-weight:600;color:var(--muted)">
+          <input type="radio" name="limitMode" id="modeManual" value="manual" style="accent-color:var(--accent);cursor:pointer">
+          manual
+        </label>
+      </div>
+      <div id="manualBox" style="display:none">
+        <math-field id="manualMF" class="mf-main"></math-field>
+        <div class="cases-hint" style="margin-top:0.35rem;line-height:1.5">
+          <code>value, condition ; value, condition</code><br>
+          no comma = otherwise &middot; no match = undefined &middot; <code>k</code> = any integer, e.g. <code>0, x=k\pi; 1</code>
+        </div>
+      </div>
+      <div id="manualLimitError" class="mf-err" style="margin-top:0.35rem"></div>
+    </div>
+
+    <div style="display:flex;flex-direction:column;gap:0.4rem">
+      <div class="field-label">Quick input</div>
+      <div style="display:flex;gap:0.4rem;flex-wrap:wrap">
+        <button class="quick-btn mathjax" data-expr="x^n" data-latex="x^{n}" data-xmin="-2" data-xmax="2">\(x^n\)</button>
+        <button class="quick-btn mathjax" data-expr="sin(x)^n" data-latex="\sin(x)^{n}" data-xmin="-2" data-xmax="2">\(\sin^nx\)</button>
+        <button class="quick-btn mathjax" data-expr="n * atan(x^(2*n) / n)" data-latex="n\cdot\arctan\frac{x^{2n}}{n}" data-xmin="-2" data-xmax="2">\(n\cdot\arctan\frac{x^{2n}}{n}\)</button>
+      </div>
+    </div>
+
+    <div>
+      <label class="field-label">Domain (optional)</label>
+      <math-field id="domainMF" class="mf-main"></math-field>
+      <input type="hidden" id="domain" value="">
+      <div id="domainError" style="font-size:0.62rem;color:#c0392b;margin-top:0.3rem;display:none"></div>
+    </div>
+
+    <div>
+      <label class="field-label">current index n</label>
+      <div style="display:flex;align-items:center;gap:0.5rem">
+        <button id="nDecBtn" style="width:32px;height:32px;border:1.5px solid var(--border);background:var(--surface);border-radius:4px;font-size:1.1rem;cursor:pointer;color:var(--ink);line-height:1;flex-shrink:0" title="Decrease n">−</button>
+        <input type="number" id="nPreview" value="5" min="1" step="1"
+               style="text-align:center;font-size:0.85rem;font-weight:500;font-family:'Syne',sans-serif;width:80px;flex-shrink:0">
+        <button id="nIncBtn" style="width:32px;height:32px;border:1.5px solid var(--border);background:var(--surface);border-radius:4px;font-size:1.1rem;cursor:pointer;color:var(--ink);line-height:1;flex-shrink:0" title="Increase n">+</button>
+      </div>
+    </div>
+
+    <div>
+      <label class="field-label">tube half-width</label>
+      <div style="display:flex;align-items:center;gap:0.5rem;flex-wrap:nowrap">
+        <input type="number" id="epsilon" value="0.2" min="0.01" max="1" step="0.01"
+               style="width:76px;text-align:center;flex-shrink:0">
+        <input type="range" id="epsilonSlider" min="0.01" max="1" step="0.01" value="0.2"
+               style="width:80px;flex-shrink:0;accent-color:#27ae60;cursor:pointer">
+      </div>
+    </div>
+
+    <div style="display:flex;align-items:center;gap:1rem;flex-wrap:wrap;padding:0.1rem 0">
+      <label style="display:flex;align-items:center;gap:0.4rem;cursor:pointer;user-select:none">
+        <input type="checkbox" id="showLimit" style="width:14px;height:14px;cursor:pointer;accent-color:#c0392b">
+        <span style="font-size:0.7rem;font-weight:600;color:var(--muted);letter-spacing:0.05em">Show limit</span>
+      </label>
+      <label style="display:flex;align-items:center;gap:0.4rem;cursor:pointer;user-select:none">
+        <input type="checkbox" id="epsilonCheck" style="width:14px;height:14px;cursor:pointer;accent-color:#27ae60" onchange="document.getElementById('epsilonToggle').click()">
+        <span style="font-size:0.7rem;font-weight:600;color:var(--muted);letter-spacing:0.05em">Show tube</span>
+      </label>
+      <button id="epsilonToggle" style="display:none"></button>
+      <label style="display:flex;align-items:center;gap:0.4rem;cursor:pointer;user-select:none">
+        <input type="checkbox" id="fullSample" style="width:14px;height:14px;cursor:pointer;accent-color:#2980b9">
+        <span style="font-size:0.7rem;font-weight:600;color:var(--muted);letter-spacing:0.05em">Full sample</span>
+      </label>
+      <label style="display:flex;align-items:center;gap:0.4rem;cursor:pointer;user-select:none">
+        <input type="checkbox" id="pointwise" style="width:14px;height:14px;cursor:pointer;accent-color:#8e44ad">
+        <span style="font-size:0.7rem;font-weight:600;color:var(--muted);letter-spacing:0.05em">Pointwise</span>
+      </label>
+    </div>
+
+    <button class="plot-btn" id="plotBtn">▶ Plot</button>
+
+
+  </div>
+
+  <!-- Chart -->
+  <div class="chart-area">
+    <div class="chart-header">
+      <div class="seg" role="tablist" aria-label="View">
+        <button type="button" id="view2d" class="on">2D</button>
+        <button type="button" id="view3d">3D</button>
+      </div>
+      <div class="chart-title" id="chartTitle" style="display:none"></div>
+      <div id="customLegend" style="display:flex;align-items:center;gap:0.9rem;font-size:0.78rem;color:var(--muted)"></div>
+      <div style="display:flex;align-items:center;gap:0.6rem">
+        <button id="resetZoomBtn" title="Reset zoom" style="display:none;padding:0.25rem 0.55rem;border:1.5px solid var(--border);background:var(--surface);border-radius:4px;font-family:'Syne',sans-serif;font-size:0.65rem;font-weight:600;letter-spacing:0.08em;cursor:pointer;color:var(--muted)">⟳ reset</button>
+        <div class="status-pill" id="statusPill">Ready</div>
+      </div>
+    </div>
+
+    <div class="t3-bar" id="threeToolbar">
+      <div class="t3-grp">
+        <span class="field-label">layer distance</span>
+        <input type="range" id="t3Spacing" min="0" max="8" step="0.05" value="1.6">
+        <span class="t3-val" id="t3SpacingVal">1.60</span>
+      </div>
+      <div class="t3-grp">
+        <span class="field-label">n step</span>
+        <input type="number" id="t3Step" min="1" step="1" value="1">
+      </div>
+      <label class="t3-chk"><input type="checkbox" id="t3Limit"> limit layer</label>
+      <label class="t3-chk"><input type="checkbox" id="t3Ghost" checked> limit on every layer</label>
+      <label class="t3-chk"><input type="checkbox" id="t3Planes" checked> planes</label>
+      <div class="t3-grp">
+        <span class="field-label">x</span><input type="number" id="t3x0" step="0.5" value="-5"><input type="number" id="t3x1" step="0.5" value="5">
+        <span class="field-label">y</span><input type="number" id="t3y0" step="0.5" value="-0.5"><input type="number" id="t3y1" step="0.5" value="1.5">
+        <button type="button" class="mini-btn" id="t3Sync" title="Take the range from the current 2D view">↺ 2D</button>
+        <button type="button" class="mini-btn" id="t3Fit" title="Fit the y range to the data">fit y</button>
+      </div>
+      <div class="t3-grp">
+        <span class="field-label">focus</span>
+        <select id="t3Focus" title="Make one layer stand out (or click its label, Esc to clear)"><option value="">none</option></select>
+        <select id="t3FocusMode"><option value="dim">dim others</option><option value="hide">hide others</option></select>
+      </div>
+      <div class="t3-grp">
+        <span class="field-label">view</span>
+        <button type="button" class="mini-btn cam" data-cam="iso">3D</button>
+        <button type="button" class="mini-btn cam" data-cam="front">front</button>
+        <button type="button" class="mini-btn cam" data-cam="side">side</button>
+        <button type="button" class="mini-btn cam" data-cam="top">top</button>
+      </div>
+      <div id="t3Legend"></div>
+    </div>
+
+    <div class="canvas-wrap" id="canvasWrap">
+      <div class="placeholder" id="placeholder">
+        <div class="placeholder-sym">∞</div>
+        <div class="placeholder-text">Enter an expression and plot</div>
+      </div>
+      <canvas id="chart" style="display:none"></canvas>
+      <div id="jxgBox" style="display:none;width:100%;height:100%;min-height:400px;border-radius:4px;overflow:hidden"></div>
+      <div id="threeBox"><div id="t3Labels"></div></div>
+    </div>
+
+
+  </div>
+</main>
+
+<!-- <footer></footer> -->
+
+<div class="debug-bar">
+  <button class="debug-toggle" id="debugToggle">
+    <span class="arrow">▶</span> debug / advanced
+  </button>
+  <div class="debug-content" id="debugContent">
+    <div class="debug-group">
+      <label class="field-label">x min</label>
+      <input type="number" id="xmin" value="-100" step="0.5" style="background:var(--surface);border:1.5px solid var(--border);border-radius:4px;padding:0.45rem 0.7rem;font-family:'Syne',sans-serif;font-size:0.85rem;color:var(--ink);outline:none;width:120px">
+    </div>
+    <div class="debug-group">
+      <label class="field-label">x max</label>
+      <input type="number" id="xmax" value="100" step="0.5" style="background:var(--surface);border:1.5px solid var(--border);border-radius:4px;padding:0.45rem 0.7rem;font-family:'Syne',sans-serif;font-size:0.85rem;color:var(--ink);outline:none;width:120px">
+    </div>
+    <div class="debug-group">
+      <label class="field-label">N values for heuristic</label>
+      <input type="text" id="nvals" value="99999, 100000, 100001" spellcheck="false" style="background:var(--surface);border:1.5px solid var(--border);border-radius:4px;padding:0.45rem 0.7rem;font-family:'Syne',sans-serif;font-size:0.85rem;color:var(--ink);outline:none;width:220px">
+    </div>
+    <div class="debug-group">
+      <label class="field-label">Convergence tolerance</label>
+      <input type="number" id="tol" value="0.001" step="0.0001" min="0.000001" style="background:var(--surface);border:1.5px solid var(--border);border-radius:4px;padding:0.45rem 0.7rem;font-family:'Syne',sans-serif;font-size:0.85rem;color:var(--ink);outline:none;width:140px">
+    </div>
+    <div class="debug-examples">
+      <div class="field-label" style="margin-bottom:0.6rem">Examples</div>
+      <div class="example-list" style="display:flex;flex-direction:column;gap:0.35rem">
+        <button class="ex" data-expr="x^n" data-latex="x^{n}" data-xmin="-2" data-xmax="2"><span class="ex-expr">x^n</span><span class="ex-meta">x ∈ [−2, 2]</span></button>
+        <button class="ex" data-expr="sin(x)^n" data-latex="\sin(x)^{n}" data-xmin="-2" data-xmax="2"><span class="ex-expr">(sin x)^n</span><span class="ex-meta">x ∈ [−2, 2]</span></button>
+        <button class="ex" data-expr="n * atan(x^(2*n) / n)" data-latex="n\cdot\arctan\frac{x^{2n}}{n}" data-xmin="-2" data-xmax="2"><span class="ex-expr">n·atan(x^(2n) / n)</span><span class="ex-meta">x ∈ [−2, 2]</span></button>
+        <button class="ex" data-expr="(1 + x/n)^n" data-latex="\left(1+\frac{x}{n}\right)^{n}" data-xmin="-5" data-xmax="5"><span class="ex-expr">(1 + x/n)^n</span><span class="ex-meta">x ∈ [−5, 5] → e^x</span></button>
+        <button class="ex" data-expr="n * sin(x/n)" data-latex="n\sin\frac{x}{n}" data-xmin="-5" data-xmax="5"><span class="ex-expr">n·sin(x/n)</span><span class="ex-meta">x ∈ [−5, 5] → x</span></button>
+        <button class="ex" data-expr="(n^x - 1) / (n - 1)" data-latex="\frac{n^{x}-1}{n-1}" data-xmin="0" data-xmax="3"><span class="ex-expr">(n^x − 1) / (n − 1)</span><span class="ex-meta">x ∈ [0, 3]</span></button>
+      </div>
+    </div>
+    <div class="debug-group" style="flex-basis:100%;font-size:0.72rem;color:var(--muted);display:flex;gap:2rem;flex-wrap:wrap">
+      <span>Heuristic: evaluates f at 3 values of n (default ~100000) · convergence = relative spread &lt; tolerance</span>
+      <span>Syntax: x^n, sqrt(x), sin(x), cos(x), atan(x), exp(x), log(x), abs(x)</span>
+    </div>
+    <div class="debug-group" style="flex-basis:100%">
+      <div class="field-label" style="margin-bottom:0.5rem">Heuristic stats</div>
+      <div class="stats-bar" id="statsBar" style="display:none">
+        <div class="stat"><div class="stat-label">Converged</div><div class="stat-value" id="statConverged">—</div></div>
+        <div class="stat"><div class="stat-label">Diverges</div><div class="stat-value" id="statDiverges">—</div></div>
+        <div class="stat"><div class="stat-label">DNE / NaN</div><div class="stat-value" id="statDNE">—</div></div>
+        <div class="stat"><div class="stat-label">x range</div><div class="stat-value" id="statRange">—</div></div>
+        <div class="stat"><div class="stat-label">Points</div><div class="stat-value" id="statPoints">—</div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+let chartInstance = null;
+let jxgBoard = null;          // JSXGraph board (hybrid mode only)
+let jxgObjects = {};          // named JSXGraph curve/object handles
+let initialYmin = null;
+let initialYmax = null;
+let initialXmin = null;
+let initialXmax = null;
+
+// -- Pointwise draggable state --
+let pointwiseX = 0;
+let pointwiseDragging = false;
+
+// -- math.js compiled expression cache --
+let compiledExpr = null;
+let lastExprStr  = null;
+
+function getCompiled(exprStr) {
+  if (exprStr === lastExprStr) return compiledExpr;
+  compiledExpr = math.compile(exprStr);
+  lastExprStr  = exprStr;
+  return compiledExpr;
+}
+
+// -- Generate dense linspace for a function of x only (no n) --
+// Returns { pts, pointRadii } -- pointRadii marks isolated dots at discontinuities
+function buildLinspaceCurve(compiledFn, domain, xmin, xmax, N = 800) {
+  const step = (xmax - xmin) / (N - 1);
+
+  // First pass: collect raw evaluated points (null = gap)
+  const raw = [];
+  for (let i = 0; i < N; i++) {
+    const x = xmin + i * step;
+    if (!domain.test(x)) { raw.push(null); continue; }
+    let y;
+    try { y = compiledFn.evaluate({x}); } catch { y = NaN; }
+    raw.push((!isFinite(y) || isNaN(y)) ? null : {x, y});
+  }
+
+  // Compute y range for adaptive jump threshold
+  const yVals = raw.filter(Boolean).map(p => p.y);
+  const yRange = yVals.length > 1 ? Math.max(...yVals) - Math.min(...yVals) : 2;
+  const MAX_Y_JUMP = Math.max(yRange * 0.3, 0.5);
+
+  // Second pass: build gapped pts with x-gap and y-jump breaks
+  const pts = [];
+  for (let i = 0; i < raw.length; i++) {
+    const p = raw[i];
+    if (p === null) {
+      const last = pts[pts.length - 1];
+      if (last && last.x !== null) pts.push({x:null, y:null});
+      continue;
+    }
+    const lastReal = [...pts].reverse().find(q => q && q.x !== null);
+    if (lastReal) {
+      if (p.x - lastReal.x > step * 2.5) { pts.push({x:null, y:null}); }
+      else if (Math.abs(p.y - lastReal.y) > MAX_Y_JUMP) { pts.push({x:null, y:null}); }
+    }
+    pts.push(p);
+  }
+
+  // Per-point radius: 3 for isolated (null on both sides), 0 otherwise
+  const pointRadii = pts.map((p, i) => {
+    if (!p || p.x === null) return 0;
+    const prevNull = i === 0 || !pts[i-1] || pts[i-1].x === null;
+    const nextNull = i === pts.length-1 || !pts[i+1] || pts[i+1].x === null;
+    return (prevNull && nextNull) ? 3 : 0;
+  });
+
+  return { pts, pointRadii };
+}
+
+// -- Generate dense linspace for f(x,n) --
+function buildFnLinspace(compiled, domain, n, xmin, xmax, N = 800) {
+  const pts = [];
+  let prev = null;
+  const step = (xmax - xmin) / (N - 1);
+  for (let i = 0; i < N; i++) {
+    const x = xmin + i * step;
+    if (!domain.test(x)) { if (prev) pts.push({x:null,y:null}); prev=null; continue; }
+    const y = safeEval(compiled, x, n);
+    if (!isFinite(y) || isNaN(y)) { if (prev) pts.push({x:null,y:null}); prev=null; continue; }
+    if (prev && x - prev.x > step * 2) pts.push({x:null,y:null});
+    pts.push({x, y});
+    prev = {x, y};
+  }
+  return pts;
+}
+
+function safeEval(compiled, x, n) {
+  try {
+    const v = compiled.evaluate({ x, n });
+    if (typeof v !== 'number') return NaN;
+    return v;
+  } catch { return NaN; }
+}
+
+// -- Core heuristic --
+// Uses an odd n and the next even n to detect sign alternation,
+// plus a low-n probe to catch overflow masquerading as convergence.
+function evaluateLimit(compiled, x, nValues, tol) {
+  // nValues should contain [N-1, N, N+1] where N is even,
+  // so nValues[0] is odd, nValues[1] is even, nValues[2] is odd.
+  // This lets us detect sign alternation directly.
+  const vals = nValues.map(n => safeEval(compiled, x, n));
+
+  // 1. Any NaN -> DNE
+  if (vals.some(v => isNaN(v))) return { type: 'dne', value: null };
+
+  // 2. Any Infinity in the result -> diverges or DNE.
+  //    Do NOT fall through to the finite convergence check.
+  if (vals.some(v => !isFinite(v))) {
+    const allPos = vals.every(v => v === Infinity);
+    const allNeg = vals.every(v => v === -Infinity);
+    if (allPos) return { type: 'diverges', value: null };
+    if (allNeg) return { type: 'diverges', value: null };
+    // Mixed finite/infinite or alternating signs -> DNE
+    return { type: 'dne', value: null };
+  }
+
+  // 3. All values are finite. Check sign alternation between consecutive evals:
+  //    if f(odd n) and f(even n) have consistently opposite signs AND |value| is not tiny,
+  //    the sequence is alternating -> DNE.
+  const signs = vals.map(v => Math.sign(v));
+  const nonZeroVals = vals.filter(v => Math.abs(v) > tol);
+  if (nonZeroVals.length === vals.length) {
+    // All non-negligible -- check if signs alternate
+    const alternates = signs.every((s, i) => i === 0 || s !== signs[i - 1]);
+    if (alternates) return { type: 'dne', value: null };
+  }
+
+  // 4. Check relative spread for convergence
+  const lastVal = vals[vals.length - 1];
+  const spread  = Math.max(...vals) - Math.min(...vals);
+  const scale   = Math.max(1, Math.abs(lastVal));
+
+  if (spread / scale >= tol) {
+    // Not converged at large n -- check if still growing
+    const absLast  = Math.abs(lastVal);
+    const absFirst = Math.abs(vals[0]);
+    if (absLast > 1e6 || (absFirst > 0.01 && absLast / absFirst > 100)) {
+      return { type: 'diverges', value: null };
+    }
+    return { type: 'dne', value: null };
+  }
+
+  // 5. Passed spread test -- now validate against a low-n probe to catch
+  //    overflow that produces consistent Infinity-> finite-looking garbage.
+  //    Specifically: if the low-n probe is Infinity, the sequence diverges
+  //    even if the JS floating-point result at large n looks finite.
+  const probeN = safeEval(compiled, x, 50);
+  const probeM = safeEval(compiled, x, 500);
+
+  if (!isFinite(probeN) || !isFinite(probeM)) {
+    // Low-n already overflows -> definitely diverges, large-n result is garbage
+    return { type: 'diverges', value: null };
+  }
+
+  // 6. Low-n probes are finite. Check they're heading toward lastVal
+  //    (rules out cases where the sequence converges to a different value at low n
+  //    then overflows and wraps back to something that looks like convergence)
+  const probeSpread = Math.abs(probeM - lastVal);
+  if (probeSpread / scale > 0.5) {
+    // Still far from the large-n value at n=500 -> not truly converged
+    return { type: 'dne', value: null };
+  }
+
+  return { type: 'converged', value: lastVal };
+}
+
+// -- Plot --
+// -- Aspect-ratio lock for zoom/pan --
+let enforcingAspect = false;
+function enforceAspect(chart) {
+  if (enforcingAspect) return;
+  const xScale = chart.scales.x;
+  const yScale = chart.scales.y;
+  const xRange = xScale.max - xScale.min;
+  const canvasW = chart.chartArea.width;
+  const canvasH = chart.chartArea.height;
+  if (!canvasW || !canvasH) return;
+  const targetYRange = xRange * (canvasH / canvasW);
+  const yRange = yScale.max - yScale.min;
+  if (Math.abs(yRange - targetYRange) / targetYRange < 0.001) return;
+  const yMid = (yScale.min + yScale.max) / 2;
+  chart.options.scales.y.min = yMid - targetYRange / 2;
+  chart.options.scales.y.max = yMid + targetYRange / 2;
+  enforcingAspect = true;
+  chart.update('none');
+  enforcingAspect = false;
+}
+
+// -- MathJax helpers --
+async function renderMath(el, tex) {
+  if (!window.MathJax) { el.textContent = tex; return; }
+  await MathJax.startup.promise;
+  try {
+    const node = await MathJax.tex2svgPromise(tex, { display: false });
+    el.innerHTML = '';
+    el.appendChild(node);
+  } catch(e) {
+    el.textContent = tex;
+  }
+}
+
+function updateLegend(n) {
+  const leg = document.getElementById('customLegend');
+  if (!leg) return;
+  const items = [
+    { color: '#c0392b', tex: 'f(x)',                     tube: false },
+    { color: '#2980b9', tex: `f_{${n}}(x)`,              tube: false },
+    { color: '#27ae60', tex: '\\varepsilon\\text{-tube}', tube: true  },
+  ];
+  leg.innerHTML = '';
+  items.forEach(({ color, tex, tube }) => {
+    const wrap = document.createElement('div');
+    wrap.className = 'leg-item';
+    const swatch = document.createElement('div');
+    swatch.className = 'leg-swatch';
+    swatch.style.background = color;
+    if (tube) {
+      swatch.style.width = '18px';
+      swatch.style.height = '10px';
+      swatch.style.opacity = '0.4';
+      swatch.style.border = '1px dashed #27ae60';
+      swatch.style.background = 'rgba(39,174,96,0.2)';
+    }
+    const label = document.createElement('span');
+    renderMath(label, tex);
+    wrap.appendChild(label);
+    wrap.appendChild(swatch);
+    leg.appendChild(wrap);
+  });
+}
+
+
+function buildFnCurve(compiled, xValues, domain, n, xmin, xmax, ymin, ymax) {
+  const pts = [];
+  const xStep = (xmax - xmin) / 400;
+  const Y_CLIP = (ymax - ymin) * 3; // clip extreme values so they don't blow the scale
+  let prev = null;
+  for (const x of xValues) {
+    if (!domain.test(x)) continue;
+    let y = safeEval(compiled, x, n);
+    if (!isFinite(y) || isNaN(y)) {
+      if (prev !== null) pts.push({ x: null, y: null }); // gap
+      prev = null;
+      continue;
+    }
+    // Insert gap on large x jump (domain holes)
+    if (prev !== null && x - prev.x > xStep * 1.5) pts.push({ x: null, y: null });
+    // Soft-clip: include point but don't let it stretch y axis wildly
+    pts.push({ x, y });
+    prev = { x, y };
+  }
+  return pts;
+}
+
+// Build epsilon tube datasets from converged limit points
+function buildTube(limitData, epsilon) {
+  const upper = [], lower = [];
+  for (const p of limitData) {
+    if (!p || p.x === null) {
+      upper.push({ x: null, y: null });
+      lower.push({ x: null, y: null });
+    } else {
+      upper.push({ x: p.x, y: p.y + epsilon });
+      lower.push({ x: p.x, y: p.y - epsilon });
+    }
+  }
+  return { upper, lower };
+}
+
+function updateTube() {
+  if (usesJXG()) { updateJXGTube(); return; }
+  if (!chartInstance) return;
+  const toggle = document.getElementById('epsilonToggle');
+  const show   = toggle.dataset.active === '1';
+  if (!show) {
+    chartInstance.data.datasets[1].data = [];
+    chartInstance.data.datasets[2].data = [];
+    chartInstance.update('none');
+    return;
+  }
+  const eps = parseFloat(document.getElementById('epsilon').value) || 0.5;
+  if (isNaN(eps) || eps < 0) return;
+  const limitData = chartInstance.data.datasets[0].data;
+  const { upper, lower } = buildTube(limitData, eps);
+  chartInstance.data.datasets[1].data = upper;
+  chartInstance.data.datasets[2].data = lower;
+  chartInstance.update('none');
+}
+
+// Update only the f_n dataset without recomputing the limit curve
+function updateFnCurve() {
+  if (usesJXG()) { updateJXGFnCurve(); return; }
+  if (!chartInstance || !cacheCompiled) return;
+  const domainRaw = document.getElementById('domain').value;
+  const domain    = parseDomain(domainRaw);
+  if (!domain.ok) return;
+
+  // Use visible range for full resolution
+  const xmin = chartInstance.scales.x.min;
+  const xmax = chartInstance.scales.x.max;
+  const n = parseInt(document.getElementById('nPreview').value) || 1;
+
+  const fnPts = buildFnLinspace(cacheCompiled, domain, n, xmin, xmax);
+  chartInstance.data.datasets[3].data  = fnPts;
+  chartInstance.data.datasets[3].label = 'fn';
+  chartInstance.update('none');
+  updatePointwise();
+}
+
+// Update manual limit curve to visible range (manual mode only)
+function updateLimitCurve() {
+  if (usesJXG()) { updateJXGLimitCurve(); return; }
+  if (!chartInstance || !cacheDomain || !cacheExprStr) return;
+  const xmin = chartInstance.scales.x.min;
+  const xmax = chartInstance.scales.x.max;
+  if (!isManualMode() || !cacheManualCompiled) return;
+  const { pts, pointRadii } = buildManualLimitPts(cacheManualCompiled, cacheDomain, xmin, xmax);
+  chartInstance.data.datasets[0].data = pts;
+  chartInstance.data.datasets[0].pointRadius = pointRadii;
+  chartInstance.data.datasets[0].pointBackgroundColor = 'rgba(192,57,43,0.9)';
+  chartInstance.update('none');
+  updateTube();
+}
+
+// -- x-value deduplication: within each cluster keep the pi-submultiple if present --
+// A value is a "pi candidate" if it is within 1e-9 of k*pi/m for small integers k,m
+function isPiMultiple(v) {
+  const PI = Math.PI;
+  const denoms = [1,2,3,4,6,8,12];
+  for (const d of denoms) {
+    const r = v / (PI / d);
+    if (Math.abs(r - Math.round(r)) < 1e-9) return true;
+  }
+  return false;
+}
+
+function deduplicateX(xSet, N_GRID, xmin, xmax) {
+  const sorted = Array.from(xSet).sort((a, b) => a - b);
+  const MIN_GAP = (xmax - xmin) / N_GRID / 4;
+  const result = [];
+  let i = 0;
+  while (i < sorted.length) {
+    // Collect cluster of values within MIN_GAP of each other
+    let j = i + 1;
+    while (j < sorted.length && sorted[j] - sorted[i] <= MIN_GAP) j++;
+    const cluster = sorted.slice(i, j);
+    // Prefer a pi-multiple within the cluster; otherwise take the median
+    const piCand = cluster.find(isPiMultiple);
+    result.push(piCand !== undefined ? piCand : cluster[Math.floor(cluster.length / 2)]);
+    i = j;
+  }
+  return result;
+}
+
+// -- Domain parser --
+// Accepts: empty (all R), "x > a", "x >= a", "x < a", "x <= a",
+//          "a < x < b", "a <= x < b", "a < x <= b", "a <= x <= b"  (any combo)
+// Returns: { ok: true, test: (x) => bool, desc: string }
+//       or { ok: false, error: string }
+function parseDomainLegacy(raw) {
+  const s = raw.trim()
+    .replace(/>=/g, '>=').replace(/<=/g, '<=')   // normalise ASCII digraphs
+    .replace(/=>/g, '>=').replace(/=</g, '<=');
+
+  if (!s) return { ok: true, test: () => true, desc: 'R', xmin: null, xmax: null };
+
+  // Number pattern (allows leading minus, decimals, pi)
+  const NUM = '([+-]?(?:\\d+\\.?\\d*|\\.\\d+)(?:[eE][+-]?\\d+)?|[+-]?pi?)';
+  const OP  = '([<><=>=])';
+
+  // Pattern: a OP x OP b  (double inequality)
+  const double = new RegExp(
+    '^' + NUM + '\\s*' + OP + '\\s*x\\s*' + OP + '\\s*' + NUM + '$', 'i'
+  );
+  // Pattern: x OP a  (single, x on left)
+  const singleL = new RegExp('^x\\s*' + OP + '\\s*' + NUM + '$', 'i');
+  // Pattern: a OP x  (single, x on right)
+  const singleR = new RegExp('^' + NUM + '\\s*' + OP + '\\s*x$', 'i');
+
+  function parseNum(t) {
+    t = t.trim();
+    if (/^[+-]?pi?$/i.test(t)) return (t.startsWith('-') ? -1 : 1) * Math.PI;
+    return parseFloat(t);
+  }
+
+  function makeOp(op, val, xOnRight) {
+    // xOnRight: the x is on the right side of the operator, so flip
+    const flipped = xOnRight ? { '<':'>', '>':'<', '<=':'>=', '>=':'<=' }[op] : op;
+    switch (flipped) {
+      case '<':  return x => x <  val;
+      case '>':  return x => x >  val;
+      case '<=': return x => x <= val;
+      case '>=': return x => x >= val;
+    }
+  }
+
+  let m;
+
+  m = s.match(double);
+  if (m) {
+    const lo = parseNum(m[1]), opL = m[2], opR = m[3], hi = parseNum(m[4]);
+    if (isNaN(lo) || isNaN(hi)) return { ok: false, error: 'Could not parse numbers in domain' };
+    const testL = makeOp(opL, lo, true);   // lo OP x  -> x flipped-OP lo
+    const testR = makeOp(opR, hi, false);  // x OP hi
+    const opLStr = opL.replace('<=','<=').replace('>=','>=');
+    const opRStr = opR.replace('<=','<=').replace('>=','>=');
+    return { ok: true, test: x => testL(x) && testR(x),
+             desc: `${lo} ${opLStr} x ${opRStr} ${hi}`, xmin: lo, xmax: hi };
+  }
+
+  m = s.match(singleL);
+  if (m) {
+    const op = m[1], val = parseNum(m[2]);
+    if (isNaN(val)) return { ok: false, error: 'Could not parse number in domain' };
+    const xmin = (op === '<' || op === '<=') ? null : val;
+    const xmax = (op === '<' || op === '<=') ? val  : null;
+    return { ok: true, test: makeOp(op, val, false), desc: `x ${op} ${val}`, xmin, xmax };
+  }
+
+  m = s.match(singleR);
+  if (m) {
+    const val = parseNum(m[1]), op = m[2];
+    if (isNaN(val)) return { ok: false, error: 'Could not parse number in domain' };
+    const flippedOp = { '<':'>', '>':'<', '<=':'>=', '>=':'<=' }[op];
+    const xmin2 = (flippedOp === '<' || flippedOp === '<=') ? null : val;
+    const xmax2 = (flippedOp === '<' || flippedOp === '<=') ? val  : null;
+    return { ok: true, test: makeOp(op, val, true), desc: `x ${op} ${val}`, xmin: xmin2, xmax: xmax2 };
+  }
+
+  return { ok: false, error: `Unrecognised domain format: "${raw}"`, xmin: null, xmax: null };
+}
+
+// -- Cache globals (need to be accessible from multiple fns) --
+let limitCache    = new Map();
+let cachedXSorted = [];
+let cachedXmin    = -5;
+let cachedXmax    =  5;
+let cacheCompiled = null;
+let cacheDomain   = null;
+let cacheNVals    = null;
+let cacheTol      = null;
+let cacheExprStr  = null;
+let cacheHasTrig  = false;
+let cacheManualCompiled = null;
+
+function isManualMode() {
+  return document.getElementById('modeManual').checked;
+}
+
+function isHybridMode() {
+  return document.getElementById('modeHybrid').checked;
+}
+
+// (buildManualLimitPts -- piecewise "cases" version -- is defined in the v2 block below)
+
+function plot() {
+  if (!syncExpr().ok) return;
+  const exprStr = document.getElementById('expr').value.trim();
+  const tol     = parseFloat(document.getElementById('tol').value) || 0.001;
+  const nValsRaw = document.getElementById('nvals').value
+    .split(',').map(s => parseFloat(s.trim())).filter(v => !isNaN(v));
+
+  const domainRaw = document.getElementById('domain').value;
+  const domainErr = document.getElementById('domainError');
+  const domain    = parseDomain(domainRaw);
+  if (!domain.ok) {
+    domainErr.textContent = '? ' + domain.error;
+    domainErr.style.display = 'block';
+    return;
+  }
+  domainErr.style.display = 'none';
+
+  const debugXmin = parseFloat(document.getElementById('xmin').value);
+  const debugXmax = parseFloat(document.getElementById('xmax').value);
+  const xmin = domain.xmin !== null ? domain.xmin : debugXmin;
+  const xmax = domain.xmax !== null ? domain.xmax : debugXmax;
+
+  if (!exprStr || isNaN(xmin) || isNaN(xmax) || xmin >= xmax) return;
+
+  // Validate manual limit if in manual mode
+  const manualErr = document.getElementById('manualLimitError');
+  let manualCompiled = null;
+  if (isManualMode()) {
+    const mr = readManualRows();
+    if (!mr.ok) { manualErr.innerHTML = mr.errors.map(e => '? ' + e).join('<br>'); manualErr.style.display='block'; return; }
+    manualErr.style.display='none';
+    manualCompiled = mr;
+  }
+
+  const pill = document.getElementById('statusPill');
+  pill.className = 'status-pill computing';
+  pill.textContent = 'Computing?';
+
+  setTimeout(() => {
+    try {
+      const compiled = getCompiled(exprStr);
+
+      // Store cache globals
+      cachedXmin = xmin; cachedXmax = xmax;
+      cacheCompiled = compiled; cacheDomain = domain;
+      cacheNVals = nValsRaw; cacheTol = tol;
+      cacheExprStr = exprStr;
+      cacheHasTrig = /\b(sin|cos|tan|asin|acos|atan|atan2|sinh|cosh|tanh)\b/.test(exprStr);
+      cacheManualCompiled = manualCompiled;
+
+      const nPrev = parseInt(document.getElementById('nPreview').value) || 5;
+
+      // -- Build f_n curve over initial visible range [-5,5] clipped to domain --
+      const visXmin = Math.max(xmin, -5);
+      const visXmax = Math.min(xmax,  5);
+      const fnPts = buildFnLinspace(compiled, domain, nPrev, visXmin, visXmax);
+
+      let gappedPts, limitPointRadii;
+      let nConverged = 0, nDiverges = 0, nDNE = 0;
+
+      const ymin = -0.5, ymax = 1.5;
+      window._view0 = { xmin: visXmin, xmax: visXmax, ymin, ymax };
+      if (viewMode === '3d') {            // 3D board: skip the 2D renderers
+        update3DFromPlot();
+        return;
+      }
+
+      if (usesJXG()) {
+        // -- Hybrid / manual mode: JSXGraph render path --
+        const hybridRes = isManualMode()
+          ? Object.assign(buildManualLimitPts(manualCompiled, domain, visXmin, visXmax), { exactMarkers: true })
+          : buildHybridLimitPts(exprStr, domain, visXmin, visXmax);
+        window._hybridDneMarkers = hybridRes.dneMarkers || [];
+        window._lastHybridRes = hybridRes;
+        cachedXSorted = [];
+
+        renderJXG(hybridRes, fnPts, visXmin, visXmax, ymin, ymax, exprStr, nPrev);
+        setTimeout(jxgUpdateTubeDisplay, 0);
+        setTimeout(jxgUpdateFullSampleDisplay, 0);
+        setTimeout(jxgUpdatePointwiseDisplay, 50);
+        setTimeout(jxgSetupPointwiseDrag, 100);
+        pill.className = 'status-pill done';
+        pill.textContent = isManualMode() ? 'Done (manual)' : 'Done (hybrid)';
+        updateLegend(nPrev);
+        return; // skip renderChart
+      } else if (isManualMode() && manualCompiled) {
+        window._hybridDneMarkers = [];
+        // -- Manual mode: limit curve over initial visible range --
+        const manRes = buildManualLimitPts(manualCompiled, domain, visXmin, visXmax);
+        gappedPts = manRes.pts;
+        limitPointRadii = manRes.pointRadii;
+        cachedXSorted = [];
+      } else {
+        window._hybridDneMarkers = [];
+        // -- Heuristic mode --
+        const xSet = new Set();
+        const add  = v => { if (v >= xmin && v <= xmax && domain.test(v)) xSet.add(+v.toFixed(10)); };
+        const N_GRID = 2000;
+        for (let i = 0; i < N_GRID; i++) add(xmin + i * (xmax - xmin) / (N_GRID - 1));
+        for (let k = Math.ceil(xmin); k <= Math.floor(xmax); k++) add(k);
+        if (cacheHasTrig) {
+          const PI = Math.PI;
+          const fracs = [1/12, 1/6, 1/4, 1/3, 1/2, 2/3, 3/4, 5/6, 1, 5/4, 3/2, 7/4, 2];
+          const kRange = Math.ceil(Math.abs(xmax - xmin) / PI) + 2;
+          for (let k = -kRange; k <= kRange; k++)
+            for (const f of fracs) { add(k*PI+f*PI); add(k*PI-f*PI); add(k*PI); }
+        }
+        const xValues = deduplicateX(xSet, N_GRID, xmin, xmax);
+        cachedXSorted = xValues.map(x => +x.toFixed(10));
+
+        const convergedPts = [];
+        limitCache.clear();
+        for (const x of xValues) {
+          const result = evaluateLimit(compiled, x, nValsRaw, tol);
+          limitCache.set(+x.toFixed(10), result);
+          if (result.type === 'converged') { convergedPts.push({x, y: result.value}); nConverged++; }
+          else if (result.type === 'diverges') nDiverges++;
+          else nDNE++;
+        }
+
+        const xStep = (xmax - xmin) / N_GRID;
+        const MAX_Y_JUMP = (ymax - ymin) * 0.3;
+        gappedPts = [];
+        for (let i = 0; i < convergedPts.length; i++) {
+          if (i > 0) {
+            const prev = convergedPts[i-1], curr = convergedPts[i];
+            if (curr.x - prev.x > xStep * 1.5 || Math.abs(curr.y - prev.y) > MAX_Y_JUMP)
+              gappedPts.push({x:null,y:null});
+          }
+          gappedPts.push(convergedPts[i]);
+        }
+        limitPointRadii = gappedPts.map((p,i) => {
+          if (!p || p.x===null) return 0;
+          const pn = i===0 || !gappedPts[i-1] || gappedPts[i-1].x===null;
+          const nx = i===gappedPts.length-1 || !gappedPts[i+1] || gappedPts[i+1].x===null;
+          return (pn && nx) ? 3 : 0;
+        });
+      }
+
+      renderChart(gappedPts, limitPointRadii, fnPts, xmin, xmax, ymin, ymax, exprStr, nPrev);
+      setTimeout(updateTube, 0);
+      setTimeout(updateFullSample, 0);
+      setTimeout(() => { if (chartInstance) enforceAspect(chartInstance); }, 350);
+      setTimeout(() => { pointwiseX = 0; updatePointwise(); }, 50);
+
+      // Stats (heuristic mode only)
+      document.getElementById('statConverged').textContent = nConverged || '--';
+      document.getElementById('statDiverges').textContent  = nDiverges || '--';
+      document.getElementById('statDNE').textContent       = nDNE || '--';
+      document.getElementById('statRange').textContent     = `[${xmin}, ${xmax}]`;
+      document.getElementById('statPoints').textContent    = cachedXSorted.length || '--';
+      document.getElementById('statsBar').style.display    = document.getElementById('debugContent').classList.contains('open') ? 'flex' : 'none';
+
+      pill.className = 'status-pill done';
+      pill.textContent = isManualMode() ? 'Done (manual)' : isHybridMode() ? 'Done (hybrid)' : 'Done';
+      updateLegend(nPrev);
+
+    } catch(e) {
+      pill.className   = 'status-pill error';
+      pill.textContent = 'Error: ' + e.message;
+    }
+  }, 30);
+}
+
+function renderChart(converged, limitPointRadii, fnPts, xmin, xmax, ymin, ymax, exprStr, nVal) {
+  showChartJS();
+  const canvas = document.getElementById('chart');
+
+  if (chartInstance) { chartInstance.destroy(); chartInstance = null; }
+  initialXmin = Math.max(xmin, -5);
+  initialXmax = Math.min(xmax,  5);
+  initialYmin = ymin;
+  initialYmax = ymax;
+
+  const ctx = canvas.getContext('2d');
+
+  // -- Axis lines plugin (draws x=0 and y=0 through the chart area) --
+  const dneMarkersPlugin = {
+    id: 'dneMarkers',
+    afterDraw(chart) {
+      const markers = window._hybridDneMarkers;
+      if (!markers || !markers.length) return;
+      if (!document.getElementById('showLimit').checked) return;
+      const ctx   = chart.ctx;
+      const xAxis = chart.scales.x;
+      const yAxis = chart.scales.y;
+      const ca    = chart.chartArea;
+      // Place X on the x-axis line (y=0 in data), clamped to chart area
+      const y0 = Math.max(ca.top, Math.min(ca.bottom, yAxis.getPixelForValue(0)));
+      const S = 7;
+      ctx.save();
+      ctx.lineCap = 'round';
+      for (const m of markers) {
+        const px = xAxis.getPixelForValue(m.x);
+        if (px < ca.left - 2 || px > ca.right + 2) continue;
+        ctx.strokeStyle = 'white';
+        ctx.lineWidth   = 4.5;
+        ctx.beginPath();
+        ctx.moveTo(px - S, y0 - S); ctx.lineTo(px + S, y0 + S);
+        ctx.moveTo(px + S, y0 - S); ctx.lineTo(px - S, y0 + S);
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(192,57,43,1)';
+        ctx.lineWidth   = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(px - S, y0 - S); ctx.lineTo(px + S, y0 + S);
+        ctx.moveTo(px + S, y0 - S); ctx.lineTo(px - S, y0 + S);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  };
+
+  const axisLinesPlugin = {
+    id: 'axisLines',
+    afterDatasetsDraw(chart) {
+      const xScale = chart.scales.x;
+      const yScale = chart.scales.y;
+      const { left, right, top, bottom } = chart.chartArea;
+      const ctx = chart.ctx;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(left, top, right - left, bottom - top);
+      ctx.clip();
+      ctx.strokeStyle = 'rgba(26,23,20,0.25)';
+      ctx.lineWidth = 1;
+      ctx.setLineDash([]);
+      // y = 0 (horizontal axis)
+      if (yScale.min <= 0 && yScale.max >= 0) {
+        const y0 = yScale.getPixelForValue(0);
+        ctx.beginPath();
+        ctx.moveTo(left, y0);
+        ctx.lineTo(right, y0);
+        ctx.stroke();
+      }
+      // x = 0 (vertical axis)
+      if (xScale.min <= 0 && xScale.max >= 0) {
+        const x0 = xScale.getPixelForValue(0);
+        ctx.beginPath();
+        ctx.moveTo(x0, top);
+        ctx.lineTo(x0, bottom);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  };
+  const pointwisePlugin = {
+    id: 'pointwiseMarker',
+    afterDatasetsDraw(chart) {
+      if (!document.getElementById('pointwise').checked) return;
+      if (!cacheCompiled || !cacheDomain) return;
+
+      const xScale = chart.scales.x;
+      const yScale = chart.scales.y;
+      const n = parseInt(document.getElementById('nPreview').value) || 1;
+
+      // Clamp pointwiseX to visible range
+      const px = Math.max(xScale.min, Math.min(xScale.max, pointwiseX));
+      if (!cacheDomain.test(px)) return;
+
+      const fnY = safeEval(cacheCompiled, px, n);
+      if (!isFinite(fnY)) return;
+
+      const cx  = xScale.getPixelForValue(px);
+      const cy0 = yScale.getPixelForValue(0);
+      const cyF = yScale.getPixelForValue(fnY);
+
+      const c = chart.ctx;
+      c.save();
+      c.beginPath();
+      c.rect(chart.chartArea.left, chart.chartArea.top, chart.chartArea.width, chart.chartArea.height);
+      c.clip();
+
+      // Dashed vertical line from (x,0) to (x, fn(x))
+      c.setLineDash([4, 4]);
+      c.strokeStyle = 'rgba(142, 68, 173, 0.7)';
+      c.lineWidth = 1.5;
+      c.beginPath();
+      c.moveTo(cx, cy0);
+      c.lineTo(cx, cyF);
+      c.stroke();
+      c.setLineDash([]);
+
+      // Bottom dot on x-axis
+      c.fillStyle = 'rgba(142, 68, 173, 0.9)';
+      c.beginPath();
+      c.arc(cx, cy0, 6, 0, Math.PI * 2);
+      c.fill();
+      c.strokeStyle = 'white';
+      c.lineWidth = 1.5;
+      c.stroke();
+
+      // Top dot at fn(x)
+      c.fillStyle = 'rgba(41, 128, 185, 0.9)';
+      c.beginPath();
+      c.arc(cx, cyF, 4, 0, Math.PI * 2);
+      c.fill();
+      c.strokeStyle = 'white';
+      c.lineWidth = 1.5;
+      c.stroke();
+
+      // Label: x value
+      c.fillStyle = 'rgba(142, 68, 173, 0.85)';
+      c.font = '600 10px Syne, sans-serif';
+      c.fillText(`x=${px.toFixed(3)}`, cx + 8, cy0 - 6);
+
+      c.restore();
+    }
+  };
+
+  chartInstance = new Chart(ctx, {
+    type: 'scatter',
+    data: {
+      datasets: [
+        {
+          label: 'limit',
+          data: converged,
+          backgroundColor: 'rgba(192, 57, 43, 0.85)',
+          pointBackgroundColor: 'rgba(192, 57, 43, 0.9)',
+          pointBorderColor: 'white',
+          pointBorderWidth: 1.5,
+          pointRadius: limitPointRadii,
+          pointHoverRadius: 5,
+          showLine: true,
+          borderColor: 'rgba(192, 57, 43, 0.9)',
+          borderWidth: 1.75,
+          hidden: !document.getElementById('showLimit').checked,
+          tension: 0.1,
+          fill: false,
+          spanGaps: false,
+          order: 1,
+        },
+        {
+          label: 'eps-tube upper',
+          data: [],
+          backgroundColor: 'rgba(39, 174, 96, 0)',
+          pointRadius: 0,
+          showLine: true,
+          borderColor: 'rgba(39, 174, 96, 0.4)',
+          borderWidth: 1,
+          borderDash: [5, 4],
+          tension: 0.1,
+          fill: false,
+          spanGaps: false,
+          order: 10,
+        },
+        {
+          label: 'eps-tube lower',
+          data: [],
+          backgroundColor: 'rgba(39, 174, 96, 0)',
+          pointRadius: 0,
+          showLine: true,
+          borderColor: 'rgba(39, 174, 96, 0.4)',
+          borderWidth: 1,
+          borderDash: [5, 4],
+          tension: 0.1,
+          fill: false,
+          spanGaps: false,
+          order: 10,
+        },
+        {
+          label: 'fn',
+          data: fnPts,
+          backgroundColor: 'rgba(41, 128, 185, 0.8)',
+          pointRadius: 0,
+          pointHoverRadius: 4,
+          showLine: true,
+          borderColor: 'rgba(41, 128, 185, 0.85)',
+          borderWidth: 1.75,
+          tension: 0.1,
+          fill: false,
+          spanGaps: false,
+          order: 2,
+        },
+      ]
+    },
+    plugins: [
+      axisLinesPlugin,
+      pointwisePlugin,
+      dneMarkersPlugin,
+      {
+      id: 'tubeFill',
+      beforeDatasetsDraw(chart) {
+        const upper = chart.data.datasets[1].data;
+        const lower = chart.data.datasets[2].data;
+        if (!upper || !upper.length) return;
+        const ctx   = chart.ctx;
+        const xAxis = chart.scales.x;
+        const yAxis = chart.scales.y;
+        const segments = [];
+        let seg = [];
+        for (let i = 0; i < upper.length; i++) {
+          const u = upper[i], l = lower[i];
+          if (!u || u.x === null) {
+            if (seg.length) { segments.push(seg); seg = []; }
+          } else {
+            seg.push({ ux: u.x, uy: u.y, lx: l.x, ly: l.y });
+          }
+        }
+        if (seg.length) segments.push(seg);
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(chart.chartArea.left, chart.chartArea.top,
+                 chart.chartArea.width, chart.chartArea.height);
+        ctx.clip();
+        ctx.fillStyle = 'rgba(39, 174, 96, 0.13)';
+        ctx.strokeStyle = 'rgba(39, 174, 96, 0.6)';
+        ctx.lineWidth = 1.5;
+        for (const s of segments) {
+          if (s.length === 1) {
+            const px = xAxis.getPixelForValue(s[0].ux);
+            const py1 = yAxis.getPixelForValue(s[0].uy);
+            const py2 = yAxis.getPixelForValue(s[0].ly);
+            ctx.setLineDash([4, 3]);
+            ctx.beginPath();
+            ctx.moveTo(px, py1);
+            ctx.lineTo(px, py2);
+            ctx.stroke();
+            ctx.setLineDash([]);
+          } else {
+            ctx.beginPath();
+            ctx.moveTo(xAxis.getPixelForValue(s[0].ux), yAxis.getPixelForValue(s[0].uy));
+            for (let i = 1; i < s.length; i++)
+              ctx.lineTo(xAxis.getPixelForValue(s[i].ux), yAxis.getPixelForValue(s[i].uy));
+            for (let i = s.length - 1; i >= 0; i--)
+              ctx.lineTo(xAxis.getPixelForValue(s[i].lx), yAxis.getPixelForValue(s[i].ly));
+            ctx.closePath();
+            ctx.fill();
+          }
+        }
+        ctx.restore();
+      }
+    }],
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      animation: { duration: 300 },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          callbacks: {
+            label: ctx => {
+              const x = ctx.parsed.x.toFixed(4);
+              const y = ctx.parsed.y.toFixed(6);
+              if (ctx.datasetIndex === 0) return `x=${x}  limit?${y}`;
+              if (ctx.datasetIndex === 2 || ctx.datasetIndex === 3) return null;
+              return `x=${x}  f=${y}`;
+            }
+          },
+          bodyFont: { family: 'Syne', size: 11 },
+          titleFont: { family: 'Syne', size: 11 },
+        },
+        zoom: {
+          pan:  { enabled: true, mode: 'xy', onPanComplete: ({ chart }) => { enforceAspect(chart); updateFnCurve(); updateFullSample(); updateLimitCurve(); } },
+          zoom: {
+            wheel:  { enabled: true },
+            pinch:  { enabled: true },
+            mode:   'xy',
+            onZoomComplete: ({ chart }) => { enforceAspect(chart); updateFnCurve(); updateFullSample(); updateLimitCurve(); },
+          },
+          limits: { x: { minRange: 0.01 }, y: { minRange: 0.01 } },
+        },
+      },
+
+      scales: {
+        x: {
+          type: 'linear',
+          min: Math.max(xmin, -5),
+          max: Math.min(xmax, 5),
+          grid: { color: 'rgba(0,0,0,0.06)' },
+          border: { display: false },
+          ticks: { font: { family: 'Syne', size: 10 }, color: '#9a9488' },
+          title: { display: true, text: 'x', font: { family: 'Instrument Serif', size: 13, style: 'italic' }, color: '#9a9488' }
+        },
+        y: {
+          min: ymin,
+          max: ymax,
+          grid: { color: 'rgba(0,0,0,0.06)' },
+          border: { display: false },
+          ticks: { font: { family: 'Syne', size: 10 }, color: '#9a9488' },
+          title: { display: true, text: 'limit value', font: { family: 'Instrument Serif', size: 13, style: 'italic' }, color: '#9a9488' }
+        }
+      }
+    }
+  });
+
+}
+
+// -- Wire up --
+
+// typeset quick buttons on load
+MathJax.startup.promise.then(() => {
+  MathJax.typesetPromise(Array.from(document.querySelectorAll('.quick-btn')));
+});
+
+document.getElementById('plotBtn').addEventListener('click', plot);
+document.querySelectorAll('input').forEach(i =>
+  i.addEventListener('keydown', e => { if (e.key === 'Enter') plot(); })
+);
+function loadExample(btn) {
+  if (btn.dataset.latex) document.getElementById('exprMF').value = btn.dataset.latex;
+  plot();
+}
+document.querySelectorAll('.ex').forEach(btn => btn.addEventListener('click', () => loadExample(btn)));
+document.querySelectorAll('.quick-btn').forEach(btn => btn.addEventListener('click', () => loadExample(btn)));
+if (window.MathJax) {
+  MathJax.startup.promise.then(() => {
+    MathJax.typesetPromise(Array.from(document.querySelectorAll('.quick-btn')));
+  });
+}
+
+// -- Limit mode radio --
+document.querySelectorAll('input[name="limitMode"]').forEach(r => {
+  r.addEventListener('change', () => {
+    const manual = document.getElementById('modeManual').checked;
+    document.getElementById('manualBox').style.display = manual ? 'block' : 'none';
+    document.getElementById('manualLimitError').style.display = 'none';
+    // Destroy JXG if switching away from hybrid; renderChart/renderJXG will show the right div
+    if (!usesJXG()) {
+      destroyJXG();
+      document.getElementById('jxgBox').style.display = 'none';
+    }
+    plot();
+  });
+});
+
+// n stepper
+const nInput = document.getElementById('nPreview');
+document.getElementById('nIncBtn').addEventListener('click', () => {
+  nInput.value = Math.max(1, (parseInt(nInput.value) || 1) + 1);
+  updateFnCurve(); updateLegend(parseInt(nInput.value)); updateFullSample();
+});
+document.getElementById('nDecBtn').addEventListener('click', () => {
+  nInput.value = Math.max(1, (parseInt(nInput.value) || 2) - 1);
+  updateFnCurve(); updateLegend(parseInt(nInput.value)); updateFullSample();
+});
+nInput.addEventListener('input', () => {
+  const v = parseInt(nInput.value);
+  if (v >= 1) { updateFnCurve(); updateFullSample(); }
+});
+
+// epsilon tube toggle & input
+const epsilonToggle = document.getElementById('epsilonToggle');
+epsilonToggle.dataset.active = '0';
+epsilonToggle.addEventListener('click', () => {
+  const on = epsilonToggle.dataset.active !== '1';
+  epsilonToggle.dataset.active = on ? '1' : '0';
+  epsilonToggle.textContent    = on ? 'hide tube' : 'show tube';
+  epsilonToggle.style.color    = on ? 'var(--accent3, #27ae60)' : 'var(--muted)';
+  epsilonToggle.style.borderColor = on ? 'var(--accent3, #27ae60)' : 'var(--border)';
+  updateTube();
+});
+document.getElementById('epsilon').addEventListener('input', function() {
+  document.getElementById('epsilonSlider').value = this.value;
+  updateTube();
+});
+document.getElementById('epsilonSlider').addEventListener('input', function() {
+  document.getElementById('epsilon').value = parseFloat(this.value).toFixed(2);
+  updateTube();
+});
+
+// limit curve visibility toggle
+document.getElementById('showLimit').addEventListener('change', function() {
+  if (usesJXG()) {
+    const v = this.checked;
+    if (jxgObjects.limitCurve) jxgObjects.limitCurve.setAttribute({ visible: v });
+    for (const d of (jxgObjects.limitDots || [])) d.setAttribute({ visible: v });
+    for (const d of (jxgObjects.dneMarkers || [])) d.setAttribute({ visible: v });
+    if (jxgBoard) jxgBoard.update();
+    return;
+  }
+  if (!chartInstance) return;
+  chartInstance.data.datasets[0].hidden = !this.checked;
+  chartInstance.update('none');
+});
+
+// -- Pointwise checkbox & dragging --
+function updatePointwise() {
+  if (usesJXG()) { updateJXGPointwise(); return; }
+  if (!chartInstance) return;
+  chartInstance.update('none');
+}
+
+document.getElementById('pointwise').addEventListener('change', () => {
+  pointwiseX = 0;
+  updatePointwise();
+});
+
+// Drag logic: mouse and touch on canvas
+const canvasEl = document.getElementById('chart');
+
+function getChartX(clientX) {
+  if (!chartInstance) return null;
+  const rect = canvasEl.getBoundingClientRect();
+  const pixelX = clientX - rect.left;
+  const xScale = chartInstance.scales.x;
+  const chartLeft  = chartInstance.chartArea.left;
+  const chartRight = chartInstance.chartArea.right;
+  if (pixelX < chartLeft || pixelX > chartRight) return null;
+  return xScale.getValueForPixel(pixelX);
+}
+
+function isNearPointwiseDot(clientX) {
+  if (!chartInstance) return false;
+  const rect = canvasEl.getBoundingClientRect();
+  const px = clientX - rect.left;
+  const xScale = chartInstance.scales.x;
+  const dotPx = xScale.getPixelForValue(pointwiseX);
+  return Math.abs(px - dotPx) < 14;
+}
+
+canvasEl.addEventListener('mousedown', e => {
+  if (!document.getElementById('pointwise').checked) return;
+  if (isNearPointwiseDot(e.clientX)) {
+    pointwiseDragging = true;
+    canvasEl.style.cursor = 'ew-resize';
+    // Disable pan & zoom so they don't interfere
+    if (chartInstance) {
+      chartInstance.options.plugins.zoom.pan.enabled = false;
+      chartInstance.options.plugins.zoom.zoom.wheel.enabled = false;
+      chartInstance.options.plugins.zoom.zoom.pinch.enabled = false;
+      chartInstance.update('none');
+    }
+    e.stopPropagation();
+  }
+});
+window.addEventListener('mousemove', e => {
+  if (!pointwiseDragging) return;
+  const x = getChartX(e.clientX);
+  if (x !== null) { pointwiseX = x; updatePointwise(); }
+});
+window.addEventListener('mouseup', () => {
+  if (pointwiseDragging) {
+    pointwiseDragging = false;
+    canvasEl.style.cursor = '';
+    // Re-enable pan & zoom
+    if (chartInstance) {
+      chartInstance.options.plugins.zoom.pan.enabled = true;
+      chartInstance.options.plugins.zoom.zoom.wheel.enabled = true;
+      chartInstance.options.plugins.zoom.zoom.pinch.enabled = true;
+      chartInstance.update('none');
+    }
+  }
+});
+
+// Touch support
+canvasEl.addEventListener('touchstart', e => {
+  if (!document.getElementById('pointwise').checked) return;
+  const t = e.touches[0];
+  if (isNearPointwiseDot(t.clientX)) {
+    pointwiseDragging = true;
+    if (chartInstance) {
+      chartInstance.options.plugins.zoom.pan.enabled = false;
+      chartInstance.options.plugins.zoom.zoom.pinch.enabled = false;
+      chartInstance.update('none');
+    }
+    e.preventDefault();
+  }
+}, { passive: false });
+canvasEl.addEventListener('touchmove', e => {
+  if (!pointwiseDragging) return;
+  const t = e.touches[0];
+  const x = getChartX(t.clientX);
+  if (x !== null) { pointwiseX = x; updatePointwise(); }
+  e.preventDefault();
+}, { passive: false });
+canvasEl.addEventListener('touchend', () => {
+  if (pointwiseDragging) {
+    pointwiseDragging = false;
+    if (chartInstance) {
+      chartInstance.options.plugins.zoom.pan.enabled = true;
+      chartInstance.options.plugins.zoom.zoom.pinch.enabled = true;
+      chartInstance.update('none');
+    }
+  }
+});
+
+// full sample: draw f_1 ? f_n as extra datasets (indices 4+) using visible range
+function updateFullSample() {
+  if (usesJXG()) { updateJXGFullSample(); return; }
+  if (!chartInstance) return;
+  chartInstance.data.datasets.splice(4);
+
+  const checked = document.getElementById('fullSample').checked;
+  if (!checked) { chartInstance.update('none'); return; }
+
+  if (!cacheCompiled || !cacheDomain) return;
+  const nMax = parseInt(document.getElementById('nPreview').value) || 1;
+  if (nMax < 1) return;
+
+  // Use visible range for full resolution
+  const xmin = chartInstance.scales.x.min;
+  const xmax = chartInstance.scales.x.max;
+
+  for (let n = 1; n < nMax; n++) {
+    const alpha = 0.08 + 0.25 * (n / nMax);
+    const pts = buildFnLinspace(cacheCompiled, cacheDomain, n, xmin, xmax);
+    chartInstance.data.datasets.push({
+      label: `f_${n}`,
+      data: pts,
+      backgroundColor: 'transparent',
+      pointRadius: 0,
+      showLine: true,
+      borderColor: `rgba(41, 128, 185, ${alpha})`,
+      borderWidth: 1,
+      tension: 0.1,
+      fill: false,
+      spanGaps: false,
+      order: 3,
+    });
+  }
+  chartInstance.update('none');
+}
+
+document.getElementById('fullSample').addEventListener('change', updateFullSample);
+
+// reset zoom button
+document.getElementById('resetZoomBtn').addEventListener('click', () => {
+  if (!chartInstance && !jxgBoard) return;
+  plot();
+});
+
+// debug panel toggle
+document.getElementById('debugToggle').addEventListener('click', function() {
+  const panel = document.getElementById('debugContent');
+  const open = panel.classList.toggle('open');
+  this.classList.toggle('open', open);
+  const sb = document.getElementById('statsBar');
+  if (open && document.getElementById('statConverged').textContent !== '--') {
+    sb.style.display = 'flex';
+  } else if (!open) {
+    sb.style.display = 'none';
+  }
+});
+
+// ===========================================================================
+// HYBRID ENGINE -- completely isolated IIFE, no shared variables with main code
+// ===============================================================
+// JSXGraph hybrid render system
+// ===============================================================
+
+function showJXG() {
+  document.getElementById('chart').style.display    = 'none';
+  document.getElementById('jxgBox').style.display   = 'block';
+  document.getElementById('placeholder').style.display = 'none';
+  document.getElementById('resetZoomBtn').style.display = 'inline-block';
+}
+
+function showChartJS() {
+  document.getElementById('jxgBox').style.display = 'none';
+  document.getElementById('chart').style.display = 'block';
+  document.getElementById('placeholder').style.display = 'none';
+  document.getElementById('resetZoomBtn').style.display = 'inline-block';
+}
+
+function destroyJXG() {
+  if (jxgBoard) { JXG.JSXGraph.freeBoard(jxgBoard); jxgBoard = null; }
+  jxgObjects = {};
+}
+
+// Build a piecewise curve for JSXGraph from {pts} array (same format as Chart.js path)
+// Returns [xArr, yArr] with NaN gaps at null entries
+function ptsToArrays(pts) {
+  const xs = [], ys = [];
+  for (const p of pts) {
+    if (!p || p.x === null) { xs.push(NaN); ys.push(NaN); }
+    else                    { xs.push(p.x);  ys.push(p.y); }
+  }
+  return [xs, ys];
+}
+
+// Convert buildFnLinspace pts to arrays (same null-gap format)
+function fnPtsToArrays(pts) {
+  return ptsToArrays(pts);
+}
+
+// -- Main JSXGraph render (called from plot() hybrid branch) ------------------
+function renderJXG(hybridRes, fnPts, xmin, xmax, ymin, ymax, exprStr, nVal) {
+  destroyJXG();
+  showJXG();
+
+  const box = document.getElementById('jxgBox');
+  const w = box.clientWidth  || 700;
+  const h = box.clientHeight || 420;
+
+  jxgBoard = JXG.JSXGraph.initBoard('jxgBox', {
+    boundingbox:   [xmin, ymax, xmax, ymin],
+    axis:          true,
+    grid:          false,
+    showNavigation: false,
+    showCopyright: false,
+    pan:           { enabled: true, needTwoFingers: false, needShift: false },
+    zoom:          { enabled: true, wheel: true, pinch: true, needShift: false },
+    keepAspectRatio: true,
+  });
+
+  // -- Styling axes --
+  jxgBoard.defaultAxes.x.setAttribute({ strokeColor: 'rgba(26,23,20,0.25)', strokeWidth: 1 });
+  jxgBoard.defaultAxes.y.setAttribute({ strokeColor: 'rgba(26,23,20,0.25)', strokeWidth: 1 });
+
+  // -- Register pan/zoom callback to rebuild limit + fn curves --
+  jxgBoard.on('boundingbox', jxgOnBBox);
+
+  // -- Draw all initial curves --
+  jxgDrawAllCurves(hybridRes, fnPts);
+}
+
+function jxgGetBB() {
+  if (!jxgBoard) return null;
+  const bb = jxgBoard.getBoundingBox(); // [xmin, ymax, xmax, ymin]
+  return { xmin: bb[0], xmax: bb[2], ymin: bb[3], ymax: bb[1] };
+}
+
+function jxgDrawAllCurves(hybridRes, fnPts) {
+  // -- eps-tube (drawn first so limit curve sits on top) --
+  jxgObjects.tubeUpper = jxgBoard.create('curve', [[],[]], {
+    strokeColor: 'rgba(39,174,96,0.7)', strokeWidth: 1.5,
+    dash: 2, layer: 2,
+  });
+  jxgObjects.tubeLower = jxgBoard.create('curve', [[],[]], {
+    strokeColor: 'rgba(39,174,96,0.7)', strokeWidth: 1.5,
+    dash: 2, layer: 2,
+  });
+  // Fill: closed curve (upper forward + lower backward) for green fill
+  jxgObjects.tubeFill = jxgBoard.create('curve', [[],[]], {
+    strokeColor: 'none', strokeWidth: 0,
+    fillColor: 'rgba(39,174,96,0.12)', fillOpacity: 1,
+    layer: 1, highlightFillColor: 'rgba(39,174,96,0.12)',
+    highlightStrokeColor: 'none',
+  });
+
+  // -- Full sample curves (f_1?f_{n-1}) --
+  jxgObjects.fullSampleCurves = [];
+
+  // -- f_n curve (blue) --
+  const [fxs, fys] = fnPtsToArrays(fnPts);
+  jxgObjects.fnCurve = jxgBoard.create('curve', [fxs, fys], {
+    strokeColor: 'rgba(41,128,185,0.85)', strokeWidth: 2,
+    layer: 5, point1: {visible:false}, point2: {visible:false},
+  });
+
+  // -- Limit curve (red, piecewise) --
+  const [lxs, lys] = ptsToArrays(hybridRes.pts);
+  const _limitVisible = document.getElementById('showLimit').checked;
+  jxgObjects.limitCurve = jxgBoard.create('curve', [lxs, lys], {
+    strokeColor: 'rgba(192,57,43,0.9)', strokeWidth: 2.5,
+    layer: 6, visible: _limitVisible,
+  });
+
+  // -- Isolated finite point case dots --
+  jxgObjects.limitDots = [];
+  jxgDrawLimitDots(hybridRes, _limitVisible);
+
+  // -- DNE markers (x) --
+  jxgObjects.dneMarkers = [];
+  jxgDrawDNEMarkers(hybridRes, _limitVisible);
+
+  // -- Pointwise: draggable handle on x-axis, vertical line, f(x,n) dot --
+  const pwX = pointwiseX || 0;
+  // Draggable diamond on x-axis
+  jxgObjects.pwHandle = jxgBoard.create('glider', [pwX, 0, jxgBoard.defaultAxes.x], {
+    color:'rgba(142,68,173,0.9)', strokeColor:'white', strokeWidth:1,
+    size:4, face:'diamond', layer:11, visible:false,
+    name:'', withLabel:false,
+  });
+  // Update line/dot on drag
+  jxgObjects.pwHandle.on('drag', () => {
+    pointwiseX = jxgObjects.pwHandle.X();
+    jxgUpdatePointwiseLine();
+  });
+  // Vertical dashed line (as segment from board bottom to top)
+  jxgObjects.pointwiseLine = jxgBoard.create('segment',
+    [[pwX, -1e10], [pwX, 1e10]],
+    { strokeColor:'rgba(142,68,173,0.6)', strokeWidth:1.5, dash:2,
+      layer:7, fixed:true, visible:false }
+  );
+  // Dot at f(x,n)
+  jxgObjects.pointwiseDot = jxgBoard.create('point', [pwX, 0], {
+    color:'rgba(142,68,173,0.9)', strokeColor:'white', strokeWidth:1,
+    size:2, layer:8, visible:false, fixed:true, name:'', withLabel:false,
+  });
+
+  jxgUpdateTubeDisplay();
+  jxgUpdateFullSampleDisplay();
+  jxgUpdatePointwiseDisplay();
+}
+
+// Remove and redraw isolated dots
+function jxgDrawLimitDots(hybridRes, visible=true) {
+  for (const d of (jxgObjects.limitDots || [])) try { jxgBoard.removeObject(d); } catch(e){}
+  jxgObjects.limitDots = [];
+  for (const l of (jxgObjects.epsilonLines || [])) try { jxgBoard.removeObject(l); } catch(e){}
+  jxgObjects.epsilonLines = [];
+  jxgObjects.epsilonLinePts = [];
+  const pts = hybridRes.pts;
+  for (let i = 0; i < pts.length; i++) {
+    const p = pts[i];
+    if (!p || p.x === null) continue;
+    const prevNull = i === 0 || !pts[i-1] || pts[i-1].x === null;
+    const nextNull = i === pts.length-1 || !pts[i+1] || pts[i+1].x === null;
+    if (prevNull && nextNull) {
+      const dot = jxgBoard.create('point', [p.x, p.y], {
+        color:'rgba(192,57,43,0.9)', strokeColor:'white', strokeWidth:1,
+        size:2, layer:9, fixed:true, name:'', withLabel:false, visible:visible,
+      });
+      jxgObjects.limitDots.push(dot);
+      // Store dot position for epsilon line redraws
+      jxgObjects.epsilonLinePts = jxgObjects.epsilonLinePts || [];
+      jxgObjects.epsilonLinePts.push({ x: p.x, y: p.y, visible });
+
+      // Find before/after approach heights
+      const EPS = 1e-5;
+      let yBefore = null, yAfter = null;
+      let dB = Infinity, dA = Infinity;
+      for (const q of pts) {
+        if (!q || q.x === null || Math.abs(q.x - p.x) < 1e-9) continue;
+        const db = Math.abs(q.x - (p.x - EPS));
+        const da = Math.abs(q.x - (p.x + EPS));
+        if (db < dB) { dB = db; yBefore = q.y; }
+        if (da < dA) { dA = da; yAfter  = q.y; }
+      }
+
+      // Draw X markers
+      const SAME_TOL = 0.01;
+      const dotY = p.y;
+      const xPositions = [];
+      function addX(y) {
+        if (y === null || !isFinite(y)) return;
+        if (Math.abs(y - dotY) < SAME_TOL) return; // coincides with dot
+        if (xPositions.some(v => Math.abs(v - y) < SAME_TOL)) return; // duplicate
+        xPositions.push(y);
+      }
+      if (yBefore !== null && yAfter !== null && Math.abs(yBefore - yAfter) < SAME_TOL) {
+        addX(yBefore); // one X
+      } else {
+        addX(yBefore);
+        addX(yAfter);
+      }
+      for (const y of (hybridRes.exactMarkers ? [] : xPositions)) {
+        const xMark = jxgBoard.create('point', [p.x, y], {
+          color:'rgba(192,57,43,0.9)', strokeColor:'rgba(192,57,43,0.9)',
+          size:4, face:'x', layer:10, fixed:true, name:'', withLabel:false, visible:visible,
+        });
+        jxgObjects.limitDots.push(xMark);
+      }
+
+    }
+  }
+
+  // -- Second pass: DNE/inf critical points --
+  const SAME_TOL2 = 0.01;
+  const EPS2 = 1e-5;
+  for (const r of (hybridRes.pointCases || [])) {
+    const tag = r.value && r.value.tag;
+    if (tag === 'num') continue;
+    const x = r.cp.xVal;
+
+    let yL = null, yR = null, dL = Infinity, dR = Infinity;
+    for (const q of pts) {
+      if (!q || q.x === null || Math.abs(q.x - x) < 1e-9) continue;
+      if (q.x < x) { const d = x - q.x; if (d < dL) { dL = d; yL = q.y; } }
+      if (q.x > x) { const d = q.x - x; if (d < dR) { dR = d; yR = q.y; } }
+    }
+
+    const xPos2 = [];
+    const addX2 = (y) => {
+      if (y === null || !isFinite(y)) return;
+      if (xPos2.some(v => Math.abs(v - y) < SAME_TOL2)) return;
+      xPos2.push(y);
+    };
+    if (yL !== null && yR !== null && Math.abs(yL - yR) < SAME_TOL2) {
+      addX2(yL);
+    } else {
+      addX2(yL);
+      addX2(yR);
+    }
+
+    for (const y of xPos2) {
+      const xMark = jxgBoard.create('point', [x, y], {
+        color:'rgba(192,57,43,0.9)', strokeColor:'rgba(192,57,43,0.9)',
+        size:4, face:'x', layer:10, fixed:true, name:'', withLabel:false, visible:visible,
+      });
+      jxgObjects.limitDots.push(xMark);
+    }
+  }
+}
+
+// Remove and redraw DNE x markers -- one per approach height
+function jxgDrawDNEMarkers(hybridRes, visible=true) {
+  for (const m of (jxgObjects.dneMarkers || [])) try { jxgBoard.removeObject(m); } catch(e){}
+  jxgObjects.dneMarkers = [];
+  const markers = hybridRes.dneMarkers || [];
+  for (const m of markers) {
+    for (const y of m.positions) {
+      const pt = jxgBoard.create('point', [m.x, y], {
+        face: 'x',
+        size: 4,
+        strokeColor: 'rgba(192,57,43,1)',
+        strokeWidth: 2.5,
+        fillColor: 'none',
+        layer: 10,
+        fixed: true,
+        name: '',
+        withLabel: false,
+        visible: visible,
+      });
+      jxgObjects.dneMarkers.push(pt);
+    }
+  }
+}
+
+// -- Update functions called on pan/zoom -------------------------------------
+// (updateJXGLimitCurve -- rewritten in the v2 block below)
+
+// (updateJXGFnCurve -- rewritten in the v2 block below)
+
+function updateJXGFullSample() {
+  if (!jxgBoard) return;
+  jxgUpdateFullSampleDisplay();
+}
+
+// (jxgUpdateFullSampleDisplay -- rewritten in the v2 block below)
+
+function updateJXGTube() {
+  if (!jxgBoard) return;
+  jxgUpdateTubeDisplay();
+}
+
+function jxgUpdateTubeDisplay() {
+  if (!jxgBoard) return;
+  const toggle = document.getElementById('epsilonToggle');
+  const show   = toggle.dataset.active === '1';
+  const eps = parseFloat(document.getElementById('epsilon').value) || 0.5;
+  if (!show || !jxgObjects.limitCurve) {
+    if (jxgObjects.tubeUpper) jxgObjects.tubeUpper.dataX = [];
+    if (jxgObjects.tubeLower) jxgObjects.tubeLower.dataX = [];
+    if (jxgObjects.tubeFill)  jxgObjects.tubeFill.dataX  = [];
+    // tube hidden: remove the epsilon vertical lines too
+    for (const l of (jxgObjects.epsilonLines || [])) try { jxgBoard.removeObject(l); } catch(e){}
+    jxgObjects.epsilonLines = [];
+    if (jxgBoard) jxgBoard.update();
+    return;
+  }
+  if (isNaN(eps) || eps < 0) return;
+
+  const lxs = jxgObjects.limitCurve.dataX;
+  const lys = jxgObjects.limitCurve.dataY;
+  const uxs=[], uys=[], dxs=[], dys=[];
+  for (let i=0;i<lxs.length;i++) {
+    if (isNaN(lxs[i])) { uxs.push(NaN); uys.push(NaN); dxs.push(NaN); dys.push(NaN); }
+    else { uxs.push(lxs[i]); uys.push(lys[i]+eps); dxs.push(lxs[i]); dys.push(lys[i]-eps); }
+  }
+  jxgObjects.tubeUpper.dataX = uxs; jxgObjects.tubeUpper.dataY = uys;
+  jxgObjects.tubeLower.dataX = dxs; jxgObjects.tubeLower.dataY = dys;
+
+  // Fill: per-segment closed polygons (upper fwd + lower bwd), NaN-separated
+  const fxs = [], fys = [];
+  let segUx=[], segUy=[], segDx=[], segDy=[];
+  function flushSeg() {
+    if (segUx.length < 2) { segUx=[]; segUy=[]; segDx=[]; segDy=[]; return; }
+    if (fxs.length) { fxs.push(NaN); fys.push(NaN); }
+    fxs.push(...segUx, ...segDx.slice().reverse());
+    fys.push(...segUy, ...segDy.slice().reverse());
+    segUx=[]; segUy=[]; segDx=[]; segDy=[];
+  }
+  for (let i=0; i<uxs.length; i++) {
+    if (isNaN(uxs[i])) { flushSeg(); }
+    else { segUx.push(uxs[i]); segUy.push(uys[i]); segDx.push(dxs[i]); segDy.push(dys[i]); }
+  }
+  flushSeg();
+  jxgObjects.tubeFill.dataX = fxs;
+  jxgObjects.tubeFill.dataY = fys;
+
+  // Epsilon vertical lines at isolated dots
+  for (const l of (jxgObjects.epsilonLines || [])) try { jxgBoard.removeObject(l); } catch(e){}
+  jxgObjects.epsilonLines = [];
+  const limitVisible = document.getElementById('showLimit').checked;
+  for (const pt of (jxgObjects.epsilonLinePts || [])) {
+    const l = jxgBoard.create('segment',
+      [[pt.x, pt.y - eps], [pt.x, pt.y + eps]],
+      { strokeColor:'rgba(39,174,96,0.85)', strokeWidth:2.5, dash:2,
+        layer:7, fixed:true, visible: limitVisible }
+    );
+    jxgObjects.epsilonLines.push(l);
+  }
+
+  jxgBoard.update();
+}
+
+function updateJXGPointwise() {
+  if (!jxgBoard) return;
+  jxgUpdatePointwiseDisplay();
+}
+
+function jxgUpdatePointwiseDisplay() {
+  if (!jxgBoard || !jxgObjects.pointwiseLine) return;
+  const show = document.getElementById('pointwise').checked;
+  jxgObjects.pointwiseLine.setAttribute({ visible: show });
+  jxgObjects.pointwiseDot.setAttribute({ visible: show });
+  jxgObjects.pwHandle.setAttribute({ visible: show });
+  if (!show) { jxgBoard.update(); return; }
+  jxgUpdatePointwiseLine();
+}
+
+function jxgUpdatePointwiseLine() {
+  if (!jxgBoard || !jxgObjects.pointwiseLine) return;
+  const x = pointwiseX || 0;
+  // Move vertical line
+  jxgObjects.pointwiseLine.point1.setPosition(JXG.COORDS_BY_USER, [x, -1e10]);
+  jxgObjects.pointwiseLine.point2.setPosition(JXG.COORDS_BY_USER, [x,  1e10]);
+  // Evaluate f(x,n) and move dot
+  if (cacheCompiled && cacheDomain && cacheDomain.test(x)) {
+    const n = parseInt(document.getElementById('nPreview').value) || 1;
+    const y = safeEval(cacheCompiled, x, n);
+    if (isFinite(y)) {
+      jxgObjects.pointwiseDot.setPosition(JXG.COORDS_BY_USER, [x, y]);
+      jxgObjects.pointwiseDot.setAttribute({ visible: true });
+    } else {
+      jxgObjects.pointwiseDot.setAttribute({ visible: false });
+    }
+  }
+  jxgBoard.update();
+}
+
+// -- Pointwise drag: handled natively by JSXGraph pwHandle point --
+function jxgSetupPointwiseDrag() {
+  // Drag handled natively by pwHandle.on('drag') in jxgDrawAllCurves.
+  // Nothing else needed — click-to-jump was causing snap-back on drag end.
+}
+
+// Exposes only: HybridEngine.computeAllCases(exprStr)
+// ===========================================================================
+const HybridEngine = (() => {
+  // math.js is global -- shared but read-only, safe
+  const _math = math;
+
+  // -- Value constructors ----------------------------------------------------
+  const hNum  = v  => ({tag:'num',  val:v});
+  const hExpr = s  => ({tag:'expr', val:s});
+  const hInf  = s  => ({tag:'inf',  sign:s});
+  const hDNE  = () => ({tag:'dne'});
+  const hUnk  = r  => ({tag:'unknown', reason:r});
+  const hZERO = hNum(0), hONE = hNum(1), hPINF = hInf(+1), hNINF = hInf(-1);
+
+  const hIsZero = v => v.tag==='num' && v.val===0;
+  const hIsOne  = v => v.tag==='num' && v.val===1;
+  const hIsFinV = v => v.tag==='num' || v.tag==='expr';
+  const hIsInfV = v => v.tag==='inf';
+  const hIsDNE  = v => v.tag==='dne';
+  const hIsUnk  = v => v.tag==='unknown';
+
+  function hNeg(v) {
+    if (v.tag==='num')  return hNum(-v.val);
+    if (v.tag==='expr') return hExpr('-('+v.val+')');
+    if (v.tag==='inf')  return hInf(-v.sign);
+    return v;
+  }
+
+  function hDisplayV(v) {
+    if (v.tag==='num') {
+      const n = v.val;
+      const CONSTS = [[0,'0'],[1,'1'],[-1,'-1'],[2,'2'],[-2,'-2'],
+        [Math.PI,'pi'],[-Math.PI,'-pi'],[Math.PI/2,'pi/2'],[-Math.PI/2,'-pi/2'],
+        [Math.PI/4,'pi/4'],[Math.E,'e'],[-Math.E,'-e'],[0.5,'1/2'],[-0.5,'-1/2']];
+      for (const [c,s] of CONSTS) if (Math.abs(n-c)<1e-10) return s;
+      return String(parseFloat(n.toPrecision(8)));
+    }
+    if (v.tag==='expr')    return v.val;
+    if (v.tag==='inf')     return v.sign>0 ? '+inf' : '-inf';
+    if (v.tag==='dne')     return 'DNE';
+    if (v.tag==='unknown') return '?('+v.reason+')';
+  }
+
+  // -- AST helpers -----------------------------------------------------------
+  function hNodeHasN(node) {
+    if (!node) return false;
+    if (node.type==='SymbolNode') return node.name==='n';
+    if (node.args)    return node.args.some(hNodeHasN);
+    if (node.content) return hNodeHasN(node.content);
+    return false;
+  }
+
+  function hEvalNodeAt(node, xVal) {
+    if (!node) return NaN;
+    const t = node.type;
+    if (t==='ConstantNode') return node.value;
+    if (t==='SymbolNode') {
+      if (node.name==='x')  return xVal;
+      if (node.name==='e')  return Math.E;
+      if (node.name==='pi'||node.name==='PI') return Math.PI;
+      return NaN;
+    }
+    if (t==='ParenthesisNode') return hEvalNodeAt(node.content, xVal);
+    if (t==='OperatorNode') {
+      const a = hEvalNodeAt(node.args[0], xVal);
+      const b = node.args[1]!==undefined ? hEvalNodeAt(node.args[1], xVal) : NaN;
+      if (node.op==='+') return a+b;
+      if (node.op==='-') return node.args.length===1 ? -a : a-b;
+      if (node.op==='*') return a*b;
+      if (node.op==='/') return b===0 ? NaN : a/b;
+      if (node.op==='^') return Math.pow(a,b);
+      return NaN;
+    }
+    if (t==='FunctionNode') {
+      const arg = hEvalNodeAt(node.args[0], xVal);
+      switch(node.name.toLowerCase()) {
+        case 'sin': { const sv=Math.sin(arg); return Math.abs(sv)<1e-9?0:Math.abs(sv-1)<1e-9?1:Math.abs(sv+1)<1e-9?-1:sv; }
+      case 'cos': { const cv=Math.cos(arg); return Math.abs(cv)<1e-9?0:Math.abs(cv-1)<1e-9?1:Math.abs(cv+1)<1e-9?-1:cv; }
+        case 'tan': return Math.tan(arg);   case 'asin': return Math.asin(arg);
+        case 'acos': return Math.acos(arg); case 'atan': return Math.atan(arg);
+        case 'exp': return Math.exp(arg);
+        case 'log': case 'ln': return arg<=0 ? NaN : Math.log(arg);
+        case 'sqrt': return arg<0 ? NaN : Math.sqrt(arg);
+        case 'abs':  return Math.abs(arg);
+        case 'sign': return Math.sign(arg);
+        default: return NaN;
+      }
+    }
+    return NaN;
+  }
+
+  // -- Arithmetic on limit values --------------------------------------------
+  function hAdd(a,b) {
+    if (hIsDNE(a)||hIsDNE(b)) return hDNE();
+    if (hIsUnk(a)) return a; if (hIsUnk(b)) return b;
+    if (hIsInfV(a)&&hIsInfV(b)) return a.sign===b.sign ? hInf(a.sign) : hUnk('inf-inf');
+    if (hIsInfV(a)) return a; if (hIsInfV(b)) return b;
+    if (a.tag==='num'&&b.tag==='num') return hNum(a.val+b.val);
+    if (hIsZero(a)) return b; if (hIsZero(b)) return a;
+    return hExpr('('+hDisplayV(a)+')+('+hDisplayV(b)+')');
+  }
+  function hSub(a,b) { return hAdd(a, hNeg(b)); }
+
+  function hMul(a,b) {
+    if (hIsDNE(a)||hIsDNE(b)) return hDNE();
+    if (hIsUnk(a)) return a; if (hIsUnk(b)) return b;
+    if (hIsZero(a)||hIsZero(b)) {
+      if (hIsInfV(a)||hIsInfV(b)) return hUnk('0*inf');
+      return hZERO;
+    }
+    if (hIsInfV(a)&&hIsInfV(b)) return hInf(a.sign*b.sign);
+    if (hIsInfV(a)) {
+      if (b.tag==='num') return b.val>0?hInf(a.sign):b.val<0?hInf(-a.sign):hUnk('0*inf');
+      return hUnk('inf*expr');
+    }
+    if (hIsInfV(b)) return hMul(b,a);
+    if (a.tag==='num'&&b.tag==='num') return hNum(a.val*b.val);
+    if (hIsOne(a)) return b; if (hIsOne(b)) return a;
+    return hExpr('('+hDisplayV(a)+')*('+hDisplayV(b)+')');
+  }
+
+  function hDiv(a,b) {
+    if (hIsDNE(a)||hIsDNE(b)) return hDNE();
+    if (hIsUnk(a)) return a; if (hIsUnk(b)) return b;
+    if (hIsZero(b)) return hIsZero(a) ? hUnk('0/0') : hUnk('div0');
+    if (hIsInfV(b)&&hIsInfV(a)) return hUnk('inf/inf');
+    if (hIsInfV(b)) return hZERO;
+    if (hIsZero(a)) return hZERO;
+    if (hIsInfV(a)) {
+      if (b.tag==='num') return b.val>0?hInf(a.sign):b.val<0?hInf(-a.sign):hUnk('div0');
+      return hUnk('inf/expr');
+    }
+    if (a.tag==='num'&&b.tag==='num') return hNum(a.val/b.val);
+    if (hIsOne(b)) return a;
+    return hExpr('('+hDisplayV(a)+')/('+hDisplayV(b)+')');
+  }
+
+  function hApplyExp(v) {
+    if (hIsDNE(v)) return hDNE();
+    if (hIsUnk(v)) return v;
+    if (hIsInfV(v)) return v.sign>0 ? hPINF : hZERO;
+    if (v.tag==='num') return hNum(Math.exp(v.val));
+    if (v.tag==='expr') return hExpr('exp('+v.val+')');
+    return hUnk('exp(?)');
+  }
+
+  function hApplyLog(v) {
+    if (hIsDNE(v)||hIsUnk(v)) return v;
+    if (hIsInfV(v)) return v.sign>0 ? hPINF : hUnk('log(-inf)');
+    if (v.tag==='num') { if (v.val<=0) return hUnk('log(<=0)'); return hNum(Math.log(v.val)); }
+    if (v.tag==='expr') return hExpr('log('+v.val+')');
+    return hUnk('log(?)');
+  }
+
+  // -- Degree helpers --------------------------------------------------------
+  function hDegreeN(node) {
+    if (!node) return null;
+    if (node.type==='ConstantNode') return 0;
+    if (node.type==='SymbolNode') return node.name==='n' ? 1 : 0;
+    if (node.type==='ParenthesisNode') return hDegreeN(node.content);
+    if (node.type==='OperatorNode') {
+      const op = node.op;
+      if (op==='+'||op==='-') {
+        const d0=hDegreeN(node.args[0]), d1=hDegreeN(node.args[1]);
+        return (d0===null||d1===null) ? null : Math.max(d0,d1);
+      }
+      if (op==='*') {
+        const d0=hDegreeN(node.args[0]), d1=hDegreeN(node.args[1]);
+        return (d0===null||d1===null) ? null : d0+d1;
+      }
+      if (op==='^') {
+        if (hNodeHasN(node.args[1]) && !hNodeHasN(node.args[0])) return 999;
+        const db=hDegreeN(node.args[0]);
+        if (db===null) return null;
+        if (node.args[1].type==='ConstantNode'&&Number.isInteger(node.args[1].value))
+          return db*node.args[1].value;
+        return null;
+      }
+      if (op==='/') {
+        const d0=hDegreeN(node.args[0]), d1=hDegreeN(node.args[1]);
+        return (d0===null||d1===null) ? null : d0-d1;
+      }
+    }
+    if (node.type==='FunctionNode'&&node.name==='factorial') return 9999;
+    return null;
+  }
+
+  function hLeadingCoeff(node) {
+    if (!node) return null;
+    if (node.type==='ConstantNode') return node.value;
+    if (node.type==='SymbolNode'&&node.name==='n') return 1;
+    if (node.type==='OperatorNode'&&node.op==='*') {
+      const [A,B]=node.args;
+      if (A.type==='ConstantNode'&&B.type==='SymbolNode'&&B.name==='n') return A.value;
+      if (B.type==='ConstantNode'&&A.type==='SymbolNode'&&A.name==='n') return B.value;
+    }
+    return null;
+  }
+
+  // -- classifyFx: sample base node over cp interval ------------------------
+  function hClassifyFx(baseNode, cp) {
+    const xs = cp.xVal!==null ? [cp.xVal] : (cp.samples||[cp.xRep]);
+    const fVals = xs.map(x => { try { return hEvalNodeAt(baseNode,x); } catch { return null; } })
+                    .filter(v => v!==null && isFinite(v));
+    if (!fVals.length) return null;
+    const regions = fVals.map(v => {
+      if (Math.abs(v-1)<1e-9)  return 'eq1';
+      if (Math.abs(v+1)<1e-9)  return 'eqn1';
+      if (Math.abs(v)<1-1e-9)  return 'lt1';
+      if (v>1+1e-9)             return 'gt1';
+      if (v<-1-1e-9)            return 'ltn1';
+      return 'eq1abs';
+    });
+    const uniq = [...new Set(regions)];
+    if (uniq.length===1) return uniq[0];
+    if (uniq.every(r=>r==='lt1'||r==='eq1')) return 'lt1';
+    if (uniq.includes('gt1')&&uniq.includes('ltn1')) return 'mixed_inf';
+    if (uniq.includes('gt1'))  return 'gt1';
+    if (uniq.includes('ltn1')) return 'ltn1';
+    return 'lt1';
+  }
+
+  // -- extractUoverN ---------------------------------------------------------
+  function hExtractUoverN(node) {
+    if (node.type==='OperatorNode'&&node.op==='/'&&
+        node.args[1].type==='SymbolNode'&&node.args[1].name==='n') return node.args[0];
+    return null;
+  }
+
+  // -- limNTimesZero ---------------------------------------------------------
+  function hLimNTimesZero(fNode, cp) {
+    const t = fNode.type;
+    if (t==='OperatorNode'&&fNode.op==='/') {
+      const [num,den]=fNode.args;
+      if (den.type==='SymbolNode'&&den.name==='n') return hLim(num,cp);
+    }
+    if (t==='FunctionNode') {
+      const nm=fNode.name.toLowerCase();
+      const argNode=fNode.args[0];
+      if (nm==='sin'||nm==='tan'||nm==='atan'||nm==='asin') {
+        const uOverN=hExtractUoverN(argNode);
+        if (uOverN!==null) return hLim(uOverN,cp);
+        const gLim=hLim(argNode,cp);
+        if (hIsZero(gLim)) { const inner=hLimNTimesZero(argNode,cp); if (inner!==null) return inner; }
+      }
+      if (nm==='log'||nm==='ln') {
+        const arg=argNode;
+        if (arg.type==='OperatorNode'&&(arg.op==='+'||arg.op==='-')) {
+          const [L2,R2]=arg.args;
+          if (hIsOne(hLim(L2,cp))) {
+            const uOverN=hExtractUoverN(R2);
+            if (uOverN!==null) { const uLim=hLim(uOverN,cp); return arg.op==='+'?uLim:hNeg(uLim); }
+          }
+        }
+      }
+    }
+    return null;
+  }
+
+  // -- limNTimesZeroLog: for (1+u)^n patterns -------------------------------
+  function hLimNTimesZeroLog(baseNode, expNode, cp) {
+    while (baseNode&&baseNode.type==='ParenthesisNode') baseNode=baseNode.content;
+    if (baseNode.type==='OperatorNode'&&(baseNode.op==='+'||baseNode.op==='-')) {
+      const [A,B]=baseNode.args;
+      if (hIsOne(hLim(A,cp))) {
+        try {
+          const rate=hLimMul(expNode,B,cp);
+          if (rate!==null) return baseNode.op==='+'?rate:hNeg(rate);
+        } catch(e) {}
+      }
+      if (hIsOne(hLim(B,cp))) {
+        try {
+          const rate=hLimMul(expNode,A,cp);
+          if (rate!==null) return baseNode.op==='+'?rate:hNeg(rate);
+        } catch(e) {}
+      }
+    }
+    return null;
+  }
+
+  // -- Main recursive limit evaluator ---------------------------------------
+  function hLim(node, cp) {
+    const t = node.type;
+    if (t==='ConstantNode') return hNum(node.value);
+    if (t==='SymbolNode') {
+      const nm=node.name;
+      if (nm==='n')           return hPINF;
+      if (nm==='x')           return cp.xVal!==null ? hNum(cp.xVal) : hExpr('x');
+      if (nm==='pi'||nm==='PI') return hNum(Math.PI);
+      if (nm==='e'||nm==='E')   return hNum(Math.E);
+      return hUnk('sym:'+nm);
+    }
+    if (t==='OperatorNode'&&node.op==='-'&&node.args.length===1) return hNeg(hLim(node.args[0],cp));
+    if (t==='ParenthesisNode') return hLim(node.content,cp);
+    if (t==='OperatorNode') {
+      const [L,R]=node.args;
+      if (node.op==='+') return hAdd(hLim(L,cp),hLim(R,cp));
+      if (node.op==='-') return hSub(hLim(L,cp),hLim(R,cp));
+      if (node.op==='*') return hLimMul(L,R,cp);
+      if (node.op==='/') return hLimDiv(L,R,cp);
+      if (node.op==='^') return hLimPow(L,R,cp);
+    }
+    if (t==='FunctionNode') return hLimFn(node.name,node.args,cp);
+    return hUnk('unhandled:'+t);
+  }
+
+  function hLimMul(L,R,cp) {
+    const LisN=(L.type==='SymbolNode'&&L.name==='n');
+    const RisN=(R.type==='SymbolNode'&&R.name==='n');
+    if (LisN||RisN) {
+      const fNode=LisN?R:L;
+      const fLim=hLim(fNode,cp);
+      if (hIsZero(fLim)) {
+        if (fLim.tag==='num'&&!hNodeHasN(fNode)) return hZERO;
+        const rate=hLimNTimesZero(fNode,cp);
+        if (rate!==null) return rate;
+        return hUnk('0*inf:n*('+fNode.toString()+')');
+      }
+      if (hIsFinV(fLim)&&!hIsZero(fLim)) {
+        if (fLim.tag==='num') return fLim.val>0?hPINF:fLim.val<0?hNINF:hUnk('0*inf');
+        if (cp.xRep!==null) {
+          try {
+            const nv=hEvalNodeAt(fNode,cp.xRep);
+            if (typeof nv==='number'&&!isNaN(nv)) { if (nv>0) return hPINF; if (nv<0) return hNINF; }
+          } catch(e) {}
+        }
+        return hUnk('n*expr sign?');
+      }
+      if (hIsInfV(fLim)) return hInf(fLim.sign);
+      if (hIsDNE(fLim))  return hDNE();
+      if (hIsUnk(fLim))  return fLim;
+    }
+    return hMul(hLim(L,cp),hLim(R,cp));
+  }
+
+  // growth order d and leading coefficient c of node ~ c*n^d (exponent may depend on x)
+  function hDegCoef(node, cp) {
+    if (!node) return null;
+    const xv = cp.xVal!==null ? cp.xVal : cp.xRep;
+    const t = node.type;
+    if (t==='ParenthesisNode') return hDegCoef(node.content, cp);
+    if (t==='ConstantNode') return {d:0, c:node.value};
+    if (t==='SymbolNode') {
+      if (node.name==='n') return {d:1, c:1};
+      const v = hEvalNodeAt(node, xv);
+      return isFinite(v) ? {d:0, c:v} : null;
+    }
+    if (t==='OperatorNode') {
+      if (node.args.length===1) {
+        if (node.op!=='-') return null;
+        const a = hDegCoef(node.args[0], cp);
+        return a ? {d:a.d, c:-a.c} : null;
+      }
+      const [A,B] = node.args;
+      if (node.op==='^') {
+        if (hNodeHasN(B)) return null;
+        const e = hEvalNodeAt(B, xv); if (!isFinite(e)) return null;
+        const b = hDegCoef(A, cp); if (!b) return null;
+        const c = Math.pow(b.c, e); if (!isFinite(c)) return null;
+        return {d:b.d*e, c};
+      }
+      const a = hDegCoef(A, cp), b = hDegCoef(B, cp);
+      if (!a || !b) return null;
+      if (node.op==='*') return {d:a.d+b.d, c:a.c*b.c};
+      if (node.op==='/') return b.c!==0 ? {d:a.d-b.d, c:a.c/b.c} : null;
+      if (node.op==='+' || node.op==='-') {
+        const bc = node.op==='-' ? -b.c : b.c;
+        if (Math.abs(a.d-b.d)<1e-9) { const c=a.c+bc; return Math.abs(c)<1e-12 ? null : {d:a.d, c}; }
+        return a.d>b.d ? a : {d:b.d, c:bc};
+      }
+    }
+    return null;
+  }
+
+  function hLimDiv(L,R,cp) {
+    const nd=hDegreeN(L), dd=hDegreeN(R);
+    if (nd!==null&&dd!==null&&dd>nd&&dd>=999) return hZERO;
+    const aL=hLim(L,cp), aR=hLim(R,cp);
+    if (hIsZero(aL)&&hIsZero(aR)) {
+      // sin(u)/u -> 1
+      if (L.type==='FunctionNode') {
+        const nm=L.name.toLowerCase();
+        if ((nm==='sin'||nm==='tan'||nm==='atan')&&hNodesEqual(L.args[0],R)) return hONE;
+      }
+      return hUnk('0/0');
+    }
+    if (hIsInfV(aL)&&hIsInfV(aR)) {
+      const nc=hLeadingCoeff(L), dc=hLeadingCoeff(R);
+      if (nc!==null&&dc!==null&&dc!==0) return hNum(nc/dc);
+      if (nd!==null&&dd!==null) {
+        if (nd>dd) return hPINF; if (nd<dd) return hZERO;
+      }
+      try {
+        const A = hDegCoef(L,cp), B = hDegCoef(R,cp);
+        if (A && B && B.c!==0) {
+          if (Math.abs(A.d-B.d)<1e-9) return hNum(A.c/B.c);
+          if (A.d<B.d) return hZERO;
+          const sg = A.c/B.c;
+          return sg>0 ? hPINF : hNINF;
+        }
+      } catch(e) {}
+      return hUnk('inf/inf');
+    }
+    return hDiv(aL,aR);
+  }
+
+  function hLimPow(baseNode, expNode, cp) {
+    const bLim=hLim(baseNode,cp), eLim=hLim(expNode,cp);
+    const nInBase=hNodeHasN(baseNode), nInExp=hNodeHasN(expNode);
+
+    // n only in the base, exponent depends on x: n^g(x) -> +inf / 1 / 0 by the sign of g
+    if (nInBase && !nInExp && eLim.tag==='expr' && hIsInfV(bLim) && bLim.sign>0 && cp.xRep!==null) {
+      try {
+        const g = hEvalNodeAt(expNode, cp.xRep);
+        if (isFinite(g)) return Math.abs(g)<1e-9 ? hONE : (g>0 ? hPINF : hZERO);
+      } catch(e) {}
+    }
+
+    // Finite exponent
+    if (eLim.tag==='num') {
+      const e=eLim.val;
+      if (e===0) return hONE;
+      if (bLim.tag==='num') {
+        if (bLim.val===0&&e<0) return hUnk('0^neg');
+        return hNum(Math.pow(bLim.val,e));
+      }
+      if (bLim.tag==='expr') return hExpr(hDisplayV(bLim)+'^'+e);
+      if (hIsInfV(bLim)) { if (e>0) return bLim.sign>0?hPINF:(Number.isInteger(e)&&e%2===0?hPINF:hNINF); if (e<0) return hZERO; }
+      if (hIsDNE(bLim)) return hDNE();
+    }
+
+    // n only in exponent: f(x)^n
+    if (!nInBase&&nInExp&&hIsInfV(eLim)) {
+      if (bLim.tag==='num') {
+        const ab=Math.abs(bLim.val);
+        if (ab<1) return hZERO; if (bLim.val===1) return hONE;
+        if (bLim.val===-1) {
+          // (-1)^(c*n): if c is a positive even integer, result is always 1
+          let en = expNode;
+          while (en && en.type==='ParenthesisNode') en = en.content;
+          let coeff = null;
+          if (en.type==='SymbolNode' && en.name==='n') coeff = 1;
+          else if (en.type==='OperatorNode' && en.op==='*') {
+            const [ea,eb] = en.args;
+            if (ea.type==='ConstantNode' && eb.type==='SymbolNode' && eb.name==='n') coeff = ea.value;
+            else if (eb.type==='ConstantNode' && ea.type==='SymbolNode' && ea.name==='n') coeff = eb.value;
+          }
+          if (coeff !== null && Number.isInteger(coeff) && coeff > 0 && coeff % 2 === 0) return hONE;
+          return hDNE();
+        }
+        if (bLim.val>1) return hPINF; return hDNE();
+      }
+      if (bLim.tag==='expr') {
+        const reg=hClassifyFx(baseNode,cp);
+        if (reg==='eq1')  return hONE;
+        if (reg==='eqn1') return hDNE();
+        if (reg==='lt1')  return hZERO;
+        if (reg==='gt1')  return hPINF;
+        if (reg==='ltn1') return hDNE();
+        // fallback: single xRep eval
+        if (cp.xRep!==null) {
+          try {
+            const bv=hEvalNodeAt(baseNode,cp.xRep);
+            if (typeof bv==='number'&&!isNaN(bv)) {
+              const ab=Math.abs(bv);
+              if (ab<1-1e-9) return hZERO; if (Math.abs(bv-1)<1e-9) return hONE;
+              if (Math.abs(bv+1)<1e-9) return hDNE(); if (bv>1) return hPINF; return hDNE();
+            }
+          } catch(e) {}
+        }
+      }
+      if (hIsInfV(bLim)) return hPINF;
+      if (hIsDNE(bLim))  return hDNE();
+    }
+
+    // n in both: exp(eLim * log(bLim)) -- handles (1+x/n)^n
+    if (nInBase&&nInExp&&hIsInfV(eLim)) {
+      if (hIsZero(bLim)) return hZERO;
+      if (hIsInfV(bLim)&&bLim.sign>0) return hPINF;
+      if (bLim.tag==='num'&&bLim.val>0&&!hIsOne(bLim)) {
+        const logb=Math.log(bLim.val);
+        return logb>1e-12?hPINF:logb<-1e-12?hZERO:hONE;
+      }
+      if (hIsOne(bLim)) {
+        const rate=hLimNTimesZeroLog(baseNode,expNode,cp);
+        if (rate!==null) {
+          const rN=(rate.tag==='num'&&cp.xVal!==null&&Math.abs(rate.val-cp.xVal)<1e-9)?hExpr('x'):rate;
+          return hApplyExp(rN);
+        }
+        return hUnk('1^inf unresolved');
+      }
+    }
+
+    if (bLim.tag==='num'&&eLim.tag==='num') return hNum(Math.pow(bLim.val,eLim.val));
+    return hExpr(hDisplayV(bLim)+'^'+hDisplayV(eLim));
+  }
+
+  function hLimFn(name, args, cp) {
+    const L=hLim(args[0],cp), nm=name.toLowerCase();
+    switch(nm) {
+      case 'sin':
+        if (hIsDNE(L)||hIsUnk(L)) return L;
+        if (hIsInfV(L)) return hDNE();
+        if (L.tag==='num') { let v=Math.sin(L.val); if(Math.abs(v)<1e-9)v=0; else if(Math.abs(v-1)<1e-9)v=1; else if(Math.abs(v+1)<1e-9)v=-1; return hNum(v); }
+        if (L.tag==='expr') return hExpr('sin('+L.val+')');
+        return hUnk('sin(?)');
+      case 'cos':
+        if (hIsDNE(L)||hIsUnk(L)) return L;
+        if (hIsInfV(L)) return hDNE();
+        if (L.tag==='num') { let v=Math.cos(L.val); if(Math.abs(v)<1e-9)v=0; else if(Math.abs(v-1)<1e-9)v=1; else if(Math.abs(v+1)<1e-9)v=-1; return hNum(v); }
+        if (L.tag==='expr') return hExpr('cos('+L.val+')');
+        return hUnk('cos(?)');
+      case 'atan':
+        if (hIsDNE(L)) return hDNE();
+        if (hIsInfV(L)) return hNum(L.sign>0?Math.PI/2:-Math.PI/2);
+        if (L.tag==='num') return hNum(Math.atan(L.val));
+        if (L.tag==='expr') return hExpr('atan('+L.val+')');
+        return hUnk('atan(?)');
+      case 'exp':
+        if (hIsDNE(L)) return hDNE();
+        if (hIsInfV(L)) return L.sign>0?hPINF:hZERO;
+        if (L.tag==='num') return hNum(Math.exp(L.val));
+        if (L.tag==='expr') return hExpr('exp('+L.val+')');
+        return hUnk('exp(?)');
+      case 'log': case 'ln':
+        if (hIsDNE(L)) return hDNE();
+        if (hIsInfV(L)) return hPINF;
+        if (L.tag==='num') { if (L.val<=0) return hUnk('log<=0'); return hNum(Math.log(L.val)); }
+        if (L.tag==='expr') return hExpr('log('+L.val+')');
+        return hUnk('log(?)');
+      case 'sqrt':
+        if (hIsDNE(L)) return hDNE();
+        if (hIsInfV(L)) return L.sign>0?hPINF:hUnk('sqrt(-inf)');
+        if (L.tag==='num') { if (L.val<0) return hUnk('sqrt<0'); return hNum(Math.sqrt(L.val)); }
+        if (L.tag==='expr') return hExpr('sqrt('+L.val+')');
+        return hUnk('sqrt(?)');
+      case 'abs':
+        if (hIsDNE(L)) return hDNE();
+        if (hIsInfV(L)) return hPINF;
+        if (L.tag==='num') return hNum(Math.abs(L.val));
+        if (L.tag==='expr') return hExpr('|'+L.val+'|');
+        return hUnk('abs(?)');
+      case 'factorial':
+        if (hIsInfV(L)) return hPINF;
+        return hPINF;
+      default:
+        return hUnk('fn:'+name);
+    }
+  }
+
+  function hNodesEqual(a,b) {
+    if (!a||!b) return false;
+    if (a.type==='ParenthesisNode') return hNodesEqual(a.content,b);
+    if (b.type==='ParenthesisNode') return hNodesEqual(a,b.content);
+    if (a.type!==b.type) return false;
+    if (a.type==='SymbolNode') return a.name===b.name;
+    if (a.type==='ConstantNode') return a.value===b.value;
+    if (a.type==='OperatorNode') {
+      if (a.op!==b.op||a.args.length!==b.args.length) return false;
+      if (a.args.every((arg,i)=>hNodesEqual(arg,b.args[i]))) return true;
+      if ((a.op==='+'||a.op==='*')&&a.args.length===2)
+        return hNodesEqual(a.args[0],b.args[1])&&hNodesEqual(a.args[1],b.args[0]);
+      return false;
+    }
+    if (a.type==='FunctionNode') {
+      if (a.name!==b.name||a.args.length!==b.args.length) return false;
+      return a.args.every((arg,i)=>hNodesEqual(arg,b.args[i]));
+    }
+    return false;
+  }
+
+  // -- Root finder: find x in [lo,hi] where evalNodeAt(node,x) ? target -----
+  function hFindRoots(node, target, lo, hi) {
+    const results=[], steps=400, dx=(hi-lo)/steps;
+    let prevV=null, prevX=lo;
+    const addRoot = r => {
+      r=Math.round(r*1e6)/1e6;
+      if (!results.length||Math.abs(r-results[results.length-1])>1e-4) results.push(r);
+    };
+    for (let i=0;i<=steps;i++) {
+      const x=lo+i*dx;
+      let v; try { v=hEvalNodeAt(node,x)-target; } catch(e) { prevV=null; continue; }
+      if (!isFinite(v)||isNaN(v)) { prevV=null; continue; }
+      if (Math.abs(v)<1e-9) { addRoot(x); prevV=v; prevX=x; continue; }
+      if (prevV!==null&&prevV*v<0) {
+        let a=prevX, b=x, fa=prevV;
+        for (let j=0;j<50;j++) {
+          const m=(a+b)/2; let fm;
+          try { fm=hEvalNodeAt(node,m)-target; } catch(e) { break; }
+          if (!isFinite(fm)) break;
+          if (Math.abs(fm)<1e-7) { a=m; break; }
+          if (fa*fm<0) { b=m; } else { a=m; fa=fm; }
+        }
+        addRoot(a);
+      }
+      prevV=v; prevX=x;
+    }
+    return results;
+  }
+
+  // -- Critical point finder -------------------------------------------------
+  // Returns { critPts, period } where period is 2pi for trig bases, null otherwise.
+  function hFindCritPts(tree) {
+    const pts=new Set([0]);
+    let hasTrigBase = false;
+    function walk(node) {
+      if (!node) return;
+      if (node.type==='OperatorNode'&&node.op==='^') {
+        const [base,exp]=node.args;
+        if (hNodeHasN(exp)&&!hNodeHasN(base)) {
+          const isTrig=/\b(sin|cos|tan)\b/.test(base.toString());
+          if (isTrig) hasTrigBase = true;
+          const lo=isTrig ? -Math.PI : -10;
+          const hi=isTrig ?  Math.PI :  10;
+          for (const tgt of [1,-1,0])
+            for (const r of hFindRoots(base,tgt,lo,hi)) pts.add(r);
+        }
+      }
+      if (node.type==='OperatorNode'&&node.op==='^') {
+        const [base,exp]=node.args;
+        if (hNodeHasN(base)&&!hNodeHasN(exp)&&exp.type!=='ConstantNode')
+          for (const tgt of [0,1,2,3,-1,-2])
+            for (const r of hFindRoots(exp,tgt,-10,10)) pts.add(r);
+      }
+      if (node.args) node.args.forEach(walk);
+      if (node.content) walk(node.content);
+    }
+    walk(tree);
+    const sorted = [...pts].map(v=>Math.round(v*1e6)/1e6)
+      .sort((a,b)=>a-b)
+      .filter((v,i,a)=>i===0||Math.abs(v-a[i-1])>1e-5);
+
+
+    const critPts = sorted.filter((p, i) => {
+      // Bounds: midpoint to prev/next critPt, or +-1 if at the edge
+      const EPS = 1e-5;
+      const loBound = i > 0 ? (sorted[i-1] + p) / 2 : p - 1;
+      const hiBound = i < sorted.length-1 ? (p + sorted[i+1]) / 2 : p + 1;
+      // Force xRep and samples extremely close to p so we test the limit
+      // immediately beside the candidate singularity, not at the midpoint.
+      const leftCp  = { isPoint:false, xVal:null, xRep: p - EPS, lo: loBound, hi: p,
+                        samples: [p - EPS, p - EPS*10, p - EPS*100, p - EPS*1000] };
+      const rightCp = { isPoint:false, xVal:null, xRep: p + EPS, lo: p, hi: hiBound,
+                        samples: [p + EPS, p + EPS*10, p + EPS*100, p + EPS*1000] };
+      const pointCp = { isPoint:true, xVal:p, xRep:p, lo:p, hi:p, samples:[p] };
+      const vL = hLim(tree, leftCp);
+      const vR = hLim(tree, rightCp);
+      const vP = hLim(tree, pointCp);
+      const keep = !hLimValuesAgree(vP, vL, p) || !hLimValuesAgree(vP, vR, p);
+
+      return keep;
+    });
+    return { critPts, period: hasTrigBase ? 2 * Math.PI : null };
+  }
+
+  // Returns true if two limit values are effectively the same result.
+  // xRep: a numeric x to use when one side is an expr (for point-vs-interval comparison).
+  function hLimValuesAgree(a, b, xRep) {
+    // Both same tag
+    if (a.tag === b.tag) {
+      if (a.tag === 'num')  return Math.abs(a.val - b.val) < 1e-6;
+      if (a.tag === 'inf')  return a.sign === b.sign;
+      if (a.tag === 'expr') return a.val === b.val;
+      return true; // dne/unknown agree with themselves
+    }
+    // dne or unknown never agrees with anything else
+    if (a.tag === 'dne' || b.tag === 'dne') return false;
+    if (a.tag === 'unknown' || b.tag === 'unknown') return false;
+    // inf never agrees with num or expr
+    if (a.tag === 'inf' || b.tag === 'inf') return false;
+    // num vs expr (or expr vs num): evaluate expr at xRep and compare
+    if (xRep !== undefined && xRep !== null) {
+      const numVal  = a.tag === 'num' ? a.val : b.val;
+      const exprVal = a.tag === 'expr' ? a.val : b.val;
+      try {
+        const ev = _math.evaluate(exprVal, {x: xRep});
+        if (typeof ev === 'number' && isFinite(ev)) return Math.abs(ev - numVal) < 1e-6;
+      } catch(e) {}
+    }
+    return false;
+  }
+
+  // -- Case builder ----------------------------------------------------------
+  function hCpInterval(lo, hi) {
+    let xRep = !isFinite(lo)&&!isFinite(hi) ? 0 : !isFinite(lo) ? hi-1 : !isFinite(hi) ? lo+1 : (lo+hi)/2;
+    xRep = Math.round(xRep*1e6)/1e6;
+    const samples=[];
+    if (!isFinite(lo)&&!isFinite(hi)) { samples.push(-3,-1,1,3); }
+    else if (!isFinite(lo)) { const w=Math.max(Math.abs(hi)+1,2); samples.push(hi-w,hi-w*.4,hi-.05); }
+    else if (!isFinite(hi)) { const w=Math.max(Math.abs(lo)+1,2); samples.push(lo+.05,lo+w*.4,lo+w); }
+    else { const d=hi-lo; samples.push(lo+d*.1,lo+d*.3,lo+d*.6,lo+d*.9); }
+    return { isPoint:false, xVal:null, xRep, lo, hi,
+      samples:samples.map(v=>Math.round(v*1e6)/1e6) };
+  }
+
+  function hCpPoint(v) {
+    return { isPoint:true, xVal:v, xRep:v, lo:v, hi:v, samples:[v] };
+  }
+
+  function hBuildCases(critPts) {
+    if (!critPts.length) return [hCpInterval(-Infinity,+Infinity)];
+    const cases=[];
+    cases.push(hCpInterval(-Infinity, critPts[0]));
+    for (let i=0;i<critPts.length;i++) {
+      cases.push(hCpPoint(critPts[i]));
+      if (i<critPts.length-1) cases.push(hCpInterval(critPts[i],critPts[i+1]));
+    }
+    cases.push(hCpInterval(critPts[critPts.length-1],+Infinity));
+    return cases;
+  }
+
+  // -- Public API ------------------------------------------------------------
+  function computeAllCases(exprStr) {
+    let tree;
+    try { tree = _math.parse(exprStr); } catch(e) { return { error: e.message }; }
+    const { critPts, period } = hFindCritPts(tree);
+    const cases   = hBuildCases(critPts);
+    const results = cases.map(cp => ({ cp, value: hLim(tree, cp) }));
+    return { cases, results, tree, period };
+  }
+
+  return { computeAllCases, hDisplayV };
+})();
+
+// -- Bridge: buildHybridLimitPts -----------------------------------------------
+// Evaluates the symbolic limit per case, then samples x over [xmin,xmax]
+// to produce {pts, pointRadii} for dataset[0].
+// For each x, finds the matching case and maps its limit value to a number.
+// DNE / unknown -> gap. Isolated finite points -> pointRadius 3.
+function buildHybridLimitPts(exprStr, domain, xmin, xmax, N = 800) {
+  const { cases, results, error, period } = HybridEngine.computeAllCases(exprStr);
+  if (error) { return { pts: [], pointRadii: [] }; }
+
+  function fmtV(v) {
+    if (!v) return '?';
+    if (v.tag==='num')  return 'num('+v.val.toPrecision(6)+')';
+    if (v.tag==='inf')  return v.sign>0?'+inf':'-inf';
+    if (v.tag==='expr') return 'expr('+v.val+')';
+    if (v.tag==='dne')  return 'DNE';
+    return '?('+v.reason+')';
+  }
+
+
+
+  // Resolve a limit value to a finite number (or null for gap)
+  function resolveY(val, x) {
+    if (!val) return null;
+    if (val.tag === 'num')  return val.val;
+    if (val.tag === 'expr') {
+      try { const v = math.evaluate(val.val, {x}); return (typeof v==='number'&&isFinite(v)) ? v : null; }
+      catch { return null; }
+    }
+    return null; // inf, dne, unknown -> gap
+  }
+
+  // Find the interval case (non-point) that x falls inside.
+  // For periodic expressions, shift x back to the base period before matching.
+  function findIntervalCase(x) {
+    let xq = x;
+    if (period) {
+      // Shift x into the canonical window of the cases
+      // Cases span from -Infinity to +Infinity but the finite bounds are within one period.
+      // Find the finite interval cases to determine the canonical window.
+      const finiteIntervals = cases.filter(c => !c.isPoint && isFinite(c.lo) && isFinite(c.hi));
+      if (finiteIntervals.length) {
+        const winLo = cases.find(c => !c.isPoint && isFinite(c.hi))?.hi ?? 0;
+        // winLo is first critPt, shift x so it lands in [winLo - period, winLo)
+        xq = x - period * Math.floor((x - (winLo - period)) / period);
+        xq = Math.round(xq * 1e9) / 1e9;
+      }
+    }
+    for (let i = 0; i < cases.length; i++) {
+      const cp = cases[i];
+      if (!cp.isPoint && xq > cp.lo + 1e-9 && xq < cp.hi - 1e-9) return results[i];
+    }
+    return null;
+  }
+
+  // Collect all point cases within visible range, tiling periodically if needed
+  let pointCases = results.filter(r => r.cp.isPoint &&
+    r.cp.xVal >= xmin && r.cp.xVal <= xmax &&
+    domain.test(r.cp.xVal));
+
+  if (period) {
+    // Tile: for each base point case, generate all k-shifted copies in [xmin, xmax]
+    const basePoints = results.filter(r => r.cp.isPoint);
+    const tiled = [];
+    for (const r of basePoints) {
+      const x0 = r.cp.xVal;
+      // Find all integer k such that x0 + k*period is in [xmin, xmax]
+      const kMin = Math.ceil((xmin - x0) / period);
+      const kMax = Math.floor((xmax - x0) / period);
+      for (let k = kMin; k <= kMax; k++) {
+        const xv = Math.round((x0 + k * period) * 1e6) / 1e6;
+        if (xv < xmin || xv > xmax) continue;
+        if (!domain.test(xv)) continue;
+        tiled.push({ cp: { isPoint:true, xVal:xv, xRep:xv, lo:xv, hi:xv, samples:[xv] },
+                     value: r.value });
+      }
+    }
+    // Deduplicate by x value
+    const seen = new Set();
+    pointCases = tiled.filter(r => {
+      const key = r.cp.xVal.toFixed(6);
+      if (seen.has(key)) return false;
+      seen.add(key); return true;
+    }).sort((a,b) => a.cp.xVal - b.cp.xVal);
+  }
+
+
+  // Build linspace entries from interval cases only
+  const step = (xmax - xmin) / (N - 1);
+  const raw = []; // {x, y, isPointCase?} or null
+
+
+
+  for (let i = 0; i < N; i++) {
+    const x = xmin + i * step;
+    if (!domain.test(x)) { raw.push(null); continue; }
+    const res = findIntervalCase(x);
+    if (!res) { raw.push(null); continue; }
+    const y = resolveY(res.value, x);
+    raw.push(y !== null ? {x, y, isPointCase: false} : null);
+  }
+
+  // Inject point cases into raw at their exact x position.
+  // Finite-valued points: null + dot + null (isolated dot rendered).
+  // DNE/inf points: null + null (just a break in the curve, no dot).
+  for (const r of pointCases) {
+    const xv = r.cp.xVal;
+    const y  = resolveY(r.value, xv);
+    let idx = raw.findIndex(p => p && p.x > xv);
+    if (idx === -1) idx = raw.length;
+    if (y !== null) {
+      // Finite: inject dot surrounded by gaps
+      raw.splice(idx, 0, null, {x: xv, y, isPointCase: true}, null);
+    } else {
+      // DNE/inf: inject only gap markers -- break the curve here
+      raw.splice(idx, 0, null, null);
+    }
+  }
+
+  // Collect x-values of all point-case boundaries (both finite dots and DNE breaks)
+  // so we can force gaps when the linspace crosses them.
+  const pointBoundaryXs = new Set(
+    results.filter(r => r.cp.isPoint && r.cp.xVal >= xmin && r.cp.xVal <= xmax)
+           .map(r => r.cp.xVal)
+  );
+
+  // Build gapped pts: break on x-gap, y-jump, or crossing a point-case boundary
+  const yVals = raw.filter(Boolean).filter(p => !p.isPointCase).map(p => p.y);
+  const yRange = yVals.length > 1 ? Math.max(...yVals) - Math.min(...yVals) : 2;
+  const MAX_Y_JUMP = Math.max(yRange * 0.3, 0.5);
+
+
+  const pts = [];
+  for (let i = 0; i < raw.length; i++) {
+    const p = raw[i];
+    if (p === null) {
+      const last = pts[pts.length-1];
+      if (last && last.x !== null) pts.push({x:null, y:null});
+      continue;
+    }
+    if (p.isPointCase) {
+      // Finite dot: gap before, dot, gap after
+      const last = pts[pts.length-1];
+      if (last && last.x !== null) pts.push({x:null, y:null});
+      pts.push({x: p.x, y: p.y});
+      pts.push({x:null, y:null});
+      continue;
+    }
+    const lastReal = [...pts].reverse().find(q => q && q.x !== null);
+    if (lastReal) {
+      const crossesBoundary = [...pointBoundaryXs].some(bx => lastReal.x < bx && p.x > bx);
+      if (p.x - lastReal.x > step * 2.5 || Math.abs(p.y - lastReal.y) > MAX_Y_JUMP || crossesBoundary)
+        pts.push({x:null, y:null});
+    }
+    pts.push({x: p.x, y: p.y});
+  }
+
+  // pointRadii: every point case dot gets radius 3, interval points get 0
+  const pointRadii = pts.map((p, i) => {
+    if (!p || p.x === null) return 0;
+    const prevNull = i === 0 || !pts[i-1] || pts[i-1].x === null;
+    const nextNull = i === pts.length-1 || !pts[i+1] || pts[i+1].x === null;
+    return (prevNull && nextNull) ? 3 : 0;
+  });
+
+  // -- dneMarkers: approach heights for each point case --
+  const EPS_APPROACH = 1e-5;
+  const dneMarkers = pointCases.map(r => {
+    const x = r.cp.xVal;
+    const dotY = resolveY(r.value, x);
+    function approachY(xq) {
+      for (let i = 0; i < cases.length; i++) {
+        const cp = cases[i];
+        if (!cp.isPoint && xq > cp.lo && xq < cp.hi) return resolveY(results[i].value, xq);
+      }
+      return null;
+    }
+    const yL = approachY(x - EPS_APPROACH);
+    const yR = approachY(x + EPS_APPROACH);
+    const SAME_TOL = 0.01;
+    const positions = [];
+    function addIfNew(y) {
+      if (y === null || !isFinite(y)) return;
+      if (dotY !== null && isFinite(dotY) && Math.abs(y - dotY) < SAME_TOL) return;
+      if (positions.some(p => Math.abs(p - y) < SAME_TOL)) return;
+      positions.push(y);
+    }
+    if (yL !== null && yR !== null) {
+      if (Math.abs(yL - yR) < SAME_TOL) { addIfNew(yL); }
+      else { addIfNew(yL); addIfNew(yR); }
+    } else { addIfNew(yL); addIfNew(yR); }
+    return { x, dotY, positions };
+  }).filter(m => m.positions.length > 0);
+
+
+  return { pts, pointRadii, dneMarkers, pointCases, cases, results, resolveY, period };
+}
+</script>
+
+<script>
+/* ===========================================================================
+   v2 ADDITIONS
+   1) MathLive inputs + LaTeX -> math.js converter
+   2) Manual limit as piecewise "cases"
+   3) Three.js layered 3D view
+   =========================================================================== */
+const byId = id => document.getElementById(id);
+
+/* ---------------------------------------------------------------------------
+   1. LaTeX -> math.js
+   --------------------------------------------------------------------------- */
+const LX = (() => {
+  const FUNCS = {
+    sin:'sin', cos:'cos', tan:'tan', cot:'cot', sec:'sec', csc:'csc',
+    arcsin:'asin', arccos:'acos', arctan:'atan', arccot:'acot',
+    sinh:'sinh', cosh:'cosh', tanh:'tanh', coth:'coth',
+    arcsinh:'asinh', arccosh:'acosh', arctanh:'atanh',
+    ln:'log', log:'log', lg:'log10', exp:'exp',
+    sgn:'sign', sign:'sign', abs:'abs', floor:'floor', ceil:'ceil',
+    sen:'sin', tg:'tan', ctg:'cot', arcsen:'asin', arctg:'atan',
+    asin:'asin', acos:'acos', atan:'atan'
+  };
+  const RELS = { '\\le':'<=','\\leq':'<=','\\leqslant':'<=','\\ge':'>=','\\geq':'>=','\\geqslant':'>=',
+                 '\\ne':'!=','\\neq':'!=','\\lt':'<','\\gt':'>' };
+  const OPENC  = { '\\lvert':'|', '\\lfloor':'fl', '\\lceil':'cl' };
+  const CLOSEC = { '\\rvert':'|', '\\rfloor':'fl', '\\rceil':'cl' };
+  const isLetter = c => c !== undefined && /[a-zA-Z]/.test(c);
+  const isDigit  = c => c !== undefined && /[0-9]/.test(c);
+
+  function normDelim(d) {
+    if (d === '\\vert' || d === '\\lvert' || d === '\\rvert' || d === '|' || d === '\\|') return '|';
+    if (d === '\\lfloor' || d === '\\rfloor') return 'fl';
+    if (d === '\\lceil'  || d === '\\rceil')  return 'cl';
+    if (d === '\\{' || d === '\\}') return '(';
+    return d;
+  }
+
+  function tokenize(src0) {
+    const uni = { '≤':'\\le ','≥':'\\ge ','≠':'\\ne ','π':'\\pi ','·':'\\cdot ','⋅':'\\cdot ','×':'\\times ','−':'-','÷':'\\div ' };
+    const src = src0.replace(/[≤≥≠π·⋅×−÷]/g, c => uni[c]);
+    const t = []; const n = src.length; let i = 0;
+    while (i < n) {
+      const c = src[i];
+      if (/\s/.test(c)) { i++; continue; }
+      if (c === '\\') {
+        let j = i + 1;
+        if (isLetter(src[j])) {
+          while (isLetter(src[j])) j++;
+          const name = src.slice(i, j); i = j;
+          if (name === '\\left' || name === '\\right') {
+            while (i < n && /\s/.test(src[i])) i++;
+            let dd;
+            if (src[i] === '\\') {
+              let k = i + 1;
+              if (isLetter(src[k])) { while (isLetter(src[k])) k++; } else k++;
+              dd = src.slice(i, k); i = k;
+            } else { dd = src[i]; i++; }
+            if (dd === '.') continue;
+            t.push({ k: name === '\\left' ? 'open' : 'close', v: normDelim(dd) });
+            continue;
+          }
+          if (name === '\\text' || name === '\\mathrm' || name === '\\operatorname' || name === '\\mbox' ||
+              name === '\\textrm' || name === '\\mathit' || name === '\\textit') {
+            while (i < n && /\s/.test(src[i])) i++;
+            if (src[i] === '{') {
+              let depth = 1, k = i + 1;
+              while (k < n && depth) { if (src[k] === '{') depth++; else if (src[k] === '}') depth--; k++; }
+              t.push({ k: 'text', cmd: name, v: src.slice(i + 1, k - 1).trim() });
+              i = k; continue;
+            }
+          }
+          if (OPENC[name])  { t.push({ k: 'open',  v: OPENC[name]  }); continue; }
+          if (CLOSEC[name]) { t.push({ k: 'close', v: CLOSEC[name] }); continue; }
+          if (name === '\\vert' || name === '\\mid') { t.push({ k: 'bar' }); continue; }
+          t.push({ k: 'cmd', v: name });
+          continue;
+        } else {
+          const nm = src.slice(i, j + 1); i = j + 1;
+          if (/^\\[,;:! ]$/.test(nm)) continue;
+          if (nm === '\\|') { t.push({ k: 'bar' }); continue; }
+          t.push({ k: 'cmd', v: nm });
+          continue;
+        }
+      }
+      if (isDigit(c) || (c === '.' && isDigit(src[i + 1]))) {
+        let s = '', j = i;
+        while (j < n) {
+          if (isDigit(src[j])) { s += src[j]; j++; }
+          else if (src[j] === '.' && !s.includes('.')) { s += '.'; j++; }
+          else if (src.startsWith('{,}', j) && isDigit(src[j + 3]) && !s.includes('.')) { s += '.'; j += 3; }
+          else if (src[j] === ',' && isDigit(src[j - 1]) && isDigit(src[j + 1]) && !s.includes('.')) { s += '.'; j++; }
+          else break;
+        }
+        t.push({ k: 'num', v: s }); i = j; continue;
+      }
+      i++;
+      switch (c) {
+        case '{': t.push({ k: 'lb' }); break;
+        case '}': t.push({ k: 'rb' }); break;
+        case '^': t.push({ k: 'sup' }); break;
+        case '_': t.push({ k: 'sub' }); break;
+        case '(': case '[': t.push({ k: 'open', v: c }); break;
+        case ')': case ']': t.push({ k: 'close', v: c }); break;
+        case '|': t.push({ k: 'bar' }); break;
+        case '+': case '-': case '*': case '/': t.push({ k: 'op', v: c }); break;
+        case '=': case '<': case '>': t.push({ k: 'rel', v: c }); break;
+        case '!': t.push({ k: 'fact' }); break;
+        case ',': t.push({ k: 'comma' }); break;
+        case ';': t.push({ k: 'semi' }); break;
+        default:
+          if (isLetter(c)) t.push({ k: 'id', v: c });
+          else throw new Error('Unexpected character "' + c + '"');
+      }
+    }
+    return t;
+  }
+
+  const tokText = t => !t ? 'end' : (t.k === 'id' || t.k === 'num' || t.k === 'op' || t.k === 'rel' || t.k === 'cmd' || t.k === 'text') ? t.v
+                 : ({ lb:'{', rb:'}', sup:'^', sub:'_', bar:'|', fact:'!', comma:',', open:t.v, close:t.v }[t.k] || t.k);
+  const relOf = t => !t ? null : (t.k === 'rel' ? t.v : (t.k === 'cmd' && RELS[t.v]) ? RELS[t.v] : null);
+  const mulOf = t => {
+    if (!t) return null;
+    if (t.k === 'op' && t.v === '*') return '*';
+    if (t.k === 'op' && t.v === '/') return '/';
+    if (t.k === 'cmd' && (t.v === '\\cdot' || t.v === '\\times' || t.v === '\\ast')) return '*';
+    if (t.k === 'cmd' && t.v === '\\div') return '/';
+    return null;
+  };
+  const logicOf = t => {
+    if (!t) return null;
+    if (t.k === 'cmd') {
+      if (t.v === '\\lor' || t.v === '\\vee' || t.v === '\\cup') return 'or';
+      if (t.v === '\\land' || t.v === '\\wedge' || t.v === '\\cap') return 'and';
+    }
+    if (t.k === 'text') {
+      if (/^(or|o|oppure)$/i.test(t.v)) return 'or';
+      if (/^(and|e|ed)$/i.test(t.v)) return 'and';
+    }
+    return null;
+  };
+  const isFuncTok = t => t && ((t.k === 'cmd' && FUNCS[t.v.slice(1)]) ||
+                               (t.k === 'text' && t.cmd === '\\operatorname' && FUNCS[t.v.toLowerCase()]));
+
+  function cmp(op, a, b) {
+    if (typeof a !== 'number' || typeof b !== 'number' || isNaN(a) || isNaN(b)) return false;
+    const eq = Math.abs(a - b) <= 1e-11 * Math.max(1, Math.abs(a), Math.abs(b));
+    switch (op) {
+      case '<': return a < b; case '>': return a > b;
+      case '<=': return a < b || eq; case '>=': return a > b || eq;
+      case '=': return eq; case '!=': return !eq;
+    }
+    return false;
+  }
+
+  class P {
+    constructor(tokens) { this.t = tokens; this.i = 0; this.abs = 0; }
+    peek(o = 0) { return this.t[this.i + o]; }
+    next() { return this.t[this.i++]; }
+    err(m) { throw new Error(m); }
+    expect(kind) {
+      const t = this.next();
+      if (!t || t.k !== kind) this.err(kind === 'rb' ? 'Missing closing brace' : kind === 'close' ? 'Missing closing bracket' : 'Unexpected ' + tokText(t));
+      return t;
+    }
+
+    startsFactor(t) {
+      if (!t) return false;
+      switch (t.k) {
+        case 'num': case 'id': case 'lb': case 'open': case 'text': return true;
+        case 'bar': return this.abs === 0;
+        case 'cmd': {
+          const v = t.v;
+          return v === '\\frac' || v === '\\dfrac' || v === '\\tfrac' || v === '\\sqrt' || v === '\\pi' ||
+                 v === '\\exponentialE' || v === '\\placeholder' || !!FUNCS[v.slice(1)];
+        }
+      }
+      return false;
+    }
+
+    parseExpr() {
+      let left = this.parseTerm();
+      for (;;) {
+        const t = this.peek();
+        if (t && t.k === 'op' && (t.v === '+' || t.v === '-')) {
+          this.next();
+          const r = this.parseTerm();
+          if (t.v === '+') left = { s: left.s + ' + ' + r.s, l: 0 };
+          else left = { s: left.s + ' - ' + (r.s[0] === '-' ? '(' + r.s + ')' : r.s), l: 0 };
+        } else break;
+      }
+      return left;
+    }
+
+    parseTerm() {
+      let neg = false;
+      while (this.peek() && this.peek().k === 'op' && (this.peek().v === '-' || this.peek().v === '+')) {
+        if (this.peek().v === '-') neg = !neg;
+        this.next();
+      }
+      let acc = this.parseFactor();
+      for (;;) {
+        const t = this.peek(); if (!t) break;
+        const m = mulOf(t);
+        if (m) {
+          this.next();
+          const rhs = this.parseSignedFactor();
+          acc = { s: acc.s + m + rhs.s, l: 1 };
+        } else if (this.startsFactor(t)) {
+          const rhs = this.parseFactor();
+          acc = { s: acc.s + '*' + rhs.s, l: 1 };
+        } else break;
+      }
+      if (neg) acc = { s: '-' + acc.s, l: 1 };
+      return acc;
+    }
+
+    parseSignedFactor() {
+      const t = this.peek();
+      if (t && t.k === 'op' && (t.v === '-' || t.v === '+')) {
+        this.next();
+        const f = this.parseFactor();
+        return t.v === '-' ? { s: '(-' + f.s + ')', l: 4 } : f;
+      }
+      return this.parseFactor();
+    }
+
+    parseFactor() {
+      let base = this.parseAtom();
+      while (this.peek() && this.peek().k === 'fact') { this.next(); base = { s: 'factorial(' + base.s + ')', l: 4 }; }
+      if (this.peek() && this.peek().k === 'sup') {
+        this.next();
+        base = this.power(base, this.parseScript());
+      }
+      return base;
+    }
+
+    power(base, ex) {
+      if (base.isE) return { s: 'exp(' + ex.s + ')', l: 4 };
+      const b = base.l < 4 ? '(' + base.s + ')' : base.s;
+      const e = ex.l < 4 ? '(' + ex.s + ')' : ex.s;
+      return { s: b + '^' + e, l: 3 };
+    }
+
+    parseScript() {
+      const t = this.peek();
+      if (!t) this.err('Missing exponent');
+      if (t.k === 'lb') { this.next(); const e = this.parseExpr(); this.expect('rb'); return e; }
+      if (t.k === 'op' && t.v === '-') { this.next(); const e = this.parseScript(); return { s: '-' + e.s, l: 1 }; }
+      return this.parseAtom();
+    }
+
+    group() {
+      const t = this.peek();
+      if (!t) this.err('Missing argument');
+      if (t.k === 'lb') { this.next(); const e = this.parseExpr(); this.expect('rb'); return e; }
+      if (t.k === 'num' && t.v.length > 1 && !t.v.includes('.')) { const d = t.v[0]; t.v = t.v.slice(1); return { s: d, l: 4 }; }
+      return this.parseAtom();
+    }
+
+    parseAtom() {
+      const t = this.next();
+      if (!t) this.err('Incomplete expression');
+      switch (t.k) {
+        case 'num': return { s: t.v, l: 4 };
+        case 'id':
+          if (t.v === 'x' || t.v === 'n') return { s: t.v, l: 4 };
+          if (t.v === 'k' && this.allowK) return { s: 'k', l: 4 };
+          if (t.v === 'e') return { s: 'e', l: 4, isE: true };
+          this.err('Unknown symbol "' + t.v + '" (' + (this.allowK ? 'only x and the integer k are allowed' : 'only x and n are allowed') + ')');
+          break;
+        case 'lb': { const e = this.parseExpr(); this.expect('rb'); return e; }
+        case 'open': return this.parseOpen(t);
+        case 'bar': return this.parseAbsBar();
+        case 'text': return this.parseText(t);
+        case 'cmd': return this.parseCmd(t);
+      }
+      this.err(t.k === 'op' || t.k === 'rel' ? 'Incomplete expression near "' + tokText(t) + '"' : 'Unexpected "' + tokText(t) + '"');
+    }
+
+    parseOpen(t) {
+      const isAbs = t.v === '|';
+      if (isAbs) this.abs++;
+      const inner = this.parseExpr();
+      if (isAbs) this.abs--;
+      const c = this.next();
+      if (!c || !(c.k === 'close' || (isAbs && c.k === 'bar'))) this.err('Missing closing bracket');
+      if (t.v === '|')  return { s: 'abs(' + inner.s + ')', l: 4 };
+      if (t.v === 'fl') return { s: 'floor(' + inner.s + ')', l: 4 };
+      if (t.v === 'cl') return { s: 'ceil(' + inner.s + ')', l: 4 };
+      return inner.l === 4 ? inner : { s: '(' + inner.s + ')', l: 4 };
+    }
+
+    parseAbsBar() {
+      this.abs++;
+      const inner = this.parseExpr();
+      this.abs--;
+      const c = this.next();
+      if (!c || !(c.k === 'bar' || (c.k === 'close' && c.v === '|'))) this.err('Missing closing |');
+      return { s: 'abs(' + inner.s + ')', l: 4 };
+    }
+
+    parseText(t) {
+      const low = t.v.toLowerCase();
+      if (t.cmd === '\\operatorname' && FUNCS[low]) return this.func(FUNCS[low]);
+      if (t.cmd === '\\mathrm' || t.cmd === '\\mathit') {
+        if (low === 'e' && t.v === 'e') return { s: 'e', l: 4, isE: true };
+        if (low === 'pi') return { s: 'pi', l: 4 };
+        if (FUNCS[low]) return this.func(FUNCS[low]);
+      }
+      this.err('Unsupported text "' + t.v + '"');
+    }
+
+    parseCmd(t) {
+      const v = t.v;
+      if (v === '\\frac' || v === '\\dfrac' || v === '\\tfrac') {
+        const num = this.group(), den = this.group();
+        return { s: (num.l < 1 ? '(' + num.s + ')' : num.s) + '/' + (den.l < 3 ? '(' + den.s + ')' : den.s), l: 1 };
+      }
+      if (v === '\\sqrt') {
+        let idx = null;
+        const p = this.peek();
+        if (p && p.k === 'open' && p.v === '[') { this.next(); idx = this.parseExpr(); this.expect('close'); }
+        const g = this.group();
+        return { s: idx ? 'nthRoot(' + g.s + ', ' + idx.s + ')' : 'sqrt(' + g.s + ')', l: 4 };
+      }
+      if (v === '\\pi') return { s: 'pi', l: 4 };
+      if (v === '\\exponentialE') return { s: 'e', l: 4, isE: true };
+      if (v === '\\placeholder') this.err('Fill in all the empty boxes');
+      if (v === '\\infty') this.err('∞ is not supported here');
+      if (FUNCS[v.slice(1)]) return this.func(FUNCS[v.slice(1)]);
+      this.err('Unsupported command ' + v);
+    }
+
+    func(mname) {
+      let pow = null, sub = null;
+      for (;;) {
+        const p = this.peek();
+        if (p && p.k === 'sup' && pow === null) { this.next(); pow = this.parseScript(); }
+        else if (p && p.k === 'sub' && sub === null) { this.next(); sub = this.parseScript(); }
+        else break;
+      }
+      let arg;
+      const p = this.peek();
+      if (p && p.k === 'open' && (p.v === '(' || p.v === '[')) {
+        this.next(); arg = this.parseExpr(); this.expect('close');
+      } else {
+        if (!p || !(this.startsFactor(p) || (p.k === 'op' && p.v === '-'))) this.err('Function is missing its argument');
+        arg = this.parseFuncArg();
+      }
+      const call = (sub !== null && mname === 'log') ? 'log(' + arg.s + ', ' + sub.s + ')' : mname + '(' + arg.s + ')';
+      let res = { s: call, l: 4 };
+      if (pow) res = this.power(res, pow);
+      return res;
+    }
+
+    parseFuncArg() {
+      let neg = false;
+      while (this.peek() && this.peek().k === 'op' && (this.peek().v === '-' || this.peek().v === '+')) {
+        if (this.peek().v === '-') neg = !neg; this.next();
+      }
+      let acc = this.parseFactor();
+      for (;;) {
+        const t = this.peek();
+        if (t && this.startsFactor(t) && !isFuncTok(t)) {
+          const r = this.parseFactor(); acc = { s: acc.s + '*' + r.s, l: 1 };
+        } else break;
+      }
+      return neg ? { s: '-' + acc.s, l: 1 } : acc;
+    }
+
+    /* ---- conditions: x<0, -1<x\le 2, x=1, x<0 \lor x>2 ... ---- */
+    parseChain(ctx) {
+      const exprs = [this.parseExpr()]; const ops = [];
+      for (;;) {
+        const r = relOf(this.peek()); if (!r) break;
+        this.next(); ops.push(r); exprs.push(this.parseExpr());
+      }
+      if (!ops.length) this.err('A condition needs a comparison, e.g. x<1');
+      const info = exprs.map(e => {
+        const node = math.parse(e.s); let hasX = false, hasK = false;
+        node.traverse(nd => {
+          if (nd.isSymbolNode) {
+            if (nd.name === 'x') hasX = true;
+            if (nd.name === 'k') hasK = true;
+            if (nd.name === 'n') throw new Error('Conditions cannot use n');
+          }
+        });
+        if (hasX && hasK) throw new Error('keep x alone on one side, e.g. x=k\\pi');
+        const f = math.compile(e.s);
+        let a = 0, b = 0;
+        if (hasK) {   // k must be linear: value(k) = a + b*k
+          a = f.evaluate({ x: 0, k: 0 }); const v1 = f.evaluate({ x: 0, k: 1 }), v2 = f.evaluate({ x: 0, k: 2 }); b = v1 - a;
+          if (!isFinite(a) || !isFinite(b) || Math.abs(v2 - v1 - b) > 1e-9 * Math.max(1, Math.abs(v2)))
+            throw new Error('k must appear linearly, e.g. k\\pi or 2k+1');
+          if (b === 0) hasK = false;
+        }
+        return { f, hasX, hasK, a, b };
+      });
+      const kOps = info.filter(o => o.hasK);
+      // exact x-values where the chain changes (constants, and every k in the sampled range)
+      ctx.boundsFns.push((x0, x1) => {
+        const out = [];
+        for (const o of info) {
+          if (o.hasX) continue;
+          if (!o.hasK) { try { const v = o.f.evaluate({ x: 0, k: 0 }); if (isFinite(v)) out.push(v); } catch {} continue; }
+          const kA = (x0 - o.a) / o.b, kB = (x1 - o.a) / o.b;
+          const k0 = Math.floor(Math.min(kA, kB)) - 1, k1 = Math.min(Math.ceil(Math.max(kA, kB)) + 1, k0 + 1500);
+          for (let k = k0; k <= k1; k++) { try { out.push(o.f.evaluate({ x: 0, k })); } catch {} }
+        }
+        return out;
+      });
+      const allNe = ops.length === 1 && ops[0] === '!=' && kOps.length > 0;   // x != k*pi  means: x differs from EVERY k*pi
+      return x => {
+        const cand = [];
+        if (!kOps.length) cand.push(0);
+        else for (const o of kOps) {
+          const ks = (x - o.a) / o.b; if (!isFinite(ks)) continue;
+          for (let kk = Math.floor(ks) - 1; kk <= Math.ceil(ks) + 1; kk++) if (!cand.includes(kk)) cand.push(kk);
+        }
+        if (allNe) {
+          for (const kk of cand) {
+            let vals; try { vals = info.map(o => o.f.evaluate({ x, k: kk })); } catch { continue; }
+            if (cmp('=', vals[0], vals[1])) return null;
+          }
+          return { k: 0, hasK: false };
+        }
+        for (const kk of cand) {
+          let vals; try { vals = info.map(o => o.f.evaluate({ x, k: kk })); } catch { continue; }
+          let ok = true;
+          for (let i = 0; i < ops.length; i++) if (!cmp(ops[i], vals[i], vals[i + 1])) { ok = false; break; }
+          if (ok) return { k: kk, hasK: kOps.length > 0 };
+        }
+        return null;
+      };
+    }
+    parseAnd(ctx) {
+      const parts = [this.parseChain(ctx)];
+      while (logicOf(this.peek()) === 'and' || (this.peek() && this.peek().k === 'comma')) { this.next(); parts.push(this.parseChain(ctx)); }
+      return x => {
+        let k;
+        for (const f of parts) { const r = f(x); if (!r) return null; if (r.hasK && k === undefined) k = r.k; }
+        return { k: k === undefined ? 0 : k, hasK: k !== undefined };
+      };
+    }
+    parseCond(ctx) {
+      const parts = [this.parseAnd(ctx)];
+      while (logicOf(this.peek()) === 'or') { this.next(); parts.push(this.parseAnd(ctx)); }
+      if (this.peek()) this.err('Unexpected "' + tokText(this.peek()) + '" in condition');
+      return x => { for (const f of parts) { const r = f(x); if (r) return r; } return null; };
+    }
+  }
+
+  function toMathjs(src) {
+    const toks = tokenize(src);
+    if (!toks.length) throw new Error('Empty expression');
+    const p = new P(toks);
+    const r = p.parseExpr();
+    if (p.peek()) throw new Error('Unexpected "' + tokText(p.peek()) + '"');
+    return r.s;
+  }
+
+  /* "value, condition ; value, condition ; ..."  (a row without comma = otherwise; k = integer parameter) */
+  function splitTop(toks, kind) {
+    const out = [[]]; let depth = 0;
+    for (const t of toks) {
+      if (t.k === 'lb' || t.k === 'open') depth++; else if (t.k === 'rb' || t.k === 'close') depth--;
+      if (depth === 0 && t.k === kind) { out.push([]); continue; }
+      out[out.length - 1].push(t);
+    }
+    return out;
+  }
+  function firstTopComma(row) {
+    let d = 0;
+    for (let i = 0; i < row.length; i++) {
+      const t = row[i];
+      if (t.k === 'lb' || t.k === 'open') d++; else if (t.k === 'rb' || t.k === 'close') d--;
+      else if (d === 0 && t.k === 'comma') return i;
+    }
+    return -1;
+  }
+  function parsePiecewise(src) {
+    const toks = tokenize(src);
+    const rows = [], errors = []; let idx = 0;
+    splitTop(toks, 'semi').forEach(row => {
+      if (!row.length) return;
+      idx++;
+      try {
+        const ci = firstTopComma(row);
+        const vt = ci < 0 ? row : row.slice(0, ci);
+        let ct = ci < 0 ? [] : row.slice(ci + 1);
+        if (!vt.length) throw new Error('missing value before the comma');
+        const pv = new P(vt); pv.allowK = true;
+        const v = pv.parseExpr();
+        if (pv.peek()) throw new Error('Unexpected "' + tokText(pv.peek()) + '"');
+        let usesN = false;
+        math.parse(v.s).traverse(nd => { if (nd.isSymbolNode && nd.name === 'n') usesN = true; });
+        if (usesN) throw new Error('the limit cannot depend on n');
+        while (ct.length && ct[0].k === 'text' && /^(if|se|per|for|when|quando)$/i.test(ct[0].v)) ct = ct.slice(1);
+        const otherwise = !ct.length || (ct.length === 1 && ct[0].k === 'text' && /^(otherwise|else|altrimenti|altrove|ovunque)$/i.test(ct[0].v));
+        let test = null, boundsFn = () => [];
+        if (!otherwise) {
+          const ctx = { boundsFns: [] }; const pc = new P(ct); pc.allowK = true;
+          test = pc.parseCond(ctx);
+          boundsFn = (a, b) => ctx.boundsFns.flatMap(fn => fn(a, b));
+        }
+        rows.push({ f: math.compile(v.s), test, boundsFn, src: v.s });
+      } catch (e) { errors.push('Case ' + idx + ': ' + e.message); }
+    });
+    return { rows, errors };
+  }
+
+  function parseCondition(src) {
+    const toks = tokenize(src);
+    if (!toks.length) return null;
+    const ctx = { boundsFns: [] }; const p = new P(toks); p.allowK = true;
+    const test = p.parseCond(ctx);
+    return { test, consts: () => ctx.boundsFns.flatMap(f => f(0, 0)).filter(isFinite) };
+  }
+  return { toMathjs, parsePiecewise, parseCondition };
+})();
+
+/* Domain: MathLive field -> LaTeX kept in hidden #domain; any condition (chains, \lor, \land, \ne, k) */
+function parseDomain(raw) {
+  const s = (raw || '').trim();
+  if (!s) return { ok: true, test: () => true, desc: 'R', xmin: null, xmax: null };
+  try {
+    const c = LX.parseCondition(s);
+    const test = x => !!c.test(x);
+    const consts = c.consts().sort((a, b) => a - b);
+    let xmin = null, xmax = null;
+    if (consts.length) {
+      if (!test(-1e6)) xmin = consts[0];
+      if (!test(1e6)) xmax = consts[consts.length - 1];
+    }
+    return { ok: true, test, desc: s, xmin, xmax };
+  } catch (e) { return { ok: false, error: e.message, xmin: null, xmax: null }; }
+}
+
+/* ---------------------------------------------------------------------------
+   MathLive setup
+   --------------------------------------------------------------------------- */
+function setupMathField(mf, onEnter) {
+  try { mf.mathVirtualKeyboardPolicy = 'manual'; } catch {}
+  try { mf.menuItems = []; } catch {}
+  try {
+    mf.inlineShortcuts = Object.assign({}, mf.inlineShortcuts || {}, {
+      atan: '\\arctan', asin: '\\arcsin', acos: '\\arccos',
+      abs: '\\left|#?\\right|', sgn: '\\operatorname{sgn}',
+      '<=': '\\leqslant', '>=': '\\geqslant'
+    });
+  } catch {}
+  mf.addEventListener('keydown', e => {
+    // Enter commits a pending \command in LaTeX mode; otherwise it plots
+    if (e.key === 'Enter' && mf.mode !== 'latex') { e.preventDefault(); onEnter && onEnter(); }
+  });
+  let busy = false;
+  mf.addEventListener('input', () => {     // "<=" / ">=" -> \leqslant / \geqslant, however the characters arrived
+    if (busy || mf.mode !== 'math') return;
+    const pos = mf.position; if (pos < 2) return;
+    let t; try { t = mf.getValue(pos - 2, pos, 'latex'); } catch { return; }
+    if (t === '<=' || t === '>=') {
+      busy = true;
+      try {
+        mf.executeCommand('deleteBackward'); mf.executeCommand('deleteBackward');
+        mf.executeCommand(['insert', t[0] === '<' ? '\\leqslant ' : '\\geqslant ', { format: 'latex' }]);
+      } finally { busy = false; }
+    }
+  });
+  // Layout-independent keys. MathLive maps keys through a detected keyboard layout (no Italian one)
+  // and silently drops a key whose (code, key) pair it does not know. Insert these ourselves.
+  let last = null;      // { k, after }: last '<' or '>' we inserted, to turn "<=" / ">=" into \leqslant / \geqslant
+  mf.addEventListener('keydown', e => {
+    if (e.isComposing) return;
+    const k = e.key;
+    if (mf.mode === 'latex' && k === ' ' && !e.ctrlKey && !e.metaKey && !e.altKey) {   // space confirms a \command
+      e.preventDefault(); e.stopPropagation();
+      mf.executeCommand('complete');
+      return;
+    }
+    if (mf.mode !== 'math') return;
+    if (k === '\\') {                                  // backslash command (works with any modifier, e.g. AltGr)
+      e.preventDefault(); e.stopPropagation();
+      mf.executeCommand(['switchMode', 'latex', '', '\\']);
+      return;
+    }
+    if (e.ctrlKey || e.metaKey || e.altKey) return;    // AltGr = ctrl+alt: leave alone
+    if (k === '=' && last && mf.value === last.after) {
+      e.preventDefault(); e.stopPropagation();
+      mf.executeCommand('deleteBackward');
+      mf.executeCommand(['insert', last.k === '<' ? '\\leqslant ' : '\\geqslant ', { format: 'latex' }]);
+      last = null;
+      return;
+    }
+    last = null;
+    if (k === ',' || k === ';' || k === '<' || k === '>') {
+      e.preventDefault(); e.stopPropagation();
+      mf.executeCommand(['typedText', k, { focus: true, feedback: false, simulateKeystroke: false }]);
+      if (k === '<' || k === '>') last = { k, after: mf.value };
+    } else if (k === '^') {
+      e.preventDefault(); e.stopPropagation();
+      mf.executeCommand('moveToSuperscript');
+    }
+  }, true);
+}
+
+if (window.MathfieldElement) {
+  try { MathfieldElement.soundsDirectory = null; } catch {}
+  try { MathfieldElement.plonkSound = null; MathfieldElement.keypressSound = null; MathfieldElement.keypressVibration = false; } catch {}
+}
+
+/* Main function field: hidden #expr always holds the math.js string */
+function syncExpr() {
+  const mf = byId('exprMF'), out = byId('expr'), errEl = byId('exprError'), prev = byId('exprPreview');
+  try {
+    const s = LX.toMathjs(mf.value);
+    math.parse(s);
+    out.value = s;
+    prev.textContent = '= ' + s;
+    errEl.style.display = 'none';
+    mf.classList.remove('bad');
+    return { ok: true, s };
+  } catch (e) {
+    errEl.textContent = '? ' + e.message;
+    errEl.style.display = 'block';
+    prev.textContent = '';
+    mf.classList.add('bad');
+    return { ok: false };
+  }
+}
+
+customElements.whenDefined('math-field').then(() => {
+  const mf = byId('exprMF');
+  setupMathField(mf, () => plot());
+  mf.value = 'x^{n}';
+  mf.addEventListener('input', () => { syncExpr(); });
+  syncExpr();
+  const mm = byId('manualMF');
+  setupMathField(mm, () => plot());
+  const dm = byId('domainMF');
+  setupMathField(dm, () => plot());
+  const syncDomain = () => { byId('domain').value = dm.value; const e = byId('domainError'); const r = parseDomain(dm.value);
+    if (r.ok) { e.style.display = 'none'; dm.classList.remove('bad'); } else { e.textContent = '? ' + r.error; e.style.display = 'block'; dm.classList.add('bad'); } };
+  addPlaceholder(dm, 'x > 0   or   \u22121 \u2264 x < 2', syncDomain);
+  addPlaceholder(mm, '1, x > 0 ;  \u22121, x < 0', manualCheck);
+});
+
+/* Real placeholder for a math-field: grey overlay shown only while the field is empty */
+function addPlaceholder(mf, text, onInput) {
+  const wrap = document.createElement('div'); wrap.className = 'mf-wrap';
+  mf.parentNode.insertBefore(wrap, mf); wrap.appendChild(mf);
+  const ph = document.createElement('div'); ph.className = 'mf-ph'; ph.textContent = text; wrap.appendChild(ph);
+  const sync = () => { ph.style.display = mf.value.trim() ? 'none' : 'block'; };
+  mf.addEventListener('input', () => { sync(); onInput && onInput(); });
+  mf.addEventListener('focus', sync);
+  sync();
+}
+
+/* ---------------------------------------------------------------------------
+   2. Manual limit with cases
+   --------------------------------------------------------------------------- */
+function manualCheck() {
+  const err = byId('manualLimitError'), mf = byId('manualMF');
+  const mr = readManualRows();
+  if (mr.ok || !mf.value.trim()) { err.style.display = 'none'; mf.classList.remove('bad'); }
+  else { err.innerHTML = mr.errors.map(e => '? ' + e).join('<br>'); err.style.display = 'block'; mf.classList.add('bad'); }
+}
+
+/* returns { ok, rows:[{f,test,boundsFn}], boundsFn(x0,x1), errors:[...] } */
+function readManualRows() {
+  const src = byId('manualMF').value;
+  if (!src.trim()) return { ok: false, rows: [], errors: ['Enter the limit, e.g.  1, x>0; -1, x<0'] };
+  let pr;
+  try { pr = LX.parsePiecewise(src); } catch (e) { return { ok: false, rows: [], errors: [e.message] }; }
+  const errors = pr.errors.slice();
+  if (!pr.rows.length && !errors.length) errors.push('Enter at least one case');
+  const boundsFn = (a, b) => {
+    const v = pr.rows.flatMap(r => r.boundsFn(a, b)).filter(isFinite).sort((p, q) => p - q);
+    const out = [];
+    for (const x of v) if (!out.length || x - out[out.length - 1] > 1e-12 * Math.max(1, Math.abs(x))) out.push(x);
+    return out.slice(0, 3000);
+  };
+  return { ok: !errors.length, rows: pr.rows, boundsFn, errors };
+}
+
+function pwEval(man, x) {
+  for (const r of man.rows) {
+    const m = r.test ? r.test(x) : { k: 0 };
+    if (m) {
+      try { const v = r.f.evaluate({ x, k: m.k }); return (typeof v === 'number' && isFinite(v)) ? v : null; }
+      catch { return null; }
+    }
+  }
+  return null;
+}
+
+/* Piecewise limit curve: linspace + exact boundary handling (jumps, holes, isolated points).
+   Returns { pts, pointRadii, dneMarkers } in the same format as the hybrid engine. */
+function buildManualLimitPts(man, domain, xmin, xmax, N = 800) {
+  const step = (xmax - xmin) / (N - 1);
+  const items = [];
+  for (let i = 0; i < N; i++) items.push({ x: xmin + i * step, b: false });
+  const bnds = man.boundsFn(xmin, xmax).filter(b => b > xmin && b < xmax);
+  for (const b of bnds) items.push({ x: b, b: true });
+  items.sort((p, q) => p.x - q.x || (p.b ? 1 : 0) - (q.b ? 1 : 0));
+  const near = (a, b) => a !== null && b !== null && Math.abs(a - b) <= 1e-6 * Math.max(1, Math.abs(a), Math.abs(b));
+
+  const raw = []; const markers = [];
+  for (let k = 0; k < items.length; k++) {
+    const it = items[k];
+    if (!it.b) {
+      // skip linspace points that sit on a boundary
+      if (bnds.some(b => Math.abs(b - it.x) < step * 1e-6)) continue;
+      if (!domain.test(it.x)) { raw.push(null); continue; }
+      const y = pwEval(man, it.x);
+      raw.push(y === null ? null : { x: it.x, y });
+      continue;
+    }
+    const b = it.x;
+    if (!domain.test(b)) { raw.push(null); continue; }
+    const d = 1e-8 * Math.max(1, Math.abs(b));
+    const yB = pwEval(man, b), yL = pwEval(man, b - d), yR = pwEval(man, b + d);
+    if (yB !== null && near(yB, yL) && near(yB, yR)) { raw.push({ x: b, y: yB }); continue; }
+    // discontinuity at b
+    if (yL !== null) { raw.push({ x: b, y: yL }); }
+    raw.push(null);
+    if (yB !== null && !near(yB, yL) && !near(yB, yR)) { raw.push({ x: b, y: yB, dot: true }); raw.push(null); }
+    if (yR !== null) raw.push({ x: b, y: yR });
+    const pos = [];
+    for (const y of [yL, yR]) if (y !== null && !near(y, yB) && !pos.some(q => near(q, y))) pos.push(y);
+    if (pos.length) markers.push({ x: b, dotY: yB, positions: pos });
+  }
+
+  const yVals = raw.filter(p => p && !p.dot).map(p => p.y);
+  const yRange = yVals.length > 1 ? Math.max(...yVals) - Math.min(...yVals) : 2;
+  const MAXJ = Math.max(yRange * 0.3, 0.5);
+  const pts = [];
+  let last = null;
+  const gap = () => { if (pts.length && pts[pts.length - 1].x !== null) pts.push({ x: null, y: null }); last = null; };
+  for (const p of raw) {
+    if (p === null) { gap(); continue; }
+    if (p.dot) { gap(); pts.push({ x: p.x, y: p.y }); gap(); continue; }
+    if (last && (p.x - last.x > step * 2.5 || Math.abs(p.y - last.y) > MAXJ)) gap();
+    pts.push({ x: p.x, y: p.y }); last = p;
+  }
+  const pointRadii = pts.map((p, i) => {
+    if (!p || p.x === null) return 0;
+    const pn = i === 0 || pts[i - 1].x === null, nx = i === pts.length - 1 || pts[i + 1].x === null;
+    return (pn && nx) ? 3 : 0;
+  });
+  return { pts, pointRadii, dneMarkers: markers };
+}
+
+/* ---------------------------------------------------------------------------
+   3. Three.js layered view
+   --------------------------------------------------------------------------- */
+let viewMode = '2d';
+const T3 = { ready: false, layers: [], labels: [], mats: [], rangeSet: false, userRange: false,
+             autoLimit: false, lastKey: '', pending: false, dims: null, built: false };
+
+function t3Num(id) { return parseFloat(byId(id).value); }
+function t3Spacing() { const v = parseFloat(byId('t3Spacing').value); return isNaN(v) ? 1.5 : v; }
+
+function init3D() {
+  if (T3.ready) return true;
+  try {
+    if (typeof THREE === 'undefined' || !THREE.OrbitControls || !THREE.LineSegments2) throw new Error('Three.js did not load');
+    const box = byId('threeBox');
+    T3.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    T3.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    T3.renderer.setClearColor(0xffffff, 0);
+    box.insertBefore(T3.renderer.domElement, box.firstChild);
+    T3.labelBox = byId('t3Labels');
+    T3.scene = new THREE.Scene();
+    T3.camera = new THREE.PerspectiveCamera(35, 1.5, 0.1, 1000);
+    T3.controls = new THREE.OrbitControls(T3.camera, T3.renderer.domElement);
+    T3.controls.enableDamping = false;
+    T3.controls.addEventListener('change', requestRender3D);
+    T3.root = new THREE.Group();
+    T3.scene.add(T3.root);
+    new ResizeObserver(resize3D).observe(box);
+    T3.ready = true;
+    resize3D();
+    return true;
+  } catch (e) {
+    const pill = byId('statusPill');
+    pill.className = 'status-pill error'; pill.textContent = '3D unavailable: ' + e.message;
+    return false;
+  }
+}
+
+function resize3D() {
+  if (!T3.ready) return;
+  const box = byId('threeBox'); const w = box.clientWidth, h = box.clientHeight;
+  if (!w || !h) return;
+  T3.renderer.setSize(w, h, false);
+  T3.camera.aspect = w / h; T3.camera.updateProjectionMatrix();
+  T3.mats.forEach(m => m.resolution.set(w, h));
+  requestRender3D();
+}
+
+function requestRender3D() {
+  if (T3.pending) return;
+  T3.pending = true;
+  requestAnimationFrame(() => { T3.pending = false; render3D(); });
+}
+
+function render3D() {
+  if (viewMode !== '3d' || !T3.ready) return;
+  T3.renderer.render(T3.scene, T3.camera);
+  updateLabels3D();
+}
+
+const _v3 = () => new THREE.Vector3();
+function updateLabels3D() {
+  const box = byId('threeBox'); const w = box.clientWidth, h = box.clientHeight;
+  const cp = T3.camera.position;
+  const dists = T3.layers.map(l => cp.distanceTo(_v3().set(0, 0, l.group.position.z)));
+  const dmin = Math.min(...dists), dmax = Math.max(...dists);
+  for (const L of T3.labels) {
+    const z = L.layer !== null && T3.layers[L.layer] ? T3.layers[L.layer].group.position.z : 0;
+    const v = _v3().set(L.local.x, L.local.y, L.local.z + z).project(T3.camera);
+    if (v.z > 1 || v.z < -1) { L.el.style.display = 'none'; continue; }
+    L.el.style.display = (L.hidden || L.focusHidden) ? 'none' : 'block';
+    // nearer layers' labels are drawn on top and fully opaque; farther ones fade slightly
+    const d = dists[L.layer] !== undefined ? dists[L.layer] : cp.distanceTo(_v3().set(L.local.x, L.local.y, z));
+    const t = dmax > dmin ? (d - dmin) / (dmax - dmin) : 0;
+    L.el.style.zIndex = String(Math.max(1, Math.round(1e6 - d * 1000)));
+    L.el.style.opacity = String((L.ax ? 1 : 1 - 0.4 * t) * (L.dim ? 0.25 : 1));
+    L.el.style.transform = 'translate(' + ((v.x * 0.5 + 0.5) * w).toFixed(1) + 'px,' + ((-v.y * 0.5 + 0.5) * h).toFixed(1) + 'px) ' + L.anchor;
+  }
+}
+
+function shade3(i, m) {
+  const t = m > 1 ? i / (m - 1) : 1;
+  const h = 198 + 34 * t, s = 78, l = 66 - 36 * t;
+  return { css: 'hsl(' + h.toFixed(0) + ',' + s + '%,' + l.toFixed(0) + '%)',
+           col: new THREE.Color().setHSL(h / 360, s / 100, l / 100) };
+}
+
+function ptsToSegs3(pts, ymin, ymax) {
+  const out = []; let prev = null;
+  for (const p of pts) {
+    if (!p || p.x === null || !isFinite(p.y)) { prev = null; continue; }
+    if (prev) {
+      const a = prev, b = p;
+      if (!((a.y < ymin && b.y < ymin) || (a.y > ymax && b.y > ymax))) {
+        const dy = b.y - a.y; let x1 = a.x, y1 = a.y, x2 = b.x, y2 = b.y;
+        if (a.y < ymin)      { x1 = a.x + (ymin - a.y) / dy * (b.x - a.x); y1 = ymin; }
+        else if (a.y > ymax) { x1 = a.x + (ymax - a.y) / dy * (b.x - a.x); y1 = ymax; }
+        if (b.y < ymin)      { x2 = a.x + (ymin - a.y) / dy * (b.x - a.x); y2 = ymin; }
+        else if (b.y > ymax) { x2 = a.x + (ymax - a.y) / dy * (b.x - a.x); y2 = ymax; }
+        out.push([x1, y1, x2, y2]);
+      }
+    }
+    prev = p;
+  }
+  return out;
+}
+
+function isolatedPts3(pts) {
+  const out = [];
+  for (let i = 0; i < pts.length; i++) {
+    const p = pts[i]; if (!p || p.x === null) continue;
+    const pn = i === 0 || !pts[i - 1] || pts[i - 1].x === null;
+    const nx = i === pts.length - 1 || !pts[i + 1] || pts[i + 1].x === null;
+    if (pn && nx) out.push(p);
+  }
+  return out;
+}
+
+function limitPts3D(x0, x1, y0, y1) {
+  if (isHybridMode()) {
+    const r = buildHybridLimitPts(cacheExprStr, cacheDomain, x0, x1, 700);
+    return { pts: r.pts || [], markers: r.dneMarkers || [] };
+  }
+  if (isManualMode() && cacheManualCompiled) {
+    const r = buildManualLimitPts(cacheManualCompiled, cacheDomain, x0, x1, 700);
+    return { pts: r.pts, markers: r.dneMarkers || [] };
+  }
+  const N = 600, pts = []; const maxJ = (y1 - y0) * 0.3; let prev = null;
+  const gap = () => { if (pts.length && pts[pts.length - 1].x !== null) pts.push({ x: null, y: null }); prev = null; };
+  for (let i = 0; i < N; i++) {
+    const x = x0 + i * (x1 - x0) / (N - 1);
+    if (!cacheDomain.test(x)) { gap(); continue; }
+    const r = evaluateLimit(cacheCompiled, x, cacheNVals, cacheTol);
+    if (r.type !== 'converged') { gap(); continue; }
+    if (prev && Math.abs(r.value - prev.y) > maxJ) gap();
+    prev = { x, y: r.value }; pts.push(prev);
+  }
+  return { pts, markers: [] };
+}
+
+function niceStep(range) {
+  const raw = range / 8, p = Math.pow(10, Math.floor(Math.log10(raw))), f = raw / p;
+  return (f < 1.5 ? 1 : f < 3.5 ? 2 : f < 7.5 ? 5 : 10) * p;
+}
+const fmt3 = v => String(parseFloat(v.toFixed(3)));
+
+function layerList() {
+  const nCur = Math.max(1, parseInt(byId('nPreview').value) || 1);
+  let step = Math.max(1, parseInt(byId('t3Step').value) || 1);
+  if (Math.ceil(nCur / step) > 60) step = Math.ceil(nCur / 59);
+  const ns = [];
+  for (let k = 1; k <= nCur; k += step) ns.push(k);
+  if (ns[ns.length - 1] !== nCur) ns.push(nCur);
+  return ns;
+}
+
+function clearRoot3D() {
+  T3.root.traverse(o => {
+    if (o.geometry) o.geometry.dispose();
+    if (o.material) o.material.dispose();
+  });
+  while (T3.root.children.length) T3.root.remove(T3.root.children[0]);
+  T3.labelBox.innerHTML = '';
+  T3.layers = []; T3.labels = []; T3.mats = [];
+}
+
+function build3D() {
+  if (!T3.ready || !cacheCompiled) return;
+  const x0 = t3Num('t3x0'), x1 = t3Num('t3x1'), y0 = t3Num('t3y0'), y1 = t3Num('t3y1');
+  const pill = byId('statusPill');
+  if (!(x1 > x0) || !(y1 > y0)) { pill.className = 'status-pill error'; pill.textContent = 'Invalid 3D range'; return; }
+  clearRoot3D();
+
+  const xr = x1 - x0, yr = y1 - y0;
+  const Wd = 12, Hd = Wd * Math.min(1.2, Math.max(0.4, yr / xr));
+  T3.dims = { Wd, Hd, x0, x1, y0, y1 };
+  const mapX = x => (x - x0) / xr * Wd - Wd / 2, mapY = y => (y - y0) / yr * Hd - Hd / 2;
+  const box = byId('threeBox'); const res = new THREE.Vector2(box.clientWidth || 800, box.clientHeight || 500);
+
+  const ns = layerList();
+  const m = ns.length;
+  const lim = limitPts3D(x0, x1, y0, y1);
+  const limSegs = ptsToSegs3(lim.pts, y0, y1);
+  const limDots = isolatedPts3(lim.pts);
+
+  function addCurve(group, segs, color, px, opacity, order) {
+    if (!segs.length) return null;
+    const arr = [];
+    for (const s of segs) arr.push(mapX(s[0]), mapY(s[1]), 0, mapX(s[2]), mapY(s[3]), 0);
+    const g = new THREE.LineSegmentsGeometry(); g.setPositions(arr);
+    const mat = new THREE.LineMaterial({ color: color.getHex(), linewidth: px, transparent: opacity < 1, opacity, resolution: res });
+    const line = new THREE.LineSegments2(g, mat); line.renderOrder = order;
+    group.add(line); T3.mats.push(mat); return line;
+  }
+  function addDot(group, x, y, color, r) {
+    const d = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 10), new THREE.MeshBasicMaterial({ color }));
+    d.position.set(mapX(x), mapY(y), 0.01); d.renderOrder = 3; group.add(d); return d;
+  }
+  function addRing(group, x, y, color) {
+    const r = new THREE.Mesh(new THREE.RingGeometry(0.07, 0.125, 24), new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide }));
+    r.position.set(mapX(x), mapY(y), 0.01); r.renderOrder = 3; group.add(r); return r;
+  }
+  function addLabel(html, css, local, layer, anchor, cls) {
+    const el = document.createElement('div');
+    el.className = 't3-label ' + (cls || ''); el.innerHTML = html;
+    if (css) { el.style.color = css; el.style.borderColor = css; }
+    T3.labelBox.appendChild(el);
+    const L = { el, local, layer, anchor, hidden: false, ax: cls === 'ax' };
+    if (cls !== 'ax') el.addEventListener('click', () => toggleFocus3D(layer));
+    T3.labels.push(L); return L;
+  }
+  const gridStepX = niceStep(xr), gridStepY = niceStep(yr);
+  function makeFrame(group, color) {
+    const parts = [];
+    const plane = new THREE.Mesh(new THREE.PlaneGeometry(Wd, Hd),
+      new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.06, side: THREE.DoubleSide, depthWrite: false }));
+    plane.renderOrder = 0; group.add(plane); parts.push(plane);
+    const gp = [];
+    for (let gx = Math.ceil(x0 / gridStepX) * gridStepX; gx <= x1 + 1e-9; gx += gridStepX) gp.push(mapX(gx), -Hd / 2, 0, mapX(gx), Hd / 2, 0);
+    for (let gy = Math.ceil(y0 / gridStepY) * gridStepY; gy <= y1 + 1e-9; gy += gridStepY) gp.push(-Wd / 2, mapY(gy), 0, Wd / 2, mapY(gy), 0);
+    if (gp.length) {
+      const gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.Float32BufferAttribute(gp, 3));
+      const grid = new THREE.LineSegments(gg, new THREE.LineBasicMaterial({ color: 0x1a1714, transparent: true, opacity: 0.07 }));
+      grid.renderOrder = 0; group.add(grid); parts.push(grid);
+    }
+    const ap = [];
+    if (y0 < 0 && y1 > 0) ap.push(-Wd / 2, mapY(0), 0, Wd / 2, mapY(0), 0);
+    if (x0 < 0 && x1 > 0) ap.push(mapX(0), -Hd / 2, 0, mapX(0), Hd / 2, 0);
+    if (ap.length) {
+      const ag = new THREE.BufferGeometry(); ag.setAttribute('position', new THREE.Float32BufferAttribute(ap, 3));
+      const ax = new THREE.LineSegments(ag, new THREE.LineBasicMaterial({ color: 0x1a1714, transparent: true, opacity: 0.35 }));
+      ax.renderOrder = 1; group.add(ax); parts.push(ax);
+    }
+    const bg = new THREE.BufferGeometry();
+    bg.setAttribute('position', new THREE.Float32BufferAttribute([-Wd / 2, -Hd / 2, 0, Wd / 2, -Hd / 2, 0, Wd / 2, Hd / 2, 0, -Wd / 2, Hd / 2, 0], 3));
+    const border = new THREE.LineLoop(bg, new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.7 }));
+    border.renderOrder = 1; group.add(border);
+    return parts;
+  }
+
+  const red = new THREE.Color(0xc0392b);
+  T3.ghosts = []; T3.planeParts = [];
+
+  // epsilon tube around the limit (drawn on every layer when "Show tube" is on)
+  const tubeOn = byId('epsilonToggle').dataset.active === '1';
+  const eps = parseFloat(byId('epsilon').value) || 0.2;
+  const green = new THREE.Color(0x27ae60);
+  function addTube(group) {
+    if (!tubeOn) return;
+    const shift = d => lim.pts.map(p => (!p || p.x === null) ? p : { x: p.x, y: p.y + d });
+    addCurve(group, ptsToSegs3(shift(eps), y0, y1), green, 1.6, 0.9, 1);
+    addCurve(group, ptsToSegs3(shift(-eps), y0, y1), green, 1.6, 0.9, 1);
+    const pos = []; let run = [];
+    const cl = y => mapY(Math.min(y1, Math.max(y0, y)));
+    const flush = () => {
+      for (let i = 0; i + 1 < run.length; i++) {
+        const a = run[i], b = run[i + 1];
+        const A = [mapX(a.x), cl(a.y - eps)], B = [mapX(a.x), cl(a.y + eps)], C = [mapX(b.x), cl(b.y + eps)], D = [mapX(b.x), cl(b.y - eps)];
+        pos.push(A[0], A[1], 0, B[0], B[1], 0, C[0], C[1], 0, A[0], A[1], 0, C[0], C[1], 0, D[0], D[1], 0);
+      }
+      run = [];
+    };
+    for (const p of lim.pts) { if (!p || p.x === null || !isFinite(p.y)) flush(); else run.push(p); }
+    flush();
+    if (pos.length) {
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      const mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: green, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false }));
+      mesh.renderOrder = 0; group.add(mesh);
+    }
+    for (const p of limDots) {
+      const lo = Math.max(y0, p.y - eps), hi = Math.min(y1, p.y + eps);
+      if (lo < hi) addCurve(group, [[p.x, lo, p.x, hi]], green, 2.4, 0.95, 1);
+    }
+  }
+
+  // --- f_n layers ---
+  let allFn = [];
+  ns.forEach((n, i) => {
+    const sh = shade3(i, m);
+    const group = new THREE.Group(); T3.root.add(group);
+    T3.planeParts.push(...makeFrame(group, sh.col));
+    const pts = buildFnLinspace(cacheCompiled, cacheDomain, n, x0, x1, 500);
+    allFn.push(pts);
+    addCurve(group, ptsToSegs3(pts, y0, y1), sh.col, 2.6, 1, 2);
+    addTube(group);
+    if (limSegs.length || limDots.length) {
+      const gh = [];
+      const c = addCurve(group, limSegs, red, 1.6, 0.4, 1); if (c) gh.push(c);
+      for (const p of limDots) gh.push(addDot(group, p.x, p.y, red, 0.05));
+      T3.ghosts.push(...gh);
+    }
+    T3.layers.push({ group, n });
+    addLabel('<i>f</i><sub>' + n + '</sub>', sh.css, new THREE.Vector3(Wd / 2, Hd / 2, 0), i, 'translate(-50%,-135%)');
+  });
+
+  // --- limit layer ---
+  {
+    const group = new THREE.Group(); T3.root.add(group);
+    T3.planeParts.push(...makeFrame(group, red));
+    T3.limitGroup = group;
+    T3.limitObjs = [];
+    addTube(group);
+    const c = addCurve(group, limSegs, red, 3.4, 1, 2); if (c) T3.limitObjs.push(c);
+    for (const p of limDots) T3.limitObjs.push(addDot(group, p.x, p.y, red, 0.1));
+    for (const mk of lim.markers) {
+      if (mk.dotY !== null && isFinite(mk.dotY) && mk.dotY >= y0 && mk.dotY <= y1 &&
+          !limDots.some(p => Math.abs(p.x - mk.x) < 1e-6)) { /* dot already drawn as isolated point or part of curve */ }
+      for (const pos of mk.positions) if (pos >= y0 && pos <= y1) T3.limitObjs.push(addRing(group, mk.x, pos, red));
+    }
+    T3.layers.push({ group, n: null, limit: true });
+    T3.limitLabel = addLabel('<i>f</i>', '#c0392b', new THREE.Vector3(Wd / 2, Hd / 2, 0), m, 'translate(-50%,-135%)', 'lim');
+  }
+
+  // --- axis ticks on the front layer ---
+  const ticks = [];
+  ticks.push([new THREE.Vector3(-Wd / 2, -Hd / 2, 0), fmt3(x0), 'translate(-50%,40%)'],
+             [new THREE.Vector3(Wd / 2, -Hd / 2, 0), fmt3(x1), 'translate(-50%,40%)'],
+             [new THREE.Vector3(-Wd / 2, -Hd / 2, 0), fmt3(y0), 'translate(-125%,-50%)'],
+             [new THREE.Vector3(-Wd / 2, Hd / 2, 0), fmt3(y1), 'translate(-125%,-50%)']);
+  if (x0 < 0 && x1 > 0) ticks.push([new THREE.Vector3(mapX(0), -Hd / 2, 0), '0', 'translate(-50%,40%)']);
+  if (y0 < 0 && y1 > 0) ticks.push([new THREE.Vector3(-Wd / 2, mapY(0), 0), '0', 'translate(-125%,-50%)']);
+  for (const [loc, txt, anc] of ticks) addLabel(txt, null, loc, 0, anc, 'ax');
+
+  // --- legend (gradient) ---
+  const a = shade3(0, m).css, b = shade3(m - 1, m).css;
+  byId('t3Legend').innerHTML =
+    '<span class="t3-grad" style="background:linear-gradient(90deg,' + a + ',' + b + ')"></span>' +
+    '<span class="t3-lg-txt"><i>f</i><sub>' + ns[0] + '</sub> → <i>f</i><sub>' + ns[m - 1] + '</sub></span>' +
+    '<span class="t3-sw" style="background:#c0392b"></span><span class="t3-lg-txt"><i>f</i> (limit)</span>';
+
+  const sel = byId('t3Focus');
+  sel.innerHTML = '<option value="">none</option>' + ns.map((n, i) => '<option value="' + i + '">f_' + n + '</option>').join('') +
+                  '<option value="' + m + '">f (limit)</option>';
+  if (T3.focus != null && T3.focus > m) T3.focus = null;
+
+  T3.fnData = allFn; T3.limData = lim;
+  applySpacing3D(); applyVisibility3D();
+  if (!T3.built) { setCamera3D('iso'); T3.built = true; }
+  requestRender3D();
+  pill.className = 'status-pill done'; pill.textContent = 'Done (3D)';
+}
+
+function applySpacing3D() {
+  if (!T3.ready) return;
+  const sp = t3Spacing(); const m = T3.layers.length;
+  byId('t3SpacingVal').textContent = sp.toFixed(2);
+  const total = (m - 1) * sp;
+  T3.layers.forEach((L, i) => { L.group.position.z = total / 2 - i * sp; });
+  ensureFit3D();
+  requestRender3D();
+}
+
+function applyVisibility3D() {
+  if (!T3.ready) return;
+  const showLim = byId('showLimit').checked;
+  byId('t3Limit').checked = showLim;
+  if (T3.limitLabel) T3.limitLabel.hidden = !showLim;
+  // the red curve on every f_n layer is independent of the limit layer
+  const ghost = byId('t3Ghost').checked;
+  (T3.ghosts || []).forEach(o => { o.visible = ghost; });
+  const planes = byId('t3Planes').checked;
+  (T3.planeParts || []).forEach(o => { o.visible = planes; });
+  applyFocus3D();
+}
+
+/* Focus: make one layer stand out (others dimmed or hidden) */
+function toggleFocus3D(i) { T3.focus = (T3.focus === i) ? null : i; applyFocus3D(); }
+
+function applyFocus3D() {
+  if (!T3.ready) return;
+  const showLim = byId('showLimit').checked;
+  const hide = byId('t3FocusMode').value === 'hide';
+  const f = T3.focus;
+  T3.layers.forEach((L, i) => {
+    const other = f != null && i !== f;
+    L.group.visible = (!L.limit || showLim) && !(other && hide);
+    const k = (other && !hide) ? 0.1 : 1;
+    L.group.traverse(o => {
+      const mt = o.material; if (!mt) return;
+      if (mt.userData.base === undefined) mt.userData.base = mt.opacity;
+      mt.opacity = mt.userData.base * k;
+      const tr = mt.userData.base < 1 || k < 1;
+      if (mt.transparent !== tr) { mt.transparent = tr; mt.needsUpdate = true; }
+    });
+  });
+  T3.labels.forEach(L => {
+    if (L.ax) return;
+    const other = f != null && L.layer !== f;
+    L.focusHidden = other && hide;
+    L.dim = other && !hide;
+    L.el.classList.toggle('focus', f != null && L.layer === f);
+  });
+  byId('t3Focus').value = f == null ? '' : String(f);
+  requestRender3D();
+}
+
+function sphereRadius3D() {
+  const { Wd, Hd } = T3.dims;
+  const zt = (T3.layers.length - 1) * t3Spacing();
+  return 0.5 * Math.sqrt(Wd * Wd + Hd * Hd + zt * zt) + 0.5;
+}
+function fitDistance3D() {
+  const fov = T3.camera.fov * Math.PI / 180, asp = T3.camera.aspect || 1.5;
+  const half = Math.atan(Math.tan(fov / 2) * Math.min(1, asp));
+  return sphereRadius3D() / Math.sin(half) * 0.82;
+}
+
+function setCamera3D(name) {
+  if (!T3.ready || !T3.dims) return;
+  const az = { iso: 0.62, front: 0, side: Math.PI / 2, top: 0 }[name];
+  const el = { iso: 0.38, front: 0, side: 0, top: 1.5 }[name];
+  T3.camera.fov = name === 'iso' ? 35 : 9;      // flat views: nearly orthographic, so layers line up
+  T3.camera.updateProjectionMatrix();
+  const R = fitDistance3D();
+  T3.controls.target.set(0, 0, 0);
+  T3.camera.position.set(R * Math.sin(az) * Math.cos(el), R * Math.sin(el), R * Math.cos(az) * Math.cos(el));
+  T3.camera.near = R / 100; T3.camera.far = R * 20; T3.camera.updateProjectionMatrix();
+  T3.camera.lookAt(0, 0, 0); T3.controls.update();
+  requestRender3D();
+}
+
+/* zoom out (never in) when the scene grows, keeping the viewing direction */
+function ensureFit3D() {
+  if (!T3.ready || !T3.dims || !T3.built) return;
+  const R = fitDistance3D();
+  const cur = T3.camera.position.distanceTo(T3.controls.target);
+  if (cur < R) {
+    const dir = T3.camera.position.clone().sub(T3.controls.target).normalize();
+    T3.camera.position.copy(T3.controls.target).add(dir.multiplyScalar(R));
+    T3.camera.far = R * 20; T3.camera.updateProjectionMatrix(); T3.controls.update();
+  }
+}
+
+function setRange3D(v) {
+  byId('t3x0').value = fmt3(v.xmin); byId('t3x1').value = fmt3(v.xmax);
+  byId('t3y0').value = fmt3(v.ymin); byId('t3y1').value = fmt3(v.ymax);
+  T3.rangeSet = true;
+}
+
+function view2DRange() {
+  if (jxgBoard) { const bb = jxgGetBB(); if (bb) return bb; }
+  if (chartInstance && chartInstance.scales && chartInstance.scales.x)
+    return { xmin: chartInstance.scales.x.min, xmax: chartInstance.scales.x.max, ymin: chartInstance.scales.y.min, ymax: chartInstance.scales.y.max };
+  return window._view0 || null;
+}
+
+function update3DFromPlot() {
+  const key = byId('expr').value + '|' + byId('domain').value;
+  if (!T3.userRange && window._view0 && (!T3.rangeSet || T3.lastKey !== key)) setRange3D(window._view0);
+  T3.lastKey = key;
+  build3D();
+}
+
+function fitY3D() {
+  if (!T3.ready || !T3.limData) return;
+  const lv = [];
+  for (const p of T3.limData.pts) if (p && p.x !== null && isFinite(p.y)) lv.push(p.y);
+  for (const mk of T3.limData.markers || []) mk.positions.forEach(v => lv.push(v));
+  let lo, hi;
+  if (lv.length) {
+    lo = Math.min(...lv); hi = Math.max(...lv);
+    const span = (hi - lo) || 1;
+    const fv = [];
+    for (const pts of T3.fnData) for (const p of pts) if (p && p.x !== null && isFinite(p.y) && p.y >= lo - 2 * span && p.y <= hi + 2 * span) fv.push(p.y);
+    if (fv.length) { lo = Math.min(lo, ...fv); hi = Math.max(hi, ...fv); }
+  } else {
+    const fv = [];
+    for (const pts of T3.fnData) for (const p of pts) if (p && p.x !== null && isFinite(p.y)) fv.push(p.y);
+    if (!fv.length) return;
+    fv.sort((a, b) => a - b);
+    lo = fv[Math.floor(fv.length * 0.05)]; hi = fv[Math.floor(fv.length * 0.95)];
+  }
+  const span = (hi - lo) || 1;
+  byId('t3y0').value = fmt3(lo - span * 0.15); byId('t3y1').value = fmt3(hi + span * 0.15);
+  T3.userRange = true; build3D();
+}
+
+let _t3timer = null;
+function schedule3D() { clearTimeout(_t3timer); _t3timer = setTimeout(() => { if (viewMode === '3d') build3D(); }, 120); }
+
+function setView(mode) {
+  if (mode === viewMode) return;
+  viewMode = mode;
+  const is3 = mode === '3d';
+  byId('view2d').classList.toggle('on', !is3); byId('view3d').classList.toggle('on', is3);
+  byId('canvasWrap').classList.toggle('is3d', is3);
+  byId('threeToolbar').style.display = is3 ? 'flex' : 'none';
+  byId('threeBox').style.display = is3 ? 'block' : 'none';
+  byId('customLegend').style.visibility = is3 ? 'hidden' : 'visible';
+  if (is3) {
+    byId('chart').style.display = 'none'; byId('jxgBox').style.display = 'none';
+    byId('placeholder').style.display = 'none'; byId('resetZoomBtn').style.display = 'none';
+    if (!init3D()) { viewMode = '2d'; byId('view2d').classList.add('on'); byId('view3d').classList.remove('on');
+      byId('canvasWrap').classList.remove('is3d'); byId('threeToolbar').style.display = 'none'; byId('threeBox').style.display = 'none';
+      byId('customLegend').style.visibility = 'visible'; return; }
+    if (!T3.autoLimit) {   // the limit is part of the 3D picture: switch it on the first time
+      T3.autoLimit = true;
+      const sl = byId('showLimit');
+      if (!sl.checked) { sl.checked = true; sl.dispatchEvent(new Event('change')); }
+    }
+    if (!T3.userRange && window._view0) setRange3D(window._view0);
+    resize3D();
+    if (!cacheCompiled) plot(); else build3D();
+  } else {
+    plot();
+  }
+}
+
+/* ---- wiring ---- */
+byId('view2d').addEventListener('click', () => setView('2d'));
+byId('view3d').addEventListener('click', () => setView('3d'));
+byId('t3Spacing').addEventListener('input', applySpacing3D);
+byId('t3Step').addEventListener('change', schedule3D);
+['t3x0', 't3x1', 't3y0', 't3y1'].forEach(id => byId(id).addEventListener('change', () => { T3.userRange = true; schedule3D(); }));
+byId('t3Sync').addEventListener('click', () => { const r = view2DRange(); if (r) { setRange3D(r); T3.userRange = false; build3D(); } });
+byId('t3Fit').addEventListener('click', fitY3D);
+byId('t3Limit').addEventListener('change', function () {
+  const sl = byId('showLimit'); sl.checked = this.checked; sl.dispatchEvent(new Event('change')); applyVisibility3D();
+});
+byId('showLimit').addEventListener('change', applyVisibility3D);
+byId('t3Ghost').addEventListener('change', applyVisibility3D);
+byId('t3Planes').addEventListener('change', applyVisibility3D);
+document.querySelectorAll('[data-cam]').forEach(b => b.addEventListener('click', () => setCamera3D(b.dataset.cam)));
+['nIncBtn', 'nDecBtn'].forEach(id => byId(id).addEventListener('click', schedule3D));
+byId('nPreview').addEventListener('input', schedule3D);
+
+byId('t3Focus').addEventListener('change', function () { T3.focus = this.value === '' ? null : parseInt(this.value); applyFocus3D(); });
+byId('t3FocusMode').addEventListener('change', applyFocus3D);
+byId('epsilonCheck').addEventListener('change', schedule3D);
+byId('epsilon').addEventListener('input', schedule3D);
+byId('epsilonSlider').addEventListener('input', schedule3D);
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && viewMode === '3d' && T3.focus != null) { T3.focus = null; applyFocus3D(); } });
+
+/* ---------------------------------------------------------------------------
+   4. 2D (JSXGraph) performance
+   - curves are sampled over ~1.8x the visible width: pans/zooms that stay inside
+     that range cost only JSXGraph's own redraw (no resampling)
+   - resampling is coalesced to one per animation frame, in ONE board update
+   - dots / markers / full-sample curves are reused instead of re-created
+   --------------------------------------------------------------------------- */
+let _jxgSampled = null, _jxgRaf = 0, _jxgDotSig = '', _jxgBoardRef = null;
+const JXG_N = 1000;
+
+/* Hybrid and manual modes are both drawn with JSXGraph (heuristic still uses Chart.js) */
+function usesJXG() { return isHybridMode() || isManualMode(); }
+function jxgLimitRes(x0, x1) {
+  if (isManualMode()) {
+    const r = buildManualLimitPts(cacheManualCompiled, cacheDomain, x0, x1, JXG_N);
+    r.exactMarkers = true;      // approach heights come from the piecewise builder, not from neighbouring samples
+    return r;
+  }
+  return buildHybridLimitPts(cacheExprStr, cacheDomain, x0, x1, JXG_N);
+}
+
+function jxgSync() {
+  if (_jxgBoardRef !== jxgBoard) { _jxgBoardRef = jxgBoard; _jxgSampled = null; _jxgDotSig = ''; _jxgRaf = 0; }
+}
+function jxgRng(r) {
+  jxgSync();
+  if (r) return r;
+  if (_jxgSampled) return _jxgSampled;
+  const b = jxgGetBB(); return { x0: b.xmin, x1: b.xmax };
+}
+
+function jxgOnBBox() {
+  if (!usesJXG()) return;
+  jxgSync();
+  if (_jxgRaf) return;
+  _jxgRaf = requestAnimationFrame(() => {
+    _jxgRaf = 0;
+    if (!jxgBoard || !usesJXG()) return;
+    const bb = jxgGetBB(), s = _jxgSampled, w = bb.xmax - bb.xmin;
+    if (s && bb.xmin >= s.x0 && bb.xmax <= s.x1 && (s.x1 - s.x0) <= w * 4) return;   // still covered: nothing to do
+    const r = _jxgSampled = { x0: bb.xmin - 0.4 * w, x1: bb.xmax + 0.4 * w };
+    jxgBoard.suspendUpdate();
+    try {
+      updateJXGLimitCurve(r);
+      updateJXGFnCurve(r);
+      jxgUpdateFullSampleDisplay(r);
+      updateJXGTube();
+      updateJXGPointwise();
+    } finally { jxgBoard.isSuspendedUpdate = false; }
+    jxgBoard.update();
+  });
+}
+
+function jxgDotSignature(res) {
+  const iso = [], p = res.pts;
+  for (let i = 0; i < p.length; i++) {
+    if (!p[i] || p[i].x === null) continue;
+    const pn = i === 0 || !p[i - 1] || p[i - 1].x === null, nx = i === p.length - 1 || !p[i + 1] || p[i + 1].x === null;
+    if (pn && nx) iso.push(p[i].x.toFixed(5) + ':' + p[i].y.toFixed(5));
+  }
+  const mk = (res.dneMarkers || []).map(m => m.x.toFixed(5) + ':' + m.positions.map(v => v.toFixed(4)).join('/'));
+  const pc = (res.pointCases || []).map(r => r.cp.xVal.toFixed(5));
+  return iso.join(',') + '#' + mk.join(',') + '#' + pc.join(',');
+}
+
+function updateJXGLimitCurve(r) {
+  if (!jxgBoard || !cacheExprStr || !cacheDomain) return;
+  if (isManualMode() && !cacheManualCompiled) return;
+  const g = jxgRng(r);
+  const hybridRes = jxgLimitRes(g.x0, g.x1);
+  window._hybridDneMarkers = hybridRes.dneMarkers || [];
+  window._lastHybridRes = hybridRes;
+  const [lxs, lys] = ptsToArrays(hybridRes.pts);
+  jxgObjects.limitCurve.dataX = lxs;
+  jxgObjects.limitCurve.dataY = lys;
+  const lv = byId('showLimit').checked;
+  const sig = jxgDotSignature(hybridRes) + '|' + lv;
+  if (sig !== _jxgDotSig) {           // only rebuild point objects when they actually changed
+    _jxgDotSig = sig;
+    jxgDrawLimitDots(hybridRes, lv);
+    jxgDrawDNEMarkers(hybridRes, lv);
+  }
+  jxgBoard.update();
+}
+
+function updateJXGFnCurve(r) {
+  if (!jxgBoard || !cacheCompiled || !cacheDomain) return;
+  const g = jxgRng(r);
+  const n = parseInt(byId('nPreview').value) || 1;
+  const [fxs, fys] = fnPtsToArrays(buildFnLinspace(cacheCompiled, cacheDomain, n, g.x0, g.x1, JXG_N));
+  jxgObjects.fnCurve.dataX = fxs;
+  jxgObjects.fnCurve.dataY = fys;
+  jxgBoard.update();
+  updateJXGPointwise();
+}
+
+function jxgUpdateFullSampleDisplay(r) {
+  if (!jxgBoard) return;
+  const list = jxgObjects.fullSampleCurves = jxgObjects.fullSampleCurves || [];
+  const nMax = parseInt(byId('nPreview').value) || 1;
+  const want = (byId('fullSample').checked && cacheCompiled && cacheDomain) ? Math.max(0, nMax - 1) : 0;
+  while (list.length > want) { try { jxgBoard.removeObject(list.pop()); } catch (e) {} }
+  if (!want) { jxgBoard.update(); return; }
+  const g = jxgRng(r);
+  for (let n = 1; n <= want; n++) {
+    const [xs, ys] = fnPtsToArrays(buildFnLinspace(cacheCompiled, cacheDomain, n, g.x0, g.x1, 600));
+    const alpha = (0.06 + 0.22 * (n / nMax)).toFixed(2);
+    let c = list[n - 1];
+    if (c) {
+      c.dataX = xs; c.dataY = ys;
+      if (c._alpha !== alpha) { c._alpha = alpha; c.setAttribute({ strokeColor: 'rgba(41,128,185,' + alpha + ')' }); }
+    } else {
+      c = jxgBoard.create('curve', [xs, ys], { strokeColor: 'rgba(41,128,185,' + alpha + ')', strokeWidth: 1, layer: 3 });
+      c._alpha = alpha; list.push(c);
+    }
+  }
+  jxgBoard.update();
+}
+
+</script>
+
+</body>
+</html>
