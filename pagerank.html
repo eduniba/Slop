@@ -1,0 +1,1131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PageRank Interactive Lab & Exercise</title>
+    <style id="tailwind-build">
+    *,:after,:before{--tw-border-spacing-x:0;--tw-border-spacing-y:0;--tw-translate-x:0;--tw-translate-y:0;--tw-rotate:0;--tw-skew-x:0;--tw-skew-y:0;--tw-scale-x:1;--tw-scale-y:1;--tw-pan-x: ;--tw-pan-y: ;--tw-pinch-zoom: ;--tw-scroll-snap-strictness:proximity;--tw-gradient-from-position: ;--tw-gradient-via-position: ;--tw-gradient-to-position: ;--tw-ordinal: ;--tw-slashed-zero: ;--tw-numeric-figure: ;--tw-numeric-spacing: ;--tw-numeric-fraction: ;--tw-ring-inset: ;--tw-ring-offset-width:0px;--tw-ring-offset-color:#fff;--tw-ring-color:rgba(59,130,246,.5);--tw-ring-offset-shadow:0 0 #0000;--tw-ring-shadow:0 0 #0000;--tw-shadow:0 0 #0000;--tw-shadow-colored:0 0 #0000;--tw-blur: ;--tw-brightness: ;--tw-contrast: ;--tw-grayscale: ;--tw-hue-rotate: ;--tw-invert: ;--tw-saturate: ;--tw-sepia: ;--tw-drop-shadow: ;--tw-backdrop-blur: ;--tw-backdrop-brightness: ;--tw-backdrop-contrast: ;--tw-backdrop-grayscale: ;--tw-backdrop-hue-rotate: ;--tw-backdrop-invert: ;--tw-backdrop-opacity: ;--tw-backdrop-saturate: ;--tw-backdrop-sepia: ;--tw-contain-size: ;--tw-contain-layout: ;--tw-contain-paint: ;--tw-contain-style: }::backdrop{--tw-border-spacing-x:0;--tw-border-spacing-y:0;--tw-translate-x:0;--tw-translate-y:0;--tw-rotate:0;--tw-skew-x:0;--tw-skew-y:0;--tw-scale-x:1;--tw-scale-y:1;--tw-pan-x: ;--tw-pan-y: ;--tw-pinch-zoom: ;--tw-scroll-snap-strictness:proximity;--tw-gradient-from-position: ;--tw-gradient-via-position: ;--tw-gradient-to-position: ;--tw-ordinal: ;--tw-slashed-zero: ;--tw-numeric-figure: ;--tw-numeric-spacing: ;--tw-numeric-fraction: ;--tw-ring-inset: ;--tw-ring-offset-width:0px;--tw-ring-offset-color:#fff;--tw-ring-color:rgba(59,130,246,.5);--tw-ring-offset-shadow:0 0 #0000;--tw-ring-shadow:0 0 #0000;--tw-shadow:0 0 #0000;--tw-shadow-colored:0 0 #0000;--tw-blur: ;--tw-brightness: ;--tw-contrast: ;--tw-grayscale: ;--tw-hue-rotate: ;--tw-invert: ;--tw-saturate: ;--tw-sepia: ;--tw-drop-shadow: ;--tw-backdrop-blur: ;--tw-backdrop-brightness: ;--tw-backdrop-contrast: ;--tw-backdrop-grayscale: ;--tw-backdrop-hue-rotate: ;--tw-backdrop-invert: ;--tw-backdrop-opacity: ;--tw-backdrop-saturate: ;--tw-backdrop-sepia: ;--tw-contain-size: ;--tw-contain-layout: ;--tw-contain-paint: ;--tw-contain-style: }/*! tailwindcss v3.4.17 | MIT License | https://tailwindcss.com*/*,:after,:before{box-sizing:border-box;border:0 solid #e5e7eb}:after,:before{--tw-content:""}:host,html{line-height:1.5;-webkit-text-size-adjust:100%;-moz-tab-size:4;-o-tab-size:4;tab-size:4;font-family:ui-sans-serif,system-ui,sans-serif,Apple Color Emoji,Segoe UI Emoji,Segoe UI Symbol,Noto Color Emoji;font-feature-settings:normal;font-variation-settings:normal;-webkit-tap-highlight-color:transparent}body{margin:0;line-height:inherit}hr{height:0;color:inherit;border-top-width:1px}abbr:where([title]){-webkit-text-decoration:underline dotted;text-decoration:underline dotted}h1,h2,h3,h4,h5,h6{font-size:inherit;font-weight:inherit}a{color:inherit;text-decoration:inherit}b,strong{font-weight:bolder}code,kbd,pre,samp{font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,Liberation Mono,Courier New,monospace;font-feature-settings:normal;font-variation-settings:normal;font-size:1em}small{font-size:80%}sub,sup{font-size:75%;line-height:0;position:relative;vertical-align:baseline}sub{bottom:-.25em}sup{top:-.5em}table{text-indent:0;border-color:inherit;border-collapse:collapse}button,input,optgroup,select,textarea{font-family:inherit;font-feature-settings:inherit;font-variation-settings:inherit;font-size:100%;font-weight:inherit;line-height:inherit;letter-spacing:inherit;color:inherit;margin:0;padding:0}button,select{text-transform:none}button,input:where([type=button]),input:where([type=reset]),input:where([type=submit]){-webkit-appearance:button;appearance:button;background-color:transparent;background-image:none}:-moz-focusring{outline:auto}:-moz-ui-invalid{box-shadow:none}progress{vertical-align:baseline}::-webkit-inner-spin-button,::-webkit-outer-spin-button{height:auto}[type=search]{-webkit-appearance:textfield;appearance:textfield;outline-offset:-2px}::-webkit-search-decoration{-webkit-appearance:none;appearance:none}::-webkit-file-upload-button{-webkit-appearance:button;appearance:button;font:inherit}summary{display:list-item}blockquote,dd,dl,figure,h1,h2,h3,h4,h5,h6,hr,p,pre{margin:0}fieldset{margin:0}fieldset,legend{padding:0}menu,ol,ul{list-style:none;margin:0;padding:0}dialog{padding:0}textarea{resize:vertical}input::-moz-placeholder,textarea::-moz-placeholder{opacity:1;color:#9ca3af}input::placeholder,textarea::placeholder{opacity:1;color:#9ca3af}[role=button],button{cursor:pointer}:disabled{cursor:default}audio,canvas,embed,iframe,img,object,svg,video{display:block}img,video{max-width:100%;height:auto}[hidden]:where(:not([hidden=until-found])){display:none}.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border-width:0}.pointer-events-none{pointer-events:none}.absolute{position:absolute}.relative{position:relative}.sticky{position:sticky}.bottom-3{bottom:.75rem}.left-1\/2{left:50%}.top-0{top:0}.z-20{z-index:20}.mx-auto{margin-left:auto;margin-right:auto}.mb-1{margin-bottom:.25rem}.mb-1\.5{margin-bottom:.375rem}.mb-2{margin-bottom:.5rem}.mb-3{margin-bottom:.75rem}.mb-4{margin-bottom:1rem}.ms-2\.5{margin-inline-start:.625rem}.mt-2\.5{margin-top:.625rem}.mt-3{margin-top:.75rem}.mt-4{margin-top:1rem}.block{display:block}.flex{display:flex}.inline-flex{display:inline-flex}.grid{display:grid}.hidden{display:none}.h-10{height:2.5rem}.h-12{height:3rem}.h-2{height:.5rem}.h-3\.5{height:.875rem}.h-4{height:1rem}.h-5{height:1.25rem}.h-6{height:1.5rem}.h-\[360px\]{height:360px}.h-full{height:100%}.min-h-\[360px\]{min-height:360px}.min-h-screen{min-height:100vh}.w-10{width:2.5rem}.w-12{width:3rem}.w-2{width:.5rem}.w-3\.5{width:.875rem}.w-4{width:1rem}.w-5{width:1.25rem}.w-6{width:1.5rem}.w-9{width:2.25rem}.w-full{width:100%}.max-w-7xl{max-width:80rem}.max-w-xs{max-width:20rem}.flex-1{flex:1 1 0%}.-translate-x-1\/2{--tw-translate-x:-50%;transform:translate(var(--tw-translate-x),var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}.cursor-pointer{cursor:pointer}.resize{resize:both}.grid-cols-1{grid-template-columns:repeat(1,minmax(0,1fr))}.grid-cols-2{grid-template-columns:repeat(2,minmax(0,1fr))}.flex-col{flex-direction:column}.flex-wrap{flex-wrap:wrap}.items-start{align-items:flex-start}.items-center{align-items:center}.justify-center{justify-content:center}.justify-between{justify-content:space-between}.gap-1{gap:.25rem}.gap-1\.5{gap:.375rem}.gap-2{gap:.5rem}.gap-2\.5{gap:.625rem}.gap-3{gap:.75rem}.gap-3\.5{gap:.875rem}.gap-4{gap:1rem}.gap-6{gap:1.5rem}.gap-x-4{-moz-column-gap:1rem;column-gap:1rem}.gap-y-1{row-gap:.25rem}.space-y-1\.5>:not([hidden])~:not([hidden]){--tw-space-y-reverse:0;margin-top:calc(.375rem*(1 - var(--tw-space-y-reverse)));margin-bottom:calc(.375rem*var(--tw-space-y-reverse))}.overflow-hidden{overflow:hidden}.whitespace-nowrap{white-space:nowrap}.rounded{border-radius:.25rem}.rounded-2xl{border-radius:1rem}.rounded-full{border-radius:9999px}.rounded-lg{border-radius:.5rem}.rounded-md{border-radius:.375rem}.rounded-xl{border-radius:.75rem}.border{border-width:1px}.border-b{border-bottom-width:1px}.border-t{border-top-width:1px}.border-amber-200{--tw-border-opacity:1;border-color:rgb(253 230 138/var(--tw-border-opacity,1))}.border-emerald-200{--tw-border-opacity:1;border-color:rgb(167 243 208/var(--tw-border-opacity,1))}.border-indigo-100{--tw-border-opacity:1;border-color:rgb(224 231 255/var(--tw-border-opacity,1))}.border-indigo-200{--tw-border-opacity:1;border-color:rgb(199 210 254/var(--tw-border-opacity,1))}.border-rose-200{--tw-border-opacity:1;border-color:rgb(254 205 211/var(--tw-border-opacity,1))}.border-slate-100{--tw-border-opacity:1;border-color:rgb(241 245 249/var(--tw-border-opacity,1))}.border-slate-200{--tw-border-opacity:1;border-color:rgb(226 232 240/var(--tw-border-opacity,1))}.border-slate-200\/80{border-color:rgba(226,232,240,.8)}.border-slate-200\/90{border-color:rgba(226,232,240,.9)}.bg-amber-50{--tw-bg-opacity:1;background-color:rgb(255 251 235/var(--tw-bg-opacity,1))}.bg-amber-500{--tw-bg-opacity:1;background-color:rgb(245 158 11/var(--tw-bg-opacity,1))}.bg-emerald-50{--tw-bg-opacity:1;background-color:rgb(236 253 245/var(--tw-bg-opacity,1))}.bg-emerald-50\/60{background-color:rgba(236,253,245,.6)}.bg-emerald-500{--tw-bg-opacity:1;background-color:rgb(16 185 129/var(--tw-bg-opacity,1))}.bg-emerald-600{--tw-bg-opacity:1;background-color:rgb(5 150 105/var(--tw-bg-opacity,1))}.bg-indigo-50{--tw-bg-opacity:1;background-color:rgb(238 242 255/var(--tw-bg-opacity,1))}.bg-indigo-50\/70{background-color:rgba(238,242,255,.7)}.bg-indigo-500{--tw-bg-opacity:1;background-color:rgb(99 102 241/var(--tw-bg-opacity,1))}.bg-indigo-600{--tw-bg-opacity:1;background-color:rgb(79 70 229/var(--tw-bg-opacity,1))}.bg-rose-50{--tw-bg-opacity:1;background-color:rgb(255 241 242/var(--tw-bg-opacity,1))}.bg-slate-100{--tw-bg-opacity:1;background-color:rgb(241 245 249/var(--tw-bg-opacity,1))}.bg-slate-200{--tw-bg-opacity:1;background-color:rgb(226 232 240/var(--tw-bg-opacity,1))}.bg-slate-200\/80{background-color:rgba(226,232,240,.8)}.bg-slate-300{--tw-bg-opacity:1;background-color:rgb(203 213 225/var(--tw-bg-opacity,1))}.bg-slate-50{--tw-bg-opacity:1;background-color:rgb(248 250 252/var(--tw-bg-opacity,1))}.bg-slate-900{--tw-bg-opacity:1;background-color:rgb(15 23 42/var(--tw-bg-opacity,1))}.bg-slate-900\/90{background-color:rgba(15,23,42,.9)}.bg-white{--tw-bg-opacity:1;background-color:rgb(255 255 255/var(--tw-bg-opacity,1))}.p-1{padding:.25rem}.p-2{padding:.5rem}.p-2\.5{padding:.625rem}.p-3\.5{padding:.875rem}.p-4{padding:1rem}.p-8{padding:2rem}.px-1\.5{padding-left:.375rem;padding-right:.375rem}.px-2{padding-left:.5rem;padding-right:.5rem}.px-2\.5{padding-left:.625rem;padding-right:.625rem}.px-3{padding-left:.75rem;padding-right:.75rem}.px-3\.5{padding-left:.875rem;padding-right:.875rem}.px-4{padding-left:1rem;padding-right:1rem}.px-6{padding-left:1.5rem;padding-right:1.5rem}.py-0\.5{padding-top:.125rem;padding-bottom:.125rem}.py-1{padding-top:.25rem;padding-bottom:.25rem}.py-1\.5{padding-top:.375rem;padding-bottom:.375rem}.py-2{padding-top:.5rem;padding-bottom:.5rem}.py-2\.5{padding-top:.625rem;padding-bottom:.625rem}.py-3{padding-top:.75rem;padding-bottom:.75rem}.py-3\.5{padding-top:.875rem;padding-bottom:.875rem}.py-6{padding-top:1.5rem;padding-bottom:1.5rem}.pt-2\.5{padding-top:.625rem}.pt-3{padding-top:.75rem}.pt-4{padding-top:1rem}.text-left{text-align:left}.text-center{text-align:center}.text-right{text-align:right}.text-\[10px\]{font-size:10px}.text-\[11px\]{font-size:11px}.text-\[12px\]{font-size:12px}.text-\[13px\]{font-size:13px}.text-base{font-size:1rem;line-height:1.5rem}.text-lg{font-size:1.125rem;line-height:1.75rem}.text-sm{font-size:.875rem;line-height:1.25rem}.text-xs{font-size:.75rem;line-height:1rem}.font-bold{font-weight:700}.font-medium{font-weight:500}.font-semibold{font-weight:600}.uppercase{text-transform:uppercase}.leading-relaxed{line-height:1.625}.tracking-tight{letter-spacing:-.025em}.tracking-wide{letter-spacing:.025em}.tracking-wider{letter-spacing:.05em}.text-amber-700{--tw-text-opacity:1;color:rgb(180 83 9/var(--tw-text-opacity,1))}.text-amber-800{--tw-text-opacity:1;color:rgb(146 64 14/var(--tw-text-opacity,1))}.text-emerald-700{--tw-text-opacity:1;color:rgb(4 120 87/var(--tw-text-opacity,1))}.text-emerald-950{--tw-text-opacity:1;color:rgb(2 44 34/var(--tw-text-opacity,1))}.text-indigo-600{--tw-text-opacity:1;color:rgb(79 70 229/var(--tw-text-opacity,1))}.text-indigo-700{--tw-text-opacity:1;color:rgb(67 56 202/var(--tw-text-opacity,1))}.text-indigo-800\/80{color:rgba(55,48,163,.8)}.text-indigo-900{--tw-text-opacity:1;color:rgb(49 46 129/var(--tw-text-opacity,1))}.text-indigo-950{--tw-text-opacity:1;color:rgb(30 27 75/var(--tw-text-opacity,1))}.text-rose-600{--tw-text-opacity:1;color:rgb(225 29 72/var(--tw-text-opacity,1))}.text-rose-700{--tw-text-opacity:1;color:rgb(190 18 60/var(--tw-text-opacity,1))}.text-rose-800{--tw-text-opacity:1;color:rgb(159 18 57/var(--tw-text-opacity,1))}.text-slate-400{--tw-text-opacity:1;color:rgb(148 163 184/var(--tw-text-opacity,1))}.text-slate-500{--tw-text-opacity:1;color:rgb(100 116 139/var(--tw-text-opacity,1))}.text-slate-600{--tw-text-opacity:1;color:rgb(71 85 105/var(--tw-text-opacity,1))}.text-slate-700{--tw-text-opacity:1;color:rgb(51 65 85/var(--tw-text-opacity,1))}.text-slate-800{--tw-text-opacity:1;color:rgb(30 41 59/var(--tw-text-opacity,1))}.text-slate-900{--tw-text-opacity:1;color:rgb(15 23 42/var(--tw-text-opacity,1))}.text-white{--tw-text-opacity:1;color:rgb(255 255 255/var(--tw-text-opacity,1))}.opacity-0{opacity:0}.opacity-100{opacity:1}.shadow-lg{--tw-shadow:0 10px 15px -3px rgba(0,0,0,.1),0 4px 6px -4px rgba(0,0,0,.1);--tw-shadow-colored:0 10px 15px -3px var(--tw-shadow-color),0 4px 6px -4px var(--tw-shadow-color)}.shadow-lg,.shadow-sm{box-shadow:var(--tw-ring-offset-shadow,0 0 #0000),var(--tw-ring-shadow,0 0 #0000),var(--tw-shadow)}.shadow-sm{--tw-shadow:0 1px 2px 0 rgba(0,0,0,.05);--tw-shadow-colored:0 1px 2px 0 var(--tw-shadow-color)}.filter{filter:var(--tw-blur) var(--tw-brightness) var(--tw-contrast) var(--tw-grayscale) var(--tw-hue-rotate) var(--tw-invert) var(--tw-saturate) var(--tw-sepia) var(--tw-drop-shadow)}.transition{transition-property:color,background-color,border-color,text-decoration-color,fill,stroke,opacity,box-shadow,transform,filter,-webkit-backdrop-filter;transition-property:color,background-color,border-color,text-decoration-color,fill,stroke,opacity,box-shadow,transform,filter,backdrop-filter;transition-property:color,background-color,border-color,text-decoration-color,fill,stroke,opacity,box-shadow,transform,filter,backdrop-filter,-webkit-backdrop-filter;transition-timing-function:cubic-bezier(.4,0,.2,1);transition-duration:.15s}.transition-all{transition-property:all;transition-timing-function:cubic-bezier(.4,0,.2,1);transition-duration:.15s}.transition-opacity{transition-property:opacity;transition-timing-function:cubic-bezier(.4,0,.2,1);transition-duration:.15s}.duration-200{transition-duration:.2s}.duration-500{transition-duration:.5s}.after\:absolute:after{content:var(--tw-content);position:absolute}.after\:start-\[2px\]:after{content:var(--tw-content);inset-inline-start:2px}.after\:top-\[2px\]:after{content:var(--tw-content);top:2px}.after\:h-4:after{content:var(--tw-content);height:1rem}.after\:w-4:after{content:var(--tw-content);width:1rem}.after\:rounded-full:after{content:var(--tw-content);border-radius:9999px}.after\:border:after{content:var(--tw-content);border-width:1px}.after\:border-slate-300:after{content:var(--tw-content);--tw-border-opacity:1;border-color:rgb(203 213 225/var(--tw-border-opacity,1))}.after\:bg-white:after{content:var(--tw-content);--tw-bg-opacity:1;background-color:rgb(255 255 255/var(--tw-bg-opacity,1))}.after\:transition-all:after{content:var(--tw-content);transition-property:all;transition-timing-function:cubic-bezier(.4,0,.2,1);transition-duration:.15s}.after\:content-\[\'\'\]:after{--tw-content:"";content:var(--tw-content)}.hover\:bg-indigo-100:hover{--tw-bg-opacity:1;background-color:rgb(224 231 255/var(--tw-bg-opacity,1))}.hover\:bg-indigo-700:hover{--tw-bg-opacity:1;background-color:rgb(67 56 202/var(--tw-bg-opacity,1))}.hover\:bg-rose-100:hover{--tw-bg-opacity:1;background-color:rgb(255 228 230/var(--tw-bg-opacity,1))}.hover\:bg-slate-200:hover{--tw-bg-opacity:1;background-color:rgb(226 232 240/var(--tw-bg-opacity,1))}.hover\:bg-slate-200\/70:hover{background-color:rgba(226,232,240,.7)}.hover\:text-slate-900:hover{--tw-text-opacity:1;color:rgb(15 23 42/var(--tw-text-opacity,1))}.focus\:border-indigo-500:focus{--tw-border-opacity:1;border-color:rgb(99 102 241/var(--tw-border-opacity,1))}.focus\:outline-none:focus{outline:2px solid transparent;outline-offset:2px}.active\:scale-\[0\.99\]:active{--tw-scale-x:0.99;--tw-scale-y:0.99;transform:translate(var(--tw-translate-x),var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}.peer:checked~.peer-checked\:bg-indigo-600{--tw-bg-opacity:1;background-color:rgb(79 70 229/var(--tw-bg-opacity,1))}.peer:checked~.peer-checked\:after\:translate-x-full:after{content:var(--tw-content);--tw-translate-x:100%;transform:translate(var(--tw-translate-x),var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}.peer:checked~.peer-checked\:after\:border-white:after{content:var(--tw-content);--tw-border-opacity:1;border-color:rgb(255 255 255/var(--tw-border-opacity,1))}.peer:focus~.peer-focus\:outline-none{outline:2px solid transparent;outline-offset:2px}@media (min-width:640px){.sm\:h-\[430px\]{height:430px}.sm\:w-auto{width:auto}.sm\:grid-cols-3{grid-template-columns:repeat(3,minmax(0,1fr))}.sm\:flex-row{flex-direction:row}.sm\:p-5{padding:1.25rem}.sm\:px-6{padding-left:1.5rem;padding-right:1.5rem}.sm\:text-left{text-align:left}.sm\:text-sm{font-size:.875rem;line-height:1.25rem}.sm\:text-xl{font-size:1.25rem;line-height:1.75rem}}@media (min-width:768px){.md\:grid-cols-6{grid-template-columns:repeat(6,minmax(0,1fr))}}@media (min-width:1024px){.lg\:col-span-5{grid-column:span 5/span 5}.lg\:col-span-7{grid-column:span 7/span 7}.lg\:grid-cols-12{grid-template-columns:repeat(12,minmax(0,1fr))}.lg\:px-8{padding-left:2rem;padding-right:2rem}}.peer:checked~.rtl\:peer-checked\:after\:-translate-x-full:where([dir=rtl],[dir=rtl] *):after{content:var(--tw-content);--tw-translate-x:-100%;transform:translate(var(--tw-translate-x),var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y))}
+    </style>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.11/katex.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.11/katex.min.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; background-color: #f8fafc; color: #0f172a; }
+        #graphCanvas { touch-action: none; user-select: none; -webkit-user-select: none; display: block; width: 100%; height: 100%; }
+        .canvas-grid-bg { background-color: #ffffff; background-image: radial-gradient(#cbd5e1 1px, transparent 1px); background-size: 20px 20px; }
+
+        /* KaTeX matrices */
+        .tex-block { overflow-x: auto; overflow-y: hidden; }
+        .tex-block .katex-display { margin: 0.4em 0; }
+        /* Grid matrices with SVG parentheses */
+        .mxrow { display: flex; align-items: center; justify-content: center; gap: .7rem; overflow-x: auto; padding: .35rem 0; }
+        .mx { display: inline-flex; align-items: center; font-size: 1.05rem; }
+        .mx-p { display: flex; align-items: center; flex: none; color: #0f172a; }
+        .mx-p .katex { line-height: 1; }
+        .mx-p[data-side="l"] { margin-right: -.4rem; }
+        .mx-p[data-side="r"] { margin-left: -.4rem; }
+        .mx-g { display: grid; }
+        .mx-c { display: flex; align-items: center; justify-content: center; min-width: 2.1rem; padding: .3rem .7rem; border-radius: 6px; transition: background .1s, color .1s; }
+        .mx-c[data-from] { cursor: pointer; }
+        .mx-c.lit { background: #fde68a; color: #92400e; }
+        .mx-c.bar { border-left: 1.5px solid #0f172a; border-radius: 0 6px 6px 0; }
+        .color-mode #adjacencyMatrixTable .mx-c[data-from] { color: var(--nc); font-weight: 700; }
+        .color-mode #adjacencyMatrixTable .mx-c[data-from].lit { color: var(--nc); background: color-mix(in srgb, var(--nc) 18%, white); }
+        .mx-label { font-size: 1.05rem; }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-20">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center font-bold text-lg shadow-sm">PR</div>
+                <div>
+                    <h1 class="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">PageRank Interactive Lab</h1>
+                    <p class="text-xs text-slate-500">Directed Graph Builder, Column-Stochastic Matrix &amp; Exact Algebraic Eigenvector Solver</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-3">
+                <label class="inline-flex items-center cursor-pointer bg-slate-100 hover:bg-slate-200/70 transition px-3 py-2 rounded-xl border border-slate-200">
+                    <input type="checkbox" id="exerciseModeToggle" class="sr-only peer">
+                    <div class="relative w-9 h-5 bg-slate-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-indigo-600"></div>
+                    <span class="ms-2.5 text-xs sm:text-sm font-semibold text-slate-700">Exercise Self-Check Mode</span>
+                </label>
+            </div>
+        </div>
+    </header>
+
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+        <section class="lg:col-span-7 flex flex-col gap-4">
+
+            <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-col gap-3.5">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div class="flex items-center gap-2">
+                        <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Nodes (n):</span>
+                        <div class="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200" id="nodeCountSelector">
+                            <button type="button" data-n="3" class="node-count-btn px-3 py-1.5 text-xs font-bold rounded-lg transition text-slate-600 hover:text-slate-900">3</button>
+                            <button type="button" data-n="4" class="node-count-btn px-3 py-1.5 text-xs font-bold rounded-lg transition bg-white text-indigo-600 shadow-sm">4</button>
+                            <button type="button" data-n="5" class="node-count-btn px-3 py-1.5 text-xs font-bold rounded-lg transition text-slate-600 hover:text-slate-900">5</button>
+                            <button type="button" data-n="6" class="node-count-btn px-3 py-1.5 text-xs font-bold rounded-lg transition text-slate-600 hover:text-slate-900">6</button>
+                        </div>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <label class="inline-flex items-center cursor-pointer bg-slate-100 hover:bg-slate-200/70 transition px-3 py-2 rounded-xl border border-slate-200">
+                            <input type="checkbox" id="colorModeToggle" class="sr-only peer">
+                            <div class="relative w-9 h-5 bg-slate-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-indigo-600"></div>
+                            <span class="ms-2.5 text-xs font-semibold text-slate-700">Color mode</span>
+                        </label>
+                        <button type="button" id="randomGraphBtn" class="px-3.5 py-2 text-xs font-semibold rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 transition flex items-center gap-1.5">
+                            <svg class="w-3.5 h-3.5 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
+                            New Random Graph
+                        </button>
+                        <button type="button" id="clearEdgesBtn" class="px-3.5 py-2 text-xs font-semibold rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 transition">Clear Arches</button>
+                    </div>
+                </div>
+                <div class="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+                    <span class="flex items-center gap-1.5">
+                        <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                        <strong>Pure Stochastic Rule:</strong> Column <em>j</em> of A is divided by its column sum.
+                    </span>
+                    <span class="text-slate-400">Hover any <span class="font-semibold text-indigo-600">1</span> in Matrix A to highlight its arch</span>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
+                <div class="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+                    <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
+                        <span class="inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-indigo-500"></span><strong>Drag</strong> node &rarr; node to toggle unilateral arch</span>
+                        <span class="inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-amber-500"></span><strong>Click / Tap</strong> single node to toggle circular self-loop</span>
+                    </div>
+                    <span id="edgeCountBadge" class="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-white border border-slate-200 text-slate-700">0 arches</span>
+                </div>
+
+                <div id="canvasContainer" class="relative w-full h-[360px] sm:h-[430px] canvas-grid-bg">
+                    <canvas id="graphCanvas"></canvas>
+                    <div id="toastMessage" class="pointer-events-none opacity-0 transition-opacity duration-200 absolute bottom-3 left-1/2 -translate-x-1/2 bg-slate-900/90 text-white text-xs font-medium px-3.5 py-1.5 rounded-full shadow-lg whitespace-nowrap">Action feedback</div>
+                </div>
+
+                <div class="p-4 bg-slate-50 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3">
+                    <div class="text-xs text-slate-500 text-center sm:text-left">Bidirectional links automatically curve into distinct double arrows.</div>
+                    <button type="button" id="confirmComputeBtn" class="w-full sm:w-auto px-6 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] text-white font-semibold text-sm shadow-sm transition flex items-center justify-center gap-2">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                        Confirm &amp; Compute PageRank
+                    </button>
+                </div>
+            </div>
+
+            <div id="studentCheckPanel" class="hidden bg-indigo-50/70 border border-indigo-200 rounded-2xl p-4 sm:p-5 shadow-sm">
+                <div class="flex items-center justify-between mb-2">
+                    <h2 class="text-sm font-bold text-indigo-950 flex items-center gap-2">
+                        <span class="px-2 py-0.5 text-[11px] rounded-md bg-indigo-600 text-white uppercase tracking-wide">Exercise</span>
+                        Predict the Normalized PageRank Eigenvector
+                    </h2>
+                    <span class="tx text-sm text-indigo-700" data-tex="\sum_i r_i = 1"></span>
+                </div>
+                <p class="text-xs text-indigo-800/80 mb-3">
+                    Solve the linear system by hand and enter each value as a fraction (e.g. 1/4), a percentage or a decimal to check your solution.
+                </p>
+                <div id="predictionInputsContainer" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-2.5 mb-3"></div>
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <button type="button" id="checkPredictionBtn" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition">Verify My Answer</button>
+                    <div id="predictionFeedback" class="text-xs font-semibold"></div>
+                </div>
+            </div>
+        </section>
+
+        <section class="lg:col-span-5 flex flex-col gap-4">
+
+            <div id="emptyResultsState" class="bg-white p-8 rounded-2xl border border-slate-200 shadow-sm text-center flex flex-col items-center justify-center min-h-[360px]">
+                <div class="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center mb-3">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
+                </div>
+                <h3 class="text-base font-bold text-slate-900 mb-1">Ready to Compute Matrices</h3>
+                <p class="text-xs text-slate-500 max-w-xs leading-relaxed mb-4">
+                    Draw or edit directed arches on the graph canvas, then click <strong>Confirm &amp; Compute PageRank</strong> to generate:
+                </p>
+                <ul class="text-xs text-slate-600 space-y-1.5 text-left bg-slate-50 p-3.5 rounded-xl border border-slate-200/80 w-full max-w-xs">
+                    <li class="flex items-center gap-2"><span class="font-bold text-indigo-600">1.</span> 0-1 Adjacency Matrix (A)</li>
+                    <li class="flex items-center gap-2"><span class="font-bold text-indigo-600">2.</span> Column-Stochastic Matrix (M)</li>
+                    <li class="flex items-center gap-2"><span class="font-bold text-indigo-600">3.</span> Exact PageRank Vector (r) by algebra</li>
+                </ul>
+            </div>
+
+            <div id="resultsContainer" class="hidden flex flex-col gap-4">
+
+                <!-- Step 1 -->
+                <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-sm">
+                    <div class="flex items-center justify-between mb-2">
+                        <div class="flex items-center gap-2">
+                            <span class="w-6 h-6 rounded-lg bg-slate-900 text-white text-xs font-bold flex items-center justify-center">1</span>
+                            <h3 class="text-sm font-bold text-slate-900">0-1 Adjacency Matrix (A)</h3>
+                        </div>
+                        <span class="tx text-[13px] text-slate-700 bg-slate-100 px-2.5 py-0.5 rounded-md" data-tex="A_{i,j}=1 \Leftrightarrow j \to i"></span>
+                    </div>
+                    <p class="text-xs text-slate-500 mb-3">
+                        Row <em>i</em> = destination (<strong>To</strong>), column <em>j</em> = source (<strong>From</strong>), both ordered A, B, C&hellip; <strong>Hover over any highlighted entry</strong> to see arch <em>j &rarr; i</em> on the graph.
+                    </p>
+                    <div id="adjacencyMatrixTable" class="tex-block"></div>
+                </div>
+
+                <!-- Step 2 -->
+                <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-sm">
+                    <div class="flex items-center justify-between mb-2">
+                        <div class="flex items-center gap-2">
+                            <span class="w-6 h-6 rounded-lg bg-indigo-600 text-white text-xs font-bold flex items-center justify-center">2</span>
+                            <h3 class="text-sm font-bold text-slate-900">Column-Stochastic Matrix (M)</h3>
+                        </div>
+                        <span class="text-[11px] font-medium text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-md border border-indigo-100">Column-Normalized</span>
+                    </div>
+                    <p class="text-xs text-slate-500 mb-3">Each column of <strong>A</strong> is divided by its column sum.</p>
+                    <div id="stochasticMatrixTable" class="tex-block"></div>
+                    <div id="danglingNote" class="hidden mt-2.5 text-[11px] text-amber-800 bg-amber-50 border border-amber-200 px-3 py-1.5 rounded-lg">
+                        Note: dead-end node(s) detected (column sum = 0). Their columns are shown as 0 above, but in the algebraic system each such column is replaced by <em>1/n</em> in every entry, so that M stays column-stochastic.
+                    </div>
+                </div>
+
+                <!-- Step 3 -->
+                <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-sm">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                        <div class="flex items-center gap-2">
+                            <span class="w-6 h-6 rounded-lg bg-emerald-600 text-white text-xs font-bold flex items-center justify-center">3</span>
+                            <h3 class="text-sm font-bold text-slate-900">PageRank Vector (r)</h3>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <span class="tx text-[13px] text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-md border border-emerald-200" data-tex="\sum_i r_i = 1"></span>
+                            <button type="button" id="toggleCalcBtn" class="px-2.5 py-1 text-xs font-semibold rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 transition flex items-center gap-1">
+                                <span id="toggleCalcBtnLabel">Show Calculation</span>
+                            </button>
+                        </div>
+                    </div>
+                    <p class="text-xs text-slate-500 mb-3">
+                        Solved exactly from the homogeneous system <span class="tx" data-tex="(M-I)\,r=0"></span> by Gauss&ndash;Jordan elimination on fractions, then normalized so that <span class="tx" data-tex="\sum_i r_i = 1"></span>.
+                    </p>
+
+                    <div id="nonUniqueNote" class="hidden mb-3 text-[11px] text-rose-800 bg-rose-50 border border-rose-200 px-3 py-1.5 rounded-lg"></div>
+                    <div id="eigenvectorTex" class="tex-block mb-3"></div>
+                    <div id="eigenvectorBars" class="flex flex-col gap-2.5"></div>
+
+                    <div id="calculationWalkthrough" class="hidden mt-4 pt-4 border-t border-slate-200 flex flex-col gap-3.5">
+                        <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200/90">
+                            <h4 class="text-xs font-bold text-slate-900 mb-1 flex items-center gap-1.5">
+                                <span class="w-4 h-4 rounded bg-indigo-600 text-white text-[10px] flex items-center justify-center">1</span>
+                                Equations: <span class="tx" data-tex="M\,r = r"></span>
+                            </h4>
+                            <div id="linearEquationsList" class="tex-block bg-white p-2 rounded-lg border border-slate-200"></div>
+                        </div>
+
+                        <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200/90">
+                            <h4 class="text-xs font-bold text-slate-900 mb-1 flex items-center gap-1.5">
+                                <span class="w-4 h-4 rounded bg-indigo-600 text-white text-[10px] flex items-center justify-center">2</span>
+                                Gauss&ndash;Jordan elimination on <span class="tx" data-tex="\left(\,M-I\;\middle|\;0\,\right)"></span>
+                            </h4>
+                            <div id="gaussSteps" class="flex flex-col gap-2"></div>
+                        </div>
+
+                        <div class="bg-emerald-50/60 p-3.5 rounded-xl border border-emerald-200">
+                            <h4 class="text-xs font-bold text-emerald-950 mb-1 flex items-center gap-1.5">
+                                <span class="w-4 h-4 rounded bg-emerald-600 text-white text-[10px] flex items-center justify-center">4</span>
+                                Solution and normalization
+                            </h4>
+                            <div id="normalizationSteps" class="tex-block"></div>
+                        </div>
+                    </div>
+
+                    <div class="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
+                        <span id="convergenceInfo">Exact solution</span>
+                        <span id="vectorSumCheck" class="text-emerald-700"></span>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        // --- Application State ---
+        const state = {
+            n: 4,
+            nodes: [],
+            edges: new Set(),
+            isDragging: false,
+            dragStartNode: null,
+            pointerPos: { x: 0, y: 0 },
+            hoveredNode: null,
+            highlightedEdge: null,
+            computedResults: null,
+            colorMode: false
+        };
+
+        const NODE_LABELS = ['A', 'B', 'C', 'D', 'E', 'F'];
+        const NODE_RADIUS = 26;
+        // Self-loop arrowhead tuning: extra rotation in radians added to the tangent direction (positive = clockwise, e.g. 0.25)
+        const LOOP_ARROW_ROTATION = -0.15;
+        const NODE_COLORS = ['#ff0000', '#059669', '#0000ff', '#ffc700', '#ff00ff', '#00d9e6'];
+        let toastTimer = null;
+
+        // --- DOM Elements ---
+        const canvas = document.getElementById('graphCanvas');
+        const ctx = canvas.getContext('2d');
+        const canvasContainer = document.getElementById('canvasContainer');
+        const toastEl = document.getElementById('toastMessage');
+        const edgeCountBadge = document.getElementById('edgeCountBadge');
+
+        const emptyResultsState = document.getElementById('emptyResultsState');
+        const resultsContainer = document.getElementById('resultsContainer');
+        const adjacencyMatrixTable = document.getElementById('adjacencyMatrixTable');
+        const stochasticMatrixTable = document.getElementById('stochasticMatrixTable');
+        const eigenvectorBars = document.getElementById('eigenvectorBars');
+        const eigenvectorTex = document.getElementById('eigenvectorTex');
+        const nonUniqueNote = document.getElementById('nonUniqueNote');
+        const convergenceInfo = document.getElementById('convergenceInfo');
+        const vectorSumCheck = document.getElementById('vectorSumCheck');
+        const danglingNote = document.getElementById('danglingNote');
+        const toggleCalcBtn = document.getElementById('toggleCalcBtn');
+        const toggleCalcBtnLabel = document.getElementById('toggleCalcBtnLabel');
+        const calculationWalkthrough = document.getElementById('calculationWalkthrough');
+        const linearEquationsList = document.getElementById('linearEquationsList');
+        const gaussSteps = document.getElementById('gaussSteps');
+        const normalizationSteps = document.getElementById('normalizationSteps');
+        const predictionFeedback = document.getElementById('predictionFeedback');
+        const predictionInputsContainer = document.getElementById('predictionInputsContainer');
+        const exerciseModeToggle = document.getElementById('exerciseModeToggle');
+        const studentCheckPanel = document.getElementById('studentCheckPanel');
+
+        // --- Initialization ---
+        function init() {
+            renderStaticTex();
+            setupEventListeners();
+            resizeCanvas();
+            initializeGraph(4, true);
+        }
+
+        function resizeCanvas() {
+            const rect = canvasContainer.getBoundingClientRect();
+            const dpr = window.devicePixelRatio || 1;
+            canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+            canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            if (state.nodes.length > 0) {
+                positionNodesRegularPolygon();
+                drawGraph();
+            }
+        }
+
+        function getPointerCoords(evt) {
+            const rect = canvas.getBoundingClientRect();
+            let clientX, clientY;
+            if (evt.touches && evt.touches.length > 0) {
+                clientX = evt.touches[0].clientX; clientY = evt.touches[0].clientY;
+            } else if (evt.changedTouches && evt.changedTouches.length > 0) {
+                clientX = evt.changedTouches[0].clientX; clientY = evt.changedTouches[0].clientY;
+            } else {
+                clientX = evt.clientX; clientY = evt.clientY;
+            }
+            return { x: clientX - rect.left, y: clientY - rect.top };
+        }
+
+        function findNodeAt(x, y) {
+            for (let i = state.nodes.length - 1; i >= 0; i--) {
+                const node = state.nodes[i];
+                if (Math.hypot(x - node.x, y - node.y) <= getEffectiveNodeRadius(node) + 8) return node.id;
+            }
+            return null;
+        }
+
+        // --- Graph & Layout ---
+        function initializeGraph(n, generateRandom = false) {
+            state.n = n;
+            state.edges.clear();
+            state.computedResults = null;
+            state.highlightedEdge = null;
+
+            document.querySelectorAll('.node-count-btn').forEach(btn => {
+                const btnN = parseInt(btn.dataset.n, 10);
+                if (btnN === n) {
+                    btn.classList.add('bg-white', 'text-indigo-600', 'shadow-sm');
+                    btn.classList.remove('text-slate-600');
+                } else {
+                    btn.classList.remove('bg-white', 'text-indigo-600', 'shadow-sm');
+                    btn.classList.add('text-slate-600');
+                }
+            });
+
+            state.nodes = [];
+            positionNodesRegularPolygon();
+            if (generateRandom) generateRandomEdges();
+
+            emptyResultsState.classList.remove('hidden');
+            resultsContainer.classList.add('hidden');
+            buildStudentPredictionInputs();
+            updateEdgeCounter();
+            drawGraph();
+        }
+
+        function positionNodesRegularPolygon() {
+            const rect = canvasContainer.getBoundingClientRect();
+            const width = rect.width || 600;
+            const height = rect.height || 400;
+            const cx = width / 2, cy = height / 2;
+            const radius = Math.min(width, height) * 0.30;
+
+            const existingScores = state.nodes.map(node => node.rankScore);
+            state.nodes = [];
+            for (let i = 0; i < state.n; i++) {
+                const angle = -Math.PI / 2 + (2 * Math.PI * i) / state.n;
+                state.nodes.push({
+                    id: i,
+                    label: NODE_LABELS[i],
+                    x: cx + radius * Math.cos(angle),
+                    y: cy + radius * Math.sin(angle),
+                    radius: NODE_RADIUS,
+                    rankScore: existingScores[i] !== undefined ? existingScores[i] : null
+                });
+            }
+        }
+
+        function generateRandomEdges() {
+            state.edges.clear();
+            const n = state.n;
+            const perm = Array.from({ length: n }, (_, i) => i);
+            for (let i = n - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [perm[i], perm[j]] = [perm[j], perm[i]];
+            }
+            for (let k = 0; k < n; k++) state.edges.add(`${perm[k]}->${perm[(k + 1) % n]}`);
+
+            for (let i = 0; i < n; i++) {
+                for (let j = 0; j < n; j++) {
+                    if (i === j) {
+                        if (Math.random() < 0.22) state.edges.add(`${i}->${j}`);
+                    } else if (!state.edges.has(`${i}->${j}`)) {
+                        if (Math.random() < 0.28) state.edges.add(`${i}->${j}`);
+                    }
+                }
+            }
+        }
+
+        function toggleEdge(u, v) {
+            const key = `${u}->${v}`;
+            const labelU = NODE_LABELS[u], labelV = NODE_LABELS[v];
+            if (state.edges.has(key)) {
+                state.edges.delete(key);
+                showToast(u === v ? `Removed circular self-loop on ${labelU}` : `Removed arch ${labelU} → ${labelV}`);
+            } else {
+                state.edges.add(key);
+                showToast(u === v ? `Added circular self-loop on ${labelU}` : `Added arch ${labelU} → ${labelV}`);
+            }
+            state.nodes.forEach(node => node.rankScore = null);
+            state.highlightedEdge = null;
+            updateEdgeCounter();
+            drawGraph();
+        }
+
+        function updateEdgeCounter() {
+            const count = state.edges.size;
+            edgeCountBadge.textContent = `${count} ${count === 1 ? 'arch' : 'arches'}`;
+        }
+
+        function showToast(msg) {
+            toastEl.textContent = msg;
+            toastEl.classList.remove('opacity-0');
+            toastEl.classList.add('opacity-100');
+            if (toastTimer) clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toastEl.classList.remove('opacity-100');
+                toastEl.classList.add('opacity-0');
+            }, 1800);
+        }
+
+        // --- Canvas Rendering ---
+        function drawGraph() {
+            const rect = canvasContainer.getBoundingClientRect();
+            ctx.clearRect(0, 0, rect.width, rect.height);
+
+            const highlighted = state.highlightedEdge;
+            state.edges.forEach(edgeKey => {
+                const [uStr, vStr] = edgeKey.split('->');
+                const u = parseInt(uStr, 10), v = parseInt(vStr, 10);
+                if (highlighted && highlighted.from === u && highlighted.to === v) return;
+                if (u === v) drawSelfLoop(state.nodes[u], false);
+                else drawDirectedEdge(state.nodes[u], state.nodes[v], state.edges.has(`${v}->${u}`), false);
+            });
+
+            if (highlighted && state.edges.has(`${highlighted.from}->${highlighted.to}`)) {
+                const u = highlighted.from, v = highlighted.to;
+                if (u === v) drawSelfLoop(state.nodes[u], true);
+                else drawDirectedEdge(state.nodes[u], state.nodes[v], state.edges.has(`${v}->${u}`), true);
+            }
+
+            if (state.isDragging && state.dragStartNode !== null) {
+                const startNode = state.nodes[state.dragStartNode];
+                const targetNode = state.hoveredNode !== null ? state.nodes[state.hoveredNode] : null;
+                const endX = targetNode ? targetNode.x : state.pointerPos.x;
+                const endY = targetNode ? targetNode.y : state.pointerPos.y;
+
+                if (targetNode === null || targetNode.id !== startNode.id) {
+                    ctx.save();
+                    ctx.beginPath();
+                    ctx.setLineDash([6, 6]);
+                    const dragColor = state.colorMode ? NODE_COLORS[startNode.id] : '#4f46e5';
+                    ctx.strokeStyle = dragColor;
+                    ctx.lineWidth = 2.5;
+                    const dragAngle = Math.atan2(endY - startNode.y, endX - startNode.x);
+                    const showHead = Math.hypot(endX - startNode.x, endY - startNode.y) > 16;
+                    const tipOffset = targetNode ? getEffectiveNodeRadius(targetNode) + 4 : 0;
+                    const tipX = endX - tipOffset * Math.cos(dragAngle), tipY = endY - tipOffset * Math.sin(dragAngle);
+                    const bodyBack = showHead ? 11 * 0.7 : 0;
+                    ctx.moveTo(startNode.x, startNode.y);
+                    ctx.lineTo(tipX - bodyBack * Math.cos(dragAngle), tipY - bodyBack * Math.sin(dragAngle));
+                    ctx.stroke();
+                    if (showHead) drawArrowhead(tipX, tipY, dragAngle, dragColor, 11);
+                    ctx.restore();
+                }
+            }
+
+            state.nodes.forEach(node => drawNode(node));
+        }
+
+        function getEffectiveNodeRadius(node) {
+            return node.rankScore !== null ? node.radius + Math.min(9, node.rankScore * 20) : node.radius;
+        }
+
+        function drawDirectedEdge(fromNode, toNode, isBidirectional, isHighlighted = false) {
+            const dx = toNode.x - fromNode.x, dy = toNode.y - fromNode.y;
+            const dist = Math.hypot(dx, dy);
+            if (dist === 0) return;
+
+            const angle = Math.atan2(dy, dx);
+            const curveOffset = isBidirectional ? 25 : 0;
+            const midX = (fromNode.x + toNode.x) / 2, midY = (fromNode.y + toNode.y) / 2;
+            const perpAngle = angle - Math.PI / 2;
+            const ctrlX = midX + curveOffset * Math.cos(perpAngle);
+            const ctrlY = midY + curveOffset * Math.sin(perpAngle);
+
+            const fromR = getEffectiveNodeRadius(fromNode), toR = getEffectiveNodeRadius(toNode);
+
+            const angleToTarget = Math.atan2(toNode.y - ctrlY, toNode.x - ctrlX);
+            const targetEdgeX = toNode.x - (toR + 3) * Math.cos(angleToTarget);
+            const targetEdgeY = toNode.y - (toR + 3) * Math.sin(angleToTarget);
+
+            const angleFromSource = Math.atan2(ctrlY - fromNode.y, ctrlX - fromNode.x);
+            const startEdgeX = fromNode.x + fromR * Math.cos(angleFromSource);
+            const startEdgeY = fromNode.y + fromR * Math.sin(angleFromSource);
+
+            const strokeColor = state.colorMode ? NODE_COLORS[fromNode.id] : (isHighlighted ? '#f59e0b' : (isBidirectional ? '#4f46e5' : '#475569'));
+
+            ctx.save();
+            if (isHighlighted) { ctx.shadowColor = state.colorMode ? strokeColor : 'rgba(245, 158, 11, 0.55)'; ctx.shadowBlur = 12; }
+            ctx.beginPath();
+            ctx.strokeStyle = strokeColor;
+            ctx.lineWidth = isHighlighted ? 4.4 : 2.2;
+            const headSize = isHighlighted ? 14 : 11;
+            const bodyEndX = targetEdgeX - headSize * 0.7 * Math.cos(angleToTarget);
+            const bodyEndY = targetEdgeY - headSize * 0.7 * Math.sin(angleToTarget);
+            ctx.moveTo(startEdgeX, startEdgeY);
+            ctx.quadraticCurveTo(ctrlX, ctrlY, bodyEndX, bodyEndY);
+            ctx.stroke();
+            drawArrowhead(targetEdgeX, targetEdgeY, angleToTarget, strokeColor, headSize);
+            ctx.restore();
+        }
+
+        function drawSelfLoop(node, isHighlighted = false) {
+            const rect = canvasContainer.getBoundingClientRect();
+            const cx = rect.width / 2, cy = rect.height / 2;
+
+            let outwardAngle = Math.atan2(node.y - cy, node.x - cx);
+            if (Math.hypot(node.x - cx, node.y - cy) < 5) outwardAngle = -Math.PI / 2;
+
+            const nodeR = getEffectiveNodeRadius(node);
+            const offsetDist = nodeR * 0.38;
+            const loopRadius = nodeR + 13;
+            const loopCenterX = node.x + offsetDist * Math.cos(outwardAngle);
+            const loopCenterY = node.y + offsetDist * Math.sin(outwardAngle);
+
+            const halfSweep = Math.PI * 0.70;
+            const startAngle = outwardAngle - halfSweep;
+            const endAngle = outwardAngle + halfSweep;
+            const strokeColor = state.colorMode ? NODE_COLORS[node.id] : (isHighlighted ? '#f59e0b' : '#d97706');
+
+            ctx.save();
+            if (isHighlighted) { ctx.shadowColor = state.colorMode ? strokeColor : 'rgba(245, 158, 11, 0.65)'; ctx.shadowBlur = 12; }
+            ctx.beginPath();
+            ctx.strokeStyle = strokeColor;
+            ctx.lineWidth = isHighlighted ? 4.4 : 2.4;
+            const loopHead = isHighlighted ? 13 : 10;
+            ctx.arc(loopCenterX, loopCenterY, loopRadius, startAngle, endAngle - (loopHead * 0.7) / loopRadius, false);
+            ctx.stroke();
+
+            const arrowTipX = loopCenterX + loopRadius * Math.cos(endAngle);
+            const arrowTipY = loopCenterY + loopRadius * Math.sin(endAngle);
+            // clockwise arc: direction of travel at the end point is the tangent, endAngle + 90deg
+            drawArrowhead(arrowTipX, arrowTipY, endAngle + Math.PI / 2 + LOOP_ARROW_ROTATION, strokeColor, loopHead);
+            ctx.restore();
+        }
+
+        function drawArrowhead(x, y, angle, color, size = 11) {
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.rotate(angle);
+            ctx.beginPath();
+            ctx.fillStyle = color;
+            ctx.moveTo(0, 0);
+            ctx.lineTo(-size, -size * 0.45);
+            ctx.lineTo(-size * 0.78, 0);
+            ctx.lineTo(-size, size * 0.45);
+            ctx.closePath();
+            ctx.fill();
+            ctx.restore();
+        }
+
+        function drawNode(node) {
+            const cm = state.colorMode;
+            const col = NODE_COLORS[node.id];
+            const isHovered = state.hoveredNode === node.id;
+            const isDragStart = state.dragStartNode === node.id;
+            const isMatrixSource = state.highlightedEdge && state.highlightedEdge.from === node.id;
+            const isMatrixTarget = state.highlightedEdge && state.highlightedEdge.to === node.id;
+            const active = isHovered || isDragStart || isMatrixSource || isMatrixTarget;
+            const hasScore = node.rankScore !== null;
+            const dynamicRadius = getEffectiveNodeRadius(node);
+
+            ctx.save();
+            if (active) {
+                ctx.beginPath();
+                ctx.arc(node.x, node.y, dynamicRadius + 6, 0, Math.PI * 2);
+                if (cm) { ctx.globalAlpha = 0.22; ctx.fillStyle = col; }
+                else ctx.fillStyle = (isMatrixSource || isMatrixTarget) ? 'rgba(245, 158, 11, 0.24)' : 'rgba(79, 70, 229, 0.16)';
+                ctx.fill();
+                ctx.globalAlpha = 1;
+            }
+
+            ctx.beginPath();
+            ctx.arc(node.x, node.y, dynamicRadius, 0, Math.PI * 2);
+            ctx.fillStyle = '#ffffff';
+            ctx.fill();
+            if (cm) {
+                ctx.globalAlpha = 0.14;
+                ctx.fillStyle = col;
+                ctx.fill();
+                ctx.globalAlpha = 1;
+            } else if (isMatrixSource || isMatrixTarget || isDragStart) {
+                ctx.fillStyle = (isMatrixSource || isMatrixTarget) ? '#fffbeb' : '#eef2ff';
+                ctx.fill();
+            }
+
+            ctx.lineWidth = active ? 3.2 : 2.5;
+            ctx.strokeStyle = cm ? col : ((isMatrixSource || isMatrixTarget) ? '#f59e0b' : (isHovered || isDragStart ? '#4f46e5' : '#1e293b'));
+            ctx.stroke();
+
+            ctx.fillStyle = cm ? col : '#0f172a';
+            ctx.font = '700 15px Inter, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(node.label, node.x, hasScore ? node.y - 5 : node.y);
+
+            if (hasScore) {
+                ctx.fillStyle = cm ? col : '#059669';
+                ctx.font = '600 10px Inter, sans-serif';
+                ctx.fillText(`${(node.rankScore * 100).toFixed(1)}%`, node.x, node.y + 10);
+            }
+            ctx.restore();
+        }
+
+        // =====================================================================
+        // Exact rational arithmetic (BigInt fractions)
+        // =====================================================================
+        function bgcd(a, b) {
+            a = a < 0n ? -a : a; b = b < 0n ? -b : b;
+            while (b) { [a, b] = [b, a % b]; }
+            return a;
+        }
+        function F(n, d = 1n) {
+            n = BigInt(n); d = BigInt(d);
+            if (d < 0n) { n = -n; d = -d; }
+            const g = bgcd(n, d) || 1n;
+            return { n: n / g, d: d / g };
+        }
+        const fAdd = (a, b) => F(a.n * b.d + b.n * a.d, a.d * b.d);
+        const fSub = (a, b) => F(a.n * b.d - b.n * a.d, a.d * b.d);
+        const fMul = (a, b) => F(a.n * b.n, a.d * b.d);
+        const fDiv = (a, b) => F(a.n * b.d, a.d * b.n);
+        const fZero = a => a.n === 0n;
+        const fNum = a => Number(a.n) / Number(a.d);
+        function fTexWith(cmd) {
+            return a => {
+                if (a.d === 1n) return a.n.toString();
+                return `${a.n < 0n ? '-' : ''}\\${cmd}{${(a.n < 0n ? -a.n : a.n).toString()}}{${a.d.toString()}}`;
+            };
+        }
+        const fTex = fTexWith('dfrac');
+        const fTexS = fTexWith('tfrac');
+
+        // Gauss-Jordan on an augmented matrix of fractions (last column = RHS); records every row operation
+        function gaussJordan(mat, nUnknowns) {
+            const m = mat.map(row => row.map(x => ({ ...x })));
+            const rows = m.length;
+            const pivots = [];
+            const steps = [];
+            const L = i => `R_{${i + 1}}`;
+            const snap = () => m.map(row => row.map(x => ({ ...x })));
+            let r = 0;
+            for (let c = 0; c < nUnknowns && r < rows; c++) {
+                let p = -1;
+                for (let i = r; i < rows; i++) if (!fZero(m[i][c])) { p = i; break; }
+                if (p === -1) continue;
+                if (p !== r) {
+                    [m[r], m[p]] = [m[p], m[r]];
+                    steps.push({ op: `${L(r)} \\leftrightarrow ${L(p)}`, mat: snap() });
+                }
+                const pv = m[r][c];
+                if (!(pv.n === 1n && pv.d === 1n)) {
+                    m[r] = m[r].map(x => fDiv(x, pv));
+                    steps.push({ op: `${L(r)} \\leftarrow \\left(${fTexS(fDiv(F(1), pv))}\\right) ${L(r)}`, mat: snap() });
+                }
+                for (let i = 0; i < rows; i++) {
+                    if (i !== r && !fZero(m[i][c])) {
+                        const factor = m[i][c];
+                        m[i] = m[i].map((x, k) => fSub(x, fMul(factor, m[r][k])));
+                        steps.push({ op: `${L(i)} \\leftarrow ${L(i)} - \\left(${fTexS(factor)}\\right) ${L(r)}`, mat: snap() });
+                    }
+                }
+                pivots.push({ col: c, row: r });
+                r++;
+            }
+            return { m, pivots, steps };
+        }
+
+        // --- KaTeX helpers ---
+        function texInline(tex) {
+            try { return katex.renderToString(tex, { displayMode: false, throwOnError: false }); }
+            catch (e) { return tex; }
+        }
+        function texDisplay(tex) {
+            try { return katex.renderToString(tex, { displayMode: true, throwOnError: false }); }
+            catch (e) { return tex; }
+        }
+        function renderTex(el, tex) { el.innerHTML = texDisplay(tex); }
+        function renderStaticTex() {
+            document.querySelectorAll('.tx[data-tex]').forEach(el => { el.innerHTML = texInline(el.dataset.tex); });
+        }
+
+        // Matrix as a CSS grid: every cell is its own box (reliable hover), parentheses are stretched SVG curves
+        const PAREN_L = '<span class="mx-p" data-side="l"></span>';
+        const PAREN_R = '<span class="mx-p" data-side="r"></span>';
+
+        // Parentheses are real KaTeX delimiters (as in pmatrix), sized to the measured grid height
+        function fitParens(mx) {
+            const g = mx.querySelector('.mx-g');
+            const H = g.getBoundingClientRect().height;
+            if (!H || (mx._h && Math.abs(mx._h - H) < 0.5)) return;
+            mx._h = H;
+            const fs = parseFloat(getComputedStyle(mx).fontSize) * 1.21; // .katex is 1.21em
+            const tot = (H / fs + 0.1).toFixed(3);
+            const dep = ((H / fs + 0.1) / 2 - 0.25).toFixed(3);
+            const ph = `\\vphantom{\\rule[-${dep}em]{0pt}{${tot}em}}`;
+            katex.render(`\\left(${ph}\\right.`, mx.querySelector('.mx-p[data-side="l"]'), { throwOnError: false });
+            katex.render(`\\left.${ph}\\right)`, mx.querySelector('.mx-p[data-side="r"]'), { throwOnError: false });
+        }
+        const mxSeen = new WeakSet();
+        const mxResize = new ResizeObserver(entries => entries.forEach(en => {
+            const mx = en.target.closest('.mx');
+            if (!mx || !mx.isConnected) { mxResize.unobserve(en.target); return; }
+            fitParens(mx);
+        }));
+        new MutationObserver(() => {
+            document.querySelectorAll('.mx-g').forEach(g => {
+                if (!mxSeen.has(g)) { mxSeen.add(g); mxResize.observe(g); }
+            });
+        }).observe(document.body, { childList: true, subtree: true });
+
+        // rows: array of arrays; a cell is a TeX string or { tex, from, to } (hoverable edge j -> i)
+        function gridMatrix(rows, opts = {}) {
+            const nc = rows[0].length;
+            const cells = [];
+            rows.forEach(row => row.forEach((cell, j) => {
+                const c = typeof cell === 'string' ? { tex: cell } : cell;
+                const hv = c.from !== undefined;
+                cells.push(`<div class="mx-c${opts.aug && j === nc - 1 ? ' bar' : ''}"${hv ? ` data-from="${c.from}" data-to="${c.to}" style="--nc:${NODE_COLORS[c.from]}"` : ''}>${texInline(c.tex)}</div>`);
+            }));
+            return `<div class="mx">${PAREN_L}<div class="mx-g" style="grid-template-columns:repeat(${nc},auto)">${cells.join('')}</div>${PAREN_R}</div>`;
+        }
+        function labeledMatrix(labelTex, rows, opts) {
+            return `<div class="mxrow"><span class="mx-label">${texInline(labelTex)}</span>${gridMatrix(rows, opts)}</div>`;
+        }
+
+        // =====================================================================
+        // PageRank engine: algebraic solution of (M' - I) r = 0, sum(r) = 1
+        // =====================================================================
+        function computePageRank() {
+            const n = state.n;
+
+            const A = Array.from({ length: n }, () => Array(n).fill(0));
+            const colSums = Array(n).fill(0);
+            state.edges.forEach(edgeKey => {
+                const [uStr, vStr] = edgeKey.split('->');
+                const from = parseInt(uStr, 10), to = parseInt(vStr, 10);
+                A[to][from] = 1;
+                colSums[from] += 1;
+            });
+
+            // M displayed (dangling columns left as zero) and Mp used in algebra (dangling -> 1/n)
+            const M = Array.from({ length: n }, () => Array(n).fill(0));
+            const Mp = Array.from({ length: n }, () => Array(n).fill(null));
+            let hasDangling = false;
+            for (let col = 0; col < n; col++) {
+                for (let row = 0; row < n; row++) {
+                    if (colSums[col] === 0) {
+                        hasDangling = true;
+                        M[row][col] = 0;
+                        Mp[row][col] = F(1, n);
+                    } else {
+                        M[row][col] = A[row][col] / colSums[col];
+                        Mp[row][col] = F(A[row][col], colSums[col]);
+                    }
+                }
+            }
+
+            // Homogeneous system (Mp - I) r = 0, augmented with a zero column
+            const sys = [];
+            for (let i = 0; i < n; i++) {
+                const row = [];
+                for (let j = 0; j < n; j++) row.push(i === j ? fSub(Mp[i][j], F(1)) : Mp[i][j]);
+                row.push(F(0));
+                sys.push(row);
+            }
+
+            const { m: reduced, pivots, steps } = gaussJordan(sys, n);
+            const pivotCols = pivots.map(p => p.col);
+            const freeCols = [...Array(n).keys()].filter(c => !pivotCols.includes(c));
+            const unique = freeCols.length === 1;
+
+            // Free variable(s) = 1, pivot variables read off the reduced rows
+            let v = Array(n).fill(null);
+            freeCols.forEach(c => { v[c] = F(1); });
+            pivots.forEach(p => {
+                let val = F(0);
+                freeCols.forEach(c => { val = fSub(val, fMul(reduced[p.row][c], v[c])); });
+                v[p.col] = val;
+            });
+            if (v.every(x => x.n <= 0n)) v = v.map(x => F(-x.n, x.d));
+
+            const total = v.reduce((a, b) => fAdd(a, b), F(0));
+            const failed = v.some(x => x.n < 0n) || fZero(total);
+            const rFrac = failed ? v : v.map(x => fDiv(x, total));
+            const eigenvector = rFrac.map(fNum);
+
+            state.computedResults = { A, M, Mp, colSums, sys, reduced, steps, freeCols, v, total, rFrac, eigenvector, unique, failed, hasDangling };
+
+            state.nodes.forEach((node, idx) => { node.rankScore = failed ? null : eigenvector[idx]; });
+            drawGraph();
+            renderResults();
+        }
+
+        // --- Render Results ---
+        function renderResults() {
+            const res = state.computedResults;
+            if (!res) return;
+            const n = state.n;
+
+            emptyResultsState.classList.add('hidden');
+            resultsContainer.classList.remove('hidden');
+
+            // Step 1: A (hoverable 1s)
+            const Arows = res.A.map((row, i) => row.map((v, j) => v === 1 ? { tex: '1', from: j, to: i } : '0'));
+            adjacencyMatrixTable.innerHTML = labeledMatrix('A =', Arows);
+            attachMatrixHoverListeners(adjacencyMatrixTable);
+
+            // Step 2: M (hoverable fractions)
+            const Mrows = res.A.map((row, i) => row.map((v, j) => {
+                if (v === 1 && res.colSums[j] > 0) {
+                    const d = res.colSums[j];
+                    return { tex: d === 1 ? '1' : `\\dfrac{1}{${d}}`, from: j, to: i };
+                }
+                return '0';
+            }));
+            stochasticMatrixTable.innerHTML = labeledMatrix('M =', Mrows);
+            attachMatrixHoverListeners(stochasticMatrixTable);
+
+            danglingNote.classList.toggle('hidden', !res.hasDangling);
+
+            // Step 3
+            if (res.failed) {
+                nonUniqueNote.classList.remove('hidden');
+                nonUniqueNote.textContent = 'The stationary vector is not unique (the graph has several closed classes) and no non-negative representative could be chosen automatically.';
+                eigenvectorTex.innerHTML = '';
+                eigenvectorBars.innerHTML = '';
+                convergenceInfo.textContent = 'No unique solution';
+                vectorSumCheck.textContent = '';
+            } else {
+                if (!res.unique) {
+                    nonUniqueNote.classList.remove('hidden');
+                    nonUniqueNote.textContent = 'The system has infinitely many solutions (the graph has several closed classes, so r is not unique). Showing one valid representative.';
+                } else {
+                    nonUniqueNote.classList.add('hidden');
+                }
+
+                eigenvectorTex.innerHTML = labeledMatrix('r =', res.rFrac.map(x => [fTex(x)]));
+
+                const maxVal = Math.max(...res.eigenvector);
+                const ranked = res.eigenvector.map((val, idx) => ({ val, idx })).sort((a, b) => b.val - a.val);
+                const rankMap = {};
+                ranked.forEach((item, pos) => { rankMap[item.idx] = pos + 1; });
+
+                eigenvectorBars.innerHTML = res.eigenvector.map((val, idx) => {
+                    const pct = (val * 100).toFixed(2);
+                    const barWidth = maxVal > 0 ? Math.max(4, (val / maxVal) * 100) : 0;
+                    const rank = rankMap[idx];
+                    const isTop = rank === 1;
+                    return `
+                        <div class="p-2.5 rounded-xl border ${isTop ? 'bg-emerald-50/60 border-emerald-200' : 'bg-slate-50 border-slate-200/80'}">
+                            <div class="flex items-center justify-between text-xs mb-1.5">
+                                <div class="flex items-center gap-2">
+                                    <span class="w-5 h-5 rounded-md ${isTop ? 'bg-emerald-600 text-white' : 'bg-slate-200 text-slate-700'} font-bold flex items-center justify-center text-[11px]">${NODE_LABELS[idx]}</span>
+                                    <span class="font-semibold text-slate-800">Page ${NODE_LABELS[idx]}</span>
+                                    <span class="text-[10px] font-medium px-1.5 py-0.5 rounded bg-white border border-slate-200 text-slate-500">Rank #${rank}</span>
+                                </div>
+                                <div class="text-right">
+                                    <span class="font-bold text-slate-900">${pct}%</span>
+                                </div>
+                            </div>
+                            <div class="w-full h-2 bg-slate-200/80 rounded-full overflow-hidden">
+                                <div class="h-full rounded-full transition-all duration-500 ${isTop ? 'bg-emerald-500' : 'bg-indigo-500'}" style="width: ${barWidth}%"></div>
+                            </div>
+                        </div>`;
+                }).join('');
+
+                convergenceInfo.textContent = res.unique ? 'Exact solution (Gauss–Jordan)' : 'Non-unique solution';
+                vectorSumCheck.innerHTML = texInline(`\\sum_i r_i = ${fTex(res.rFrac.reduce((a, b) => fAdd(a, b), F(0)))}`);
+            }
+
+            renderCalculationWalkthrough(res);
+        }
+
+        function renderCalculationWalkthrough(res) {
+            const n = state.n;
+            const { Mp, sys, reduced, rFrac, failed } = res;
+
+            // 1. Equations r_i = sum_j Mp[i][j] r_j
+            const eqs = [];
+            for (let i = 0; i < n; i++) {
+                const terms = [];
+                for (let j = 0; j < n; j++) {
+                    if (!fZero(Mp[i][j])) {
+                        const c = (Mp[i][j].n === 1n && Mp[i][j].d === 1n) ? '' : fTexS(Mp[i][j]);
+                        terms.push(`${c}\\,r_{${NODE_LABELS[j]}}`);
+                    }
+                }
+                eqs.push(`r_{${NODE_LABELS[i]}} &= ${terms.length ? terms.join(' + ') : '0'}`);
+            }
+            renderTex(linearEquationsList, `\\begin{aligned}${eqs.join(' \\\\ ')}\\end{aligned}`);
+
+            // 2. Full Gauss-Jordan trace
+            gaussSteps.innerHTML = '';
+            const addStep = (labelTex, mat) => {
+                const wrap = document.createElement('div');
+                wrap.className = 'bg-white rounded-lg border border-slate-200 px-3 py-1.5';
+                wrap.innerHTML = `<div class="text-[12px] text-slate-600">${texInline(labelTex)}</div>
+                                  <div class="mxrow">${gridMatrix(mat.map(row => row.map(fTex)), { aug: true })}</div>`;
+                gaussSteps.appendChild(wrap);
+            };
+            addStep('\\text{Start: }\\left(\\,M-I\\;\\middle|\\;0\\,\\right)', sys);
+            res.steps.forEach(st => addStep(st.op, st.mat));
+            if (res.steps.length === 0) addStep('\\text{Already in reduced form}', reduced);
+
+            // 3. Solution and normalization
+            if (failed) {
+                normalizationSteps.innerHTML = '';
+            } else {
+                const freeNames = res.freeCols.map(c => `r_{${NODE_LABELS[c]}}`).join(',\\, ');
+                const vList = res.v.map((x, i) => `r_{${NODE_LABELS[i]}} &= ${fTexS(x)}`).join(' \\\\ ');
+                const inv = fDiv(F(1), res.total);
+                normalizationSteps.innerHTML =
+                    texDisplay(`\\begin{aligned}
+                        &\\text{Free variable: } ${freeNames} = 1 \\\\
+                        ${vList} \\\\
+                        \\textstyle\\sum_i v_i &= ${fTexS(res.total)}
+                        \\end{aligned}`) +
+                    `<div class="mxrow">${texInline(`r = ${fTex(inv)}\\,v =`)}${gridMatrix(rFrac.map(x => [fTex(x)]))}</div>`;
+            }
+        }
+
+        function attachMatrixHoverListeners(containerEl) {
+            containerEl.querySelectorAll('.mx-c[data-from]').forEach(cell => {
+                const from = parseInt(cell.dataset.from, 10);
+                const to = parseInt(cell.dataset.to, 10);
+                const setLit = on => document.querySelectorAll(`.mx-c[data-from="${from}"][data-to="${to}"]`)
+                    .forEach(c => c.classList.toggle('lit', on));
+                cell.addEventListener('mouseenter', () => {
+                    state.highlightedEdge = { from, to };
+                    setLit(true);
+                    drawGraph();
+                });
+                cell.addEventListener('mouseleave', () => {
+                    state.highlightedEdge = null;
+                    setLit(false);
+                    drawGraph();
+                });
+            });
+        }
+
+        // --- Student Self-Check ---
+        function buildStudentPredictionInputs() {
+            predictionFeedback.textContent = '';
+            predictionInputsContainer.innerHTML = Array.from({ length: state.n }, (_, i) => `
+                <div class="bg-white p-2 rounded-xl border border-indigo-200 flex flex-col">
+                    <label for="pred_${i}" class="text-[11px] font-bold text-indigo-900 mb-1">Page ${NODE_LABELS[i]}</label>
+                    <input id="pred_${i}" type="text" inputmode="decimal" autocomplete="off" placeholder="1/4 or 25%"
+                        class="w-full text-xs px-2 py-1.5 rounded-lg border border-slate-200 focus:outline-none focus:border-indigo-500">
+                </div>
+            `).join('');
+        }
+
+        function parseAnswer(str) {
+            str = (str || '').trim().replace(',', '.');
+            if (!str) return NaN;
+            if (str.endsWith('%')) return parseFloat(str) / 100;
+            if (str.includes('/')) {
+                const [a, b] = str.split('/').map(Number);
+                return b ? a / b : NaN;
+            }
+            return Number(str);
+        }
+
+        function verifyStudentPrediction() {
+            if (!state.computedResults) computePageRank();
+            if (state.computedResults.failed) {
+                predictionFeedback.className = 'text-xs font-semibold text-amber-700';
+                predictionFeedback.textContent = 'This graph has no unique PageRank vector.';
+                return;
+            }
+            const target = state.computedResults.eigenvector;
+            let userSum = 0, maxError = 0;
+
+            for (let i = 0; i < state.n; i++) {
+                const val = parseAnswer(document.getElementById(`pred_${i}`).value);
+                if (isNaN(val)) {
+                    predictionFeedback.className = 'text-xs font-semibold text-rose-600';
+                    predictionFeedback.textContent = `Please enter a value for Page ${NODE_LABELS[i]} (e.g. 1/4 or 25%).`;
+                    return;
+                }
+                userSum += val;
+                maxError = Math.max(maxError, Math.abs(val - target[i]));
+            }
+
+            if (Math.abs(userSum - 1) > 0.03) {
+                predictionFeedback.className = 'text-xs font-semibold text-amber-700';
+                predictionFeedback.textContent = `Your entries sum to ${(userSum * 100).toFixed(1)}% (they must sum to 100%).`;
+                return;
+            }
+            if (maxError <= 0.025) {
+                predictionFeedback.className = 'text-xs font-semibold text-emerald-700';
+                predictionFeedback.textContent = 'Spot on! Your vector matches the exact solution.';
+            } else {
+                predictionFeedback.className = 'text-xs font-semibold text-rose-600';
+                predictionFeedback.textContent = `Not quite (largest error ${(maxError * 100).toFixed(1)} percentage points). Compare with Step 3 on the right!`;
+            }
+        }
+
+        // --- Event Listeners ---
+        function setupEventListeners() {
+            window.addEventListener('resize', resizeCanvas);
+
+            const handlePointerDown = (e) => {
+                if (e.type === 'touchstart') e.preventDefault();
+                const pos = getPointerCoords(e);
+                state.pointerPos = pos;
+                const hitNode = findNodeAt(pos.x, pos.y);
+                if (hitNode !== null) {
+                    state.isDragging = true;
+                    state.dragStartNode = hitNode;
+                    state.hoveredNode = hitNode;
+                    drawGraph();
+                }
+            };
+
+            const handlePointerMove = (e) => {
+                if (e.type === 'touchmove') e.preventDefault();
+                const pos = getPointerCoords(e);
+                state.pointerPos = pos;
+                const hitNode = findNodeAt(pos.x, pos.y);
+                if (hitNode !== state.hoveredNode || state.isDragging) {
+                    state.hoveredNode = hitNode;
+                    canvas.style.cursor = hitNode !== null ? 'pointer' : 'default';
+                    drawGraph();
+                }
+            };
+
+            const handlePointerUp = (e) => {
+                if (!state.isDragging) return;
+                const pos = getPointerCoords(e);
+                const releaseNode = findNodeAt(pos.x, pos.y);
+                const startNode = state.dragStartNode;
+                state.isDragging = false;
+                state.dragStartNode = null;
+                if (startNode !== null && releaseNode !== null) toggleEdge(startNode, releaseNode);
+                else drawGraph();
+            };
+
+            canvas.addEventListener('mousedown', handlePointerDown);
+            window.addEventListener('mousemove', handlePointerMove);
+            window.addEventListener('mouseup', handlePointerUp);
+            canvas.addEventListener('touchstart', handlePointerDown, { passive: false });
+            canvas.addEventListener('touchmove', handlePointerMove, { passive: false });
+            canvas.addEventListener('touchend', handlePointerUp);
+
+            document.querySelectorAll('.node-count-btn').forEach(btn => {
+                btn.addEventListener('click', () => initializeGraph(parseInt(btn.dataset.n, 10), true));
+            });
+
+            document.getElementById('randomGraphBtn').addEventListener('click', () => {
+                initializeGraph(state.n, true);
+                showToast(`Generated random graph with ${state.n} nodes`);
+            });
+
+            document.getElementById('clearEdgesBtn').addEventListener('click', () => {
+                state.edges.clear();
+                state.computedResults = null;
+                state.highlightedEdge = null;
+                state.nodes.forEach(node => node.rankScore = null);
+                emptyResultsState.classList.remove('hidden');
+                resultsContainer.classList.add('hidden');
+                    updateEdgeCounter();
+                drawGraph();
+                showToast('Cleared all arches');
+            });
+
+            document.getElementById('confirmComputeBtn').addEventListener('click', () => {
+                computePageRank();
+                showToast('Computed Adjacency, Stochastic Matrix & PageRank');
+            });
+
+            toggleCalcBtn.addEventListener('click', () => {
+                const isHidden = calculationWalkthrough.classList.contains('hidden');
+                calculationWalkthrough.classList.toggle('hidden', !isHidden);
+                toggleCalcBtnLabel.textContent = isHidden ? 'Hide Calculation' : 'Show Calculation';
+            });
+
+            exerciseModeToggle.addEventListener('change', (e) => {
+                if (e.target.checked) {
+                    studentCheckPanel.classList.remove('hidden');
+                    buildStudentPredictionInputs();
+                } else {
+                    studentCheckPanel.classList.add('hidden');
+                }
+            });
+
+            document.getElementById('colorModeToggle').addEventListener('change', (e) => {
+                state.colorMode = e.target.checked;
+                document.body.classList.toggle('color-mode', state.colorMode);
+                drawGraph();
+            });
+
+            document.getElementById('checkPredictionBtn').addEventListener('click', verifyStudentPrediction);
+        }
+
+        window.onload = init;
+    </script>
+</body>
+</html>
