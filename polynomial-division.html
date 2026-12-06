@@ -1,6 +1,5 @@
-<!doctype html>
-<html lang="en">
-<head>
+<!DOCTYPE html>
+<html lang="en"><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Polynomial Division</title>
@@ -12,16 +11,40 @@
 body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,sans-serif}
 main{max-width:860px;margin:0 auto;padding:20px 16px 60px}
 h1{font-size:1.4rem;margin:0 0 14px}
+section[hidden]{display:none}
+.tabs{display:flex;gap:6px;margin-bottom:16px;border-bottom:1px solid var(--line)}
+.tab{border:none;border-bottom:3px solid transparent;border-radius:0;background:none;padding:8px 14px;color:var(--muted)}
+.tab.active{color:var(--fg);border-bottom-color:var(--accent);font-weight:600}
 form{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-bottom:8px}
 label{display:flex;flex-direction:column;gap:4px;font-size:.9rem;color:var(--muted);flex:1 1 240px}
-input{font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--fg);width:100%}
+math-field{
+  font:inherit;
+  padding:6px 10px;
+  border:1px solid var(--line);
+  border-radius:8px;
+  background:var(--card);
+  color:var(--fg);
+  width:100%;
+  display:block;
+  --caret-color:var(--fg);
+  --selection-background-color:var(--accent-bg);
+  --selection-color:var(--fg);
+}
+math-field:focus-within{
+  outline:2px solid var(--accent);
+  outline-offset:-1px;
+}
+math-field::part(virtual-keyboard-toggle),
+math-field::part(menu-toggle){
+  display:none;
+}
 button{font:inherit;padding:8px 16px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--fg);cursor:pointer}
 button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
 button:disabled{opacity:.4;cursor:default}
-#err{color:var(--red);min-height:1.4em;font-size:.9rem}
+.err{color:var(--red);min-height:1.4em;font-size:.9rem}
 .nav{display:flex;gap:12px;align-items:center;margin:8px 0}
-#count{color:var(--muted);min-width:110px;text-align:center}
-#hint{color:var(--muted);font-size:.85rem;margin-bottom:10px}
+.count{color:var(--muted);min-width:110px;text-align:center}
+.hint{color:var(--muted);font-size:.85rem;margin-bottom:10px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:12px;overflow-x:auto}
 .long{display:flex;align-items:stretch}
 .long .katex-display{margin:0;text-align:left}
@@ -44,35 +67,74 @@ button:disabled{opacity:.4;cursor:default}
 .lright{padding:0;min-width:150px}
 .divisor{display:flex;align-items:center;height:calc(2.1em + 10px);border-bottom:2px solid var(--fg);padding:4px 0 0 24px;margin-bottom:6px}
 .lab{font-size:.85rem;color:var(--muted);font-weight:600}
+/* Ruffini */
+.rgrid{display:grid;justify-content:start;padding:6px 2px}
+.rcell{height:2.3em;display:flex;align-items:center;justify-content:center;white-space:nowrap;padding:0 10px}
+.rcell.bar{border-right:2px solid var(--fg)}
+.rcell.top{border-top:2px solid var(--fg)}
+.rcell.bar2{border-left:2px solid var(--fg)}
+#rinfo{margin:4px 0 8px}
 </style>
 </head>
 <body>
 <main>
-<h1>Polynomial long division</h1>
+<h1>Polynomial division</h1>
+<div class="tabs" role="tablist">
+  <button class="tab active" id="tabbtn-long" role="tab" type="button">Long division</button>
+  <button class="tab" id="tabbtn-ruf" role="tab" type="button">Ruffini</button>
+</div>
+
+<!-- ===================== LONG DIVISION ===================== -->
+<section id="tab-long">
 <form id="f">
-  <label><span class="tex" data-tex="p(x)"></span><input id="p" value="2x^3-3x^2+4x-5" autocomplete="off"></label>
-  <label><span class="tex" data-tex="q(x)"></span><input id="q" value="x^2-x+1" autocomplete="off"></label>
+  <label><span class="tex" data-tex="p(x)"></span><math-field id="p" math-virtual-keyboard-policy="manual">2x^3-3x^2+4x-5</math-field></label>
+  <label><span class="tex" data-tex="q(x)"></span><math-field id="q" math-virtual-keyboard-policy="manual">x^2-x+1</math-field></label>
   <button class="primary" type="submit">Start</button>
 </form>
-<div id="err"></div>
+<div id="err" class="err"></div>
 <div class="nav">
-  <button id="prev">← Previous</button>
-  <span id="count"></span>
+  <button id="prev" disabled>← Previous</button>
+  <span id="count" class="count">Start</span>
   <button id="next">Next →</button>
 </div>
-<div id="hint">Syntax: <code>3x^2 - x/2 + 1</code>, <code>(1/3)x^4</code>.</div>
+<div class="hint">Type <code>^</code> for exponents (press → to leave the exponent), <code>/</code> for fractions.</div>
 <div id="stage">
   <div class="card long">
     <div class="lleft" id="work"></div>
     <div class="lright"><div class="divisor" id="divisor"></div><div class="qwrap nobrace" id="quot"><div id="quotx"></div><div class="brace"></div><div class="banchor"><div class="blab">quotient</div></div></div>
       <div class="stop" id="stop" hidden><b>STOP</b> <span id="stopx"></span></div></div>
   </div>
-  <div class="card" id="cap"><div class="lab" id="lab"></div><div id="capx"></div></div>
-  <div class="card" id="result"><div class="lab">Result</div><div id="resx"></div></div>
+  <div class="card" id="cap"><div class="lab" id="lab">Press “Next” to start.</div><div id="capx"></div></div>
+  <div class="card" id="result" style="display:none"><div class="lab">Result</div><div id="resx"></div></div>
 </div>
+</section>
+
+<!-- ===================== RUFFINI ===================== -->
+<section id="tab-ruf" hidden>
+<form id="rf">
+  <label><span class="tex" data-tex="p(x)"></span><math-field id="rp" math-virtual-keyboard-policy="manual">2x^3-3x^2+4x-5</math-field></label>
+  <label style="flex:0 1 170px"><span>number <i>a</i> (divide by <i>x − a</i>)</span><math-field id="ra" math-virtual-keyboard-policy="manual">2</math-field></label>
+  <button class="primary" type="submit">Start</button>
+</form>
+<div id="rerr" class="err"></div>
+<div class="nav">
+  <button id="rprev" disabled>← Previous</button>
+  <span id="rcount" class="count">Start</span>
+  <button id="rnext">Next →</button>
+</div>
+<div class="hint">For <i>x + 3</i> enter <i>a = −3</i>. Missing powers are filled with 0 automatically.</div>
+<div id="rinfo"></div>
+<div class="card"><div class="rgrid" id="rwork"></div></div>
+<div class="card" id="rcap"><div class="lab" id="rlab">Press “Next” to start.</div><div id="rcapx"></div></div>
+<div class="card" id="rres" style="display:none"><div class="lab">Result</div><div id="rresx"></div></div>
+</section>
 </main>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js" crossorigin="anonymous"></script>
+<script>
+window.mathVirtualKeyboardPolicy = 'manual';
+</script>
+<script src="https://cdn.jsdelivr.net/npm/mathlive/dist/mathlive.min.js" crossorigin="anonymous"></script>
 <script>
 /* ---------- exact rational arithmetic ---------- */
 const gcd=(a,b)=>{a=a<0n?-a:a;b=b<0n?-b:b;while(b){[a,b]=[b,a%b]}return a};
@@ -93,10 +155,42 @@ const ZERO=()=>new Fr(0n);
 const dec=s=>{const [i,f='']=s.split('.');return new Fr(BigInt(i+f),10n**BigInt(f.length))};
 const num=s=>{const [a,b]=s.split('/');let v=dec(a);if(b!==undefined)v=v.div(dec(b));return v};
 
+/* ---------- normalize MathLive LaTeX to plain polynomial syntax ---------- */
+function latexToPlain(raw){
+  let s=String(raw||'')
+    .replace(/\\left\s*\(/g,'(')
+    .replace(/\\right\s*\)/g,')')
+    .replace(/\\left\s*\[/g,'(')
+    .replace(/\\right\s*\]/g,')')
+    .replace(/\\cdot|\\times|\\,|\\;|\\:|\\!|\\quad|\\qquad|\\ /g,'')
+    .replace(/\s+/g,'')
+    .replace(/[−–]/g,'-')
+    .replace(/X/g,'x');
+
+  const fracRe=/\\d?frac\{([^{}]+)\}\{([^{}]+)\}/;
+  let prev;
+  do{
+    prev=s;
+    s=s.replace(fracRe,(_,a,b)=>{
+      const mono=/^([+-]?)(\d+(?:\.\d+)?)?(x(?:\^\{?\d+\}?)?)$/.exec(a);
+      if(mono&&/^\d+(?:\.\d+)?$/.test(b)){
+        const sign=mono[1];
+        const coeff=mono[2]||'1';
+        return `${sign}(${coeff}/${b})${mono[3]}`;
+      }
+      return `(${a}/${b})`;
+    });
+  }while(s!==prev);
+
+  s=s.replace(/\^\{(\d+)\}/g,'^$1');
+  s=s.replace(/\{([^{}]+)\}/g,'$1');
+  return s;
+}
+
 /* ---------- polynomials: dense arrays, index = degree ---------- */
 const trim=p=>{while(p.length&&p[p.length-1].isZero())p.pop();return p};
 function parsePoly(str){
-  const s=str.replace(/\s+/g,'').replace(/[−–]/g,'-').replace(/\*/g,'').replace(/X/g,'x');
+  const s=latexToPlain(str).replace(/\*/g,'');
   if(!s) throw new Error('Empty polynomial');
   const re=/([+-]?)(?:\((-?\d+(?:\.\d+)?(?:\/\d+(?:\.\d+)?)?)\)|(\d+(?:\.\d+)?(?:\/\d+(?:\.\d+)?)?))?(x(?:\^(\d+))?)?/y;
   const terms=[];let pos=0,maxd=0;
@@ -112,6 +206,17 @@ function parsePoly(str){
   const p=Array.from({length:maxd+1},ZERO);
   terms.forEach(([c,d])=>{p[d]=p[d].add(c)});
   return trim(p);
+}
+
+/* a single rational number: 2, -3, 1/2, \frac{1}{2}, 0.5 */
+function parseNum(raw){
+  const s=latexToPlain(raw);
+  if(!s) throw new Error('Enter the number a');
+  const mt=/^([+-]?)\(?(-?\d+(?:\.\d+)?(?:\/\d+(?:\.\d+)?)?)\)?$/.exec(s);
+  if(!mt) throw new Error('a must be a number, e.g. 2, -3, 1/2 or 0.5');
+  let v=num(mt[2]);
+  if(mt[1]==='-') v=new Fr(-v.n,v.d);
+  return v;
 }
 
 function divide(p,q){
@@ -150,7 +255,7 @@ function tex(el,s,display=false){
   katex.render(s,el,{displayMode:display,throwOnError:false,trust:true,strict:false});
 }
 
-/* ---------- state & rendering ---------- */
+/* ---------- state & rendering: long division ---------- */
 const $=id=>document.getElementById(id);
 let S=null;
 
@@ -282,7 +387,7 @@ function render(){
   cx.innerHTML='';
   if(N===0){
     lab.textContent='';
-    tex(cx,'\\deg p<\\deg q\;\\Rightarrow\; s(x)=0,\;\; r(x)=p(x)',true);
+    tex(cx,'\\deg p<\\deg q\\;\\Rightarrow\\; s(x)=0,\\;\\; r(x)=p(x)',true);
   }else if(step===0){
     lab.textContent='Press “Next” to start.';
   }else{
@@ -311,22 +416,152 @@ function apply(){
   }catch(e){$('err').textContent=e.message}
 }
 
+/* ---------- Ruffini ---------- */
+let R=null;
+/* number as TeX (sign included, fractions as \frac) */
+const numTex=f=>f.d===1n?f.n.toString():(f.n<0n?'-':'')+`\\frac{${f.n<0n?-f.n:f.n}}{${f.d}}`;
+const parTex=f=>f.n<0n?`\\left(${numTex(f)}\\right)`:numTex(f);
+const divisorTex=a=>a.isZero()?'x':a.n<0n?`x+${numTex(new Fr(-a.n,a.d))}`:`x-${numTex(a)}`;
+const PHR=['a) bring down the leading coefficient','b) multiply the last result by a','c) add'];
+
+function rPhase(s){return s===1?0:(s%2===0?1:2)}
+
+function rBuild(){
+  const {c,a,b,m,n,step:s}=R;
+  const el=$('rwork');el.innerHTML='';
+  el.style.gridTemplateColumns=`auto repeat(${n+1},minmax(64px,auto))`;
+  const sc=s===0?0:(s%2?(s-1)/2+1:s/2);   // how many sums are visible
+  const pc=s<2?0:Math.floor(s/2);          // how many products are visible
+  const hi={};
+  if(s===1){hi.c0=RED;hi.b0=GREEN}
+  else if(s>=2&&s%2===0){const i=s/2;hi.a=BLUE;hi['b'+(i-1)]=RED;hi['m'+i]=GREEN}
+  else if(s>=3){const i=(s-1)/2;hi['c'+i]=RED;hi['m'+i]=BLUE;hi['b'+i]=GREEN}
+  const put=(row,col,cls,t,key)=>{
+    const d=document.createElement('div');
+    d.className='rcell '+cls+((n>=1&&col===n+2)?' bar2':'');d.style.gridRow=row;d.style.gridColumn=col;
+    if(t!==''){tex(d,hi[key]?boxWrap(hi[key])(t):t)}
+    el.appendChild(d);
+  };
+  put(1,1,'bar','','');
+  for(let i=0;i<=n;i++) put(1,i+2,'',numTex(c[i]),'c'+i);
+  put(2,1,'bar',numTex(a),'a');
+  for(let i=1;i<=n;i++) put(2,i+2,'',i<=pc?numTex(m[i]):'','m'+i);
+  put(3,1,'bar top','','');
+  for(let i=0;i<=n;i++) put(3,i+2,'top',i<sc?numTex(b[i]):'','b'+i);
+  if(s===2*n+1){
+    if(n>=1){
+      const w=document.createElement('div');w.className='brace-wrap';
+      w.style.gridRow=4;w.style.gridColumn=`2 / ${n+2}`;
+      w.innerHTML='<div class="brace"></div><div class="blab">quotient</div>';
+      el.appendChild(w);
+    }
+    const w2=document.createElement('div');w2.className='brace-wrap';
+    w2.style.gridRow=4;w2.style.gridColumn=`${n+2}`;
+    w2.innerHTML='<div class="brace"></div><div class="blab">remainder</div>';
+    el.appendChild(w2);
+  }
+}
+
+function rCaption(s){
+  const {c,a,b,m}=R;
+  if(s===1) return `${colorWrap(RED)(numTex(c[0]))}\\;\\longrightarrow\\;${colorWrap(GREEN)(numTex(b[0]))}`;
+  if(s%2===0){const i=s/2;
+    return `${colorWrap(BLUE)(parTex(a))}\\cdot${colorWrap(RED)(parTex(b[i-1]))}=${colorWrap(GREEN)(numTex(m[i]))}`;}
+  const i=(s-1)/2;
+  return `${colorWrap(RED)(numTex(c[i]))}+${colorWrap(BLUE)(parTex(m[i]))}=${colorWrap(GREEN)(numTex(b[i]))}`;
+}
+
+function rRender(){
+  const {p,a,b,n,step:s}=R,T=2*n+1,final=s===T;
+  $('rcount').textContent=s===0?'Start':`Step ${Math.floor(s/2)+1} / ${n+1} · ${PHR[rPhase(s)].slice(0,2)}`;
+  $('rprev').disabled=s===0;$('rnext').disabled=final;
+  tex($('rinfo'),`p(x)\\;\\div\\;\\left(${divisorTex(a)}\\right)`);
+  rBuild();
+  const lab=$('rlab'),cx=$('rcapx');cx.innerHTML='';
+  if(s===0){lab.textContent='Press “Next” to start.'}
+  else{lab.textContent=PHR[rPhase(s)];tex(cx,rCaption(s),true)}
+  const res=$('rres');
+  if(final){
+    res.style.display='';
+    const qp=[];for(let d=n-1;d>=0;d--) qp[d]=b[n-1-d];
+    const Q=n?polyTex(trim(qp)):'0',D=divisorTex(a),r=b[n],P=polyTex(p);
+    const prod=n?`\\left(${D}\\right)\\left(${Q}\\right)`:'';
+    const rp=r.isZero()?'':(n?'+':'')+numTex(r);
+    tex($('rresx'),`${P||'0'}=${prod+rp||'0'}`,true);
+  }else res.style.display='none';
+}
+
+function rApply(){
+  $('rerr').textContent='';
+  try{
+    let p=parsePoly($('rp').value);
+    const a=parseNum($('ra').value);
+    if(!p.length) p=[ZERO()];
+    const n=p.length-1;
+    const c=[];for(let d=n;d>=0;d--) c.push(p[d]);   // all coefficients, zeros included
+    const b=[c[0]],m=[null];
+    for(let i=1;i<=n;i++){m[i]=a.mul(b[i-1]);b[i]=c[i].add(m[i])}
+    R={p,c,a,b,m,n,step:0};
+    rRender();
+  }catch(e){$('rerr').textContent=e.message}
+}
+
+/* ---------- tabs ---------- */
+let activeTab='long';
+function showTab(name){
+  activeTab=name;
+  $('tab-long').hidden=name!=='long';
+  $('tab-ruf').hidden=name!=='ruf';
+  $('tabbtn-long').classList.toggle('active',name==='long');
+  $('tabbtn-ruf').classList.toggle('active',name==='ruf');
+}
+$('tabbtn-long').addEventListener('click',()=>showTab('long'));
+$('tabbtn-ruf').addEventListener('click',()=>showTab('ruf'));
+
 document.addEventListener('keydown',e=>{
-  if(e.target.tagName==='INPUT')return;
-  if(e.key==='ArrowRight')$('next').click();
-  if(e.key==='ArrowLeft')$('prev').click();
+  if(e.target.tagName==='INPUT'||e.target.tagName==='MATH-FIELD'||e.target.closest('math-field'))return;
+  const pre=activeTab==='long'?'':'r';
+  if(e.key==='ArrowRight')$(pre+'next').click();
+  if(e.key==='ArrowLeft')$(pre+'prev').click();
 });
+
+/* ---------- configure MathLive fields ---------- */
+function setupMathFields(){
+  if(window.mathVirtualKeyboard){
+    window.mathVirtualKeyboard.hide();
+  }
+  const ME=window.MathfieldElement||(window.MathLive&&window.MathLive.MathfieldElement);
+  if(ME){try{ME.soundsDirectory=null}catch(_){}}   // avoid 404 requests for key sounds
+  const onEnter={p:apply,q:apply,rp:rApply,ra:rApply};
+  Object.keys(onEnter).forEach(id=>{
+    const mf=$(id);
+    if(!mf)return;
+    mf.mathVirtualKeyboardPolicy='manual';
+    mf.menuItems=[];
+    mf.addEventListener('keydown',e=>{
+      if(e.key==='Enter'){
+        e.preventDefault();
+        onEnter[id]();
+      }
+    },true);
+  });
+}
 
 /* ---------- controls ---------- */
 $('f').addEventListener('submit',e=>{e.preventDefault();apply()});
 $('next').addEventListener('click',()=>{if(S&&S.step<3*S.steps.length){S.step++;render()}});
 $('prev').addEventListener('click',()=>{if(S&&S.step>0){S.step--;render()}});
+$('rf').addEventListener('submit',e=>{e.preventDefault();rApply()});
+$('rnext').addEventListener('click',()=>{if(R&&R.step<2*R.n+1){R.step++;rRender()}});
+$('rprev').addEventListener('click',()=>{if(R&&R.step>0){R.step--;rRender()}});
 
 window.addEventListener('load',()=>{
   if(typeof katex==='undefined'){$('err').textContent='KaTeX failed to load (check your internet connection).';return}
+  setupMathFields();
   document.querySelectorAll('.tex').forEach(el=>tex(el,el.dataset.tex));
   apply();
+  rApply();
 });
 </script>
-</body>
-</html>
+
+</body></html>
