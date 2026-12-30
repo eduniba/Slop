@@ -165,7 +165,7 @@
     </div>
 
     <!-- Right Small Collapsible Legend Side Menu -->
-    <aside id="legend-sidebar" class="fixed top-3 right-3 z-20 w-64 sm:w-72 bg-slate-900/88 backdrop-blur-md border border-slate-700/75 rounded-xl shadow-2xl overflow-hidden transition-all duration-200">
+    <aside id="legend-sidebar" class="fixed bottom-3 left-3 right-3 md:bottom-auto md:left-auto md:top-3 z-20 md:w-72 bg-slate-900/88 backdrop-blur-md border border-slate-700/75 rounded-xl shadow-2xl overflow-hidden transition-all duration-200">
         <!-- Legend Header -->
         <div class="px-3.5 py-2.5 border-b border-slate-800 flex items-center justify-between">
             <div class="flex items-center gap-2">
@@ -212,7 +212,7 @@
     </aside>
 
     <!-- Bottom-Left Subtle Coordinate Convention Badge -->
-    <div class="fixed bottom-3 left-3 z-10 hidden sm:flex items-center gap-3 px-3 py-1.5 rounded-lg bg-slate-900/75 backdrop-blur-md border border-slate-800 text-[11px] text-slate-400">
+    <div class="fixed bottom-3 left-3 z-10 hidden md:flex items-center gap-3 px-3 py-1.5 rounded-lg bg-slate-900/75 backdrop-blur-md border border-slate-800 text-[11px] text-slate-400">
         <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-red-500"></span> Asse X</span>
         <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-green-500"></span> Asse Y</span>
         <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-blue-500"></span> Asse Z (Alto)</span>
@@ -859,11 +859,13 @@
         const legendChevron = document.getElementById('legend-chevron');
         let legendOpen = true;
 
-        document.getElementById('toggle-legend-btn').addEventListener('click', () => {
+        const toggleLegend = () => {
             legendOpen = !legendOpen;
             legendBody.classList.toggle('hidden', !legendOpen);
             legendChevron.style.transform = legendOpen ? 'rotate(0deg)' : 'rotate(-90deg)';
-        });
+        };
+        document.getElementById('toggle-legend-btn').addEventListener('click', toggleLegend);
+        if (window.innerWidth < 768) toggleLegend();
 
         // Collapsible Solution Panel Toggle
         const solutionPanel = document.getElementById('solution-panel');

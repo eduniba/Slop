@@ -1,0 +1,2317 @@
+<!doctype html>
+<html data-site lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Physics board</title>
+<style>:root {
+  color-scheme: light;
+  --bg: #eef1f5;
+  --surface: #ffffff;
+  --surface2: #f6f8fb;
+  --surface3: #e4e9f0;
+  --border: #d5dbe3;
+  --border2: #aeb9c6;
+  --text: #2b3440;
+  --text2: #4a5462;
+  --text3: #7a8492;
+  --accent: #0b62e4;
+  --accent2: #fd7e14;
+  --danger: #c62f3f;
+  --green: #198754;
+  --plus: #d9480f;
+  --minus: #1c62d6;
+  --on-accent: #ffffff;
+  --radius: 6px;
+  --font-family: system-ui, -apple-system, sans-serif;
+  --accent-soft: color-mix(in srgb, var(--accent) 14%, var(--surface));
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #12161c;
+  --surface: #1b212a;
+  --surface2: #232b36;
+  --surface3: #2e3845;
+  --border: #36414f;
+  --border2: #4f5e71;
+  --text: #e6ebf1;
+  --text2: #a8b3c1;
+  --text3: #7b8796;
+  --accent: #6ea8fe;
+  --accent2: #ffa05c;
+  --danger: #ff8591;
+  --green: #6fd39a;
+  --plus: #ff9a57;
+  --minus: #78adff;
+  --on-accent: #101822;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; padding: 20px; background: var(--bg); color: var(--text); font: 15px/1.4 var(--font-family); }
+[data-view="compact"] body { padding: 8px; }
+[data-view="compact"] .full-only, [data-view="full"] .compact-only { display: none !important; }
+
+table { font: inherit; color: inherit; }
+button, select, input, textarea { font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 3px 10px; }
+button, select { cursor: pointer; }
+button:hover:not(:disabled), select:hover { border-color: var(--accent); }
+button:disabled { opacity: .35; cursor: default; }
+:is(button, select, input, textarea, [data-fold]):focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+button.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 86%, var(--text)); }
+input.stepper::-webkit-inner-spin-button { opacity: 1; height: 1.6em; margin-left: 4px; cursor: pointer; }
+input.bad { border-color: var(--danger); color: var(--danger); }
+
+math-field { color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); --caret-color: var(--accent); --selection-background-color: var(--accent-soft); --selection-color: var(--text); --contains-highlight-background-color: transparent; }
+math-field:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; }
+math-field::part(menu-toggle), math-field::part(virtual-keyboard-toggle) { display: none; }
+
+.panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px; }
+.muted { color: var(--text2); }
+.error { color: var(--danger); font-size: 12.5px; }
+
+.suite-bar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 14px; }
+.suite-bar h1 { font-size: 19px; font-weight: 700; color: var(--accent); margin: 0 8px 0 0; }
+.suite-tools { display: flex; gap: 4px; margin-left: auto; }
+.suite-tools button, .suite-view { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; padding: 0; }
+.suite-tools svg, .suite-view svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+[data-view="compact"] .suite-bar { gap: 6px; margin-bottom: 6px; font-size: 13px; }
+[data-view="compact"] .suite-bar :is(button, select, input) { padding: 1px 7px; }
+[data-view="compact"] .suite-tools { gap: 2px; }
+[data-view="compact"] :is(.suite-tools button, .suite-view) { width: 25px; height: 25px; padding: 0; }
+[data-view="compact"] :is(.suite-tools, .suite-view) svg { width: 14px; height: 14px; }
+.suite-view { flex: none; }
+
+.suite-note { align-self: center; margin-right: 6px; color: var(--text2); font-size: 12px; white-space: nowrap; }
+.suite-tools svg { color: var(--accent); }
+.suite-toast { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 9999; max-width: 90vw; padding: 7px 14px; background: var(--surface3); color: var(--text); border: 1px solid var(--border2); border-radius: var(--radius); font-size: 13px; }
+
+.suite-plot { position: relative; flex: 1; min-width: 0; min-height: 220px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+.suite-plot canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: move; touch-action: none; }
+.suite-plot > button { position: absolute; right: 8px; bottom: 8px; padding: 2px 9px; font-size: 12.5px; }
+.suite-plot > .error { position: absolute; left: 8px; top: 6px; padding: 1px 7px; background: var(--surface); border-radius: var(--radius); pointer-events: none; }
+.suite-plot > .error:empty { display: none; }
+[data-view="compact"] .suite-plot { min-height: 120px; }
+.suite-plot [data-fold] { padding-right: 24px; cursor: pointer; user-select: none; }
+.suite-plot [data-fold]:hover { color: var(--accent); }
+[data-fold]::after { content: ""; position: absolute; right: 9px; top: 10px; width: 6px; height: 6px; border: solid var(--text3); border-width: 1.5px 1.5px 0 0; transform: rotate(-45deg); }
+[data-view="compact"] [data-fold]::after { top: 8px; right: 8px; }
+[data-fold].folded > * { display: none; }
+[data-fold].folded::before { content: attr(data-fold); font-size: 12.5px; line-height: 20px; }
+[data-fold].folded::after { transform: translateY(-2px) rotate(135deg); }
+.suite-plot [data-fold=""].folded { min-width: 24px; min-height: 26px; padding: 0; }
+
+.suite-fields { flex: none; gap: 8px 18px; }
+.suite-fields label { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.suite-fields math-field { min-width: 0; font-size: 19px; padding: 2px 6px; }
+.suite-fields .field { flex: 0 1 300px; }
+.suite-fields .field math-field { flex: 1; }
+.suite-fields .stepper { width: 84px; height: 42px; font-size: 18px; padding: 2px 6px 2px 10px; }
+[data-view="compact"] .suite-fields { gap: 4px 14px; }
+[data-view="compact"] .suite-fields math-field { font-size: 16px; padding: 0 4px; }
+[data-view="compact"] .suite-fields .field { flex: 1 1 200px; max-width: 300px; }
+[data-view="compact"] .suite-fields .stepper { width: 66px; height: 36px; font-size: 15px; padding: 0 4px 0 8px; }
+
+.seg { display: inline-flex; }
+.seg button { padding: 4px 11px; border-radius: 0; margin-left: -1px; color: var(--text2); }
+.seg button:first-child { border-radius: var(--radius) 0 0 var(--radius); }
+.seg button:last-child { border-radius: 0 var(--radius) var(--radius) 0; }
+.auto { position: relative; display: flex; }
+.auto > span { position: absolute; left: 7px; top: 50%; transform: translateY(-50%); color: var(--text3); font-size: 12.5px; pointer-events: none; }
+.auto.filled > span, .auto:focus-within > span { display: none; }
+.suite-fields .auto { flex: 1; min-width: 0; }
+.corner { position: absolute; right: 8px; bottom: 8px; display: flex; align-items: center; gap: 6px; }
+.corner button { position: static; padding: 1px 9px; font-size: 12.5px; }
+.corner button:not(.primary) { background: var(--surface); }
+.seg button.on, .corner .seg button.on:not(.primary) { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+
+.suite-legend { position: absolute; left: 8px; bottom: 8px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); font-size: 13.5px; }
+.suite-legend > button { display: flex; align-items: center; gap: 6px; border: 0; padding: 3px 9px; font-size: 12.5px; background: none; }
+.suite-legend > button::after { content: ""; width: 6px; height: 6px; border: solid var(--text3); border-width: 1.5px 1.5px 0 0; transform: translateY(2px) rotate(-45deg); }
+.suite-legend.open > button::after { transform: translateY(-2px) rotate(135deg); }
+.suite-legend-body { display: none; padding: 7px 10px 3px; gap: 4px; }
+.suite-legend.open .suite-legend-body { display: grid; }
+.suite-legend label { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
+.suite-legend .row { display: flex; align-items: center; gap: 8px; }
+.suite-legend input[type="checkbox"] { accent-color: var(--accent); margin: 0; }
+.suite-legend input[type="range"] { width: 70px; padding: 0; accent-color: var(--accent); }
+.suite-legend output { min-width: 2.2em; font-variant-numeric: tabular-nums; }
+[data-view="compact"] .suite-legend { left: 6px; bottom: 6px; font-size: 13px; }
+
+@media print { .suite-tools, .suite-view, .suite-toast { display: none !important; } }
+</style>
+<style>.work { flex: 1; display: flex; gap: 12px; min-height: 0; position: relative; }
+.stage { flex: 1.25; display: flex; min-width: 0; }
+.graph { flex: 1; display: flex; min-width: 0; }
+.graph[hidden] { display: none; }
+.side { position: relative; flex: none; width: 250px; overflow: auto; font-size: 13.5px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 7px; align-content: start; }
+.side h2 { font-size: 13.5px; margin: 4px 0 0; color: var(--accent); }
+.side h2:first-child { margin-top: 0; }
+.side label { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.side math-field { width: 96px; font-size: 16px; padding: 0 4px; }
+.side input[type="number"] { width: 96px; padding: 3px 4px 3px 8px; }
+.side .check { justify-content: flex-start; }
+.side input[type="checkbox"] { width: auto; margin: 0; accent-color: var(--accent); }
+.side [hidden], .suite-fields .field[hidden] { display: none; }
+.side select { min-width: 0; padding: 2px 3px; }
+#found { display: grid; gap: 5px; overflow-wrap: anywhere; }
+.side .spot { padding: 3px 6px; margin: 0 -2px; text-align: left; font: inherit; line-height: 1.5; }
+.dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; border: 2px solid; }
+.stable { color: var(--green); }
+.stable .dot { background: var(--green); }
+.unstable { color: var(--danger); }
+.key-v { color: var(--accent); }
+.key-F { color: var(--accent2); }
+.key-N { color: var(--text2); }
+.key-A { color: var(--danger); }
+.readout { position: absolute; right: 8px; top: 8px; padding: 2px 9px; text-align: right; background: color-mix(in srgb, var(--surface) 85%, transparent); border-radius: var(--radius); font-size: 13px; color: var(--text2); font-variant-numeric: tabular-nums; pointer-events: none; }
+.readout b { color: var(--text); font-weight: 600; }
+.note { position: absolute; left: 8px; top: 6px; max-width: calc(100% - 16px); padding: 1px 7px; background: var(--surface); border-radius: var(--radius); font-size: 12.5px; color: var(--text2); pointer-events: none; }
+.note:empty { display: none; }
+.transport { flex: none; display: flex; align-items: center; gap: 10px; margin-top: 10px; font-size: 14px; }
+.transport label { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.transport #time { flex: 1; min-width: 60px; padding: 0; accent-color: var(--accent); }
+#play { width: 82px; }
+#clock { min-width: 74px; font-variant-numeric: tabular-nums; }
+.help { flex: none; margin: 10px 2px 0; font-size: 13px; }
+[data-view="full"] .work { min-height: 330px; }
+[data-view="full"] #sideButton { display: none; }
+[data-view="compact"] .suite-bar.suite-fields { gap: 4px 8px; }
+[data-view="compact"] .suite-fields .field { flex: 1 1 130px; max-width: 260px; }
+[data-view="compact"] .work { gap: 6px; }
+[data-view="compact"] .side { display: none; position: absolute; left: 0; top: 0; z-index: 5; width: 216px; max-height: 100%; padding: 8px; font-size: 13px; gap: 4px; box-shadow: 0 3px 14px #0003; }
+[data-view="compact"] .side.open { display: grid; }
+[data-view="compact"] .side :is(math-field, input[type="number"]) { width: 82px; font-size: 14px; }
+[data-view="compact"] .side input[type="number"] { padding: 1px 2px 1px 6px; }
+[data-view="compact"] .transport { margin-top: 5px; gap: 6px; font-size: 12.5px; }
+[data-view="compact"] .transport :is(button, select) { padding: 1px 7px; }
+[data-view="compact"] #play { width: 60px; }
+[data-view="compact"] #clock { min-width: 58px; }
+[data-view="compact"] .readout { right: 4px; top: 4px; font-size: 11.5px; padding: 0 5px; }
+</style>
+<script>(() => {
+  const MIN_SCALE = 4, MAX_SCALE = 1e5;
+  const minus = text => String(text).replace('-', '−');
+  const decimal = (k, step) => minus(Number((k * step).toPrecision(12)));
+  const steps = (low, high, step) => {
+    const from = Math.ceil(low / step), to = Math.floor(high / step);
+    return Math.abs(from) < 1e12 && to - from < 5000 ? Array.from({ length: Math.max(0, to - from + 1) }, (_, i) => from + i) : [];
+  };
+
+  function create({ canvases, scale: normal = 80, units = 3.6, across = () => 0, xUnit = 1, yUnit = 1, draw, grab, home, flat = () => false, bare = false, limits = [MIN_SCALE, MAX_SCALE] }) {
+    let look = null, frame = 0, drag = null;
+
+    const clamp = s => Math.min(limits[1], Math.max(limits[0], s));
+    const lookAt = (x, y, scale, scaleY) => scaleY === scale ? { x, y, scale } : { x, y, scale, scaleY };
+    const lookOn = canvas => {
+      const at = look ?? home?.(canvas.clientWidth, canvas.clientHeight) ?? start(canvas);
+      return { x: at.x, y: flat() ? 0 : at.y, scale: at.scale, scaleY: at.scaleY ?? at.scale };
+    };
+    const start = canvas => ({ x: 0, y: 0, scale: Math.max(MIN_SCALE, Math.min(normal, canvas.clientHeight / units, canvas.clientWidth / across())) });
+
+    function gridStep(scale) {
+      const raw = 40 / scale;
+      if (raw <= 1 && raw > 0.2) return 1;
+      const unit = 10 ** Math.floor(Math.log10(raw));
+      return [1, 2, 5, 10].find(k => k * unit >= raw) * unit;
+    }
+
+    function ticks(scale, unit) {
+      if (unit !== Math.PI) return { step: gridStep(scale), text: decimal };
+      const raw = 50 / scale / Math.PI;
+      if (raw <= 1 / 64) return { step: gridStep(scale), text: decimal };
+      if (raw > 1) {
+        const many = gridStep(40 / raw);
+        return { step: many * Math.PI, text: k => minus(k * many === 1 ? 'π' : k * many === -1 ? '-π' : `${k * many}π`) };
+      }
+      const parts = 2 ** Math.floor(Math.log2(1 / raw));
+      return {
+        step: Math.PI / parts,
+        text: k => {
+          let top = Math.abs(k), bottom = parts;
+          while (bottom > 1 && top % 2 === 0) { top /= 2; bottom /= 2; }
+          return `${k < 0 ? '−' : ''}${top === 1 ? '' : top}π${bottom === 1 ? '' : '/' + bottom}`;
+        },
+      };
+    }
+
+    function drawNumbers({ g, w, h, X, Y, x, y, color }, over, up) {
+      const LINE = 13, axisX = X(0), axisY = Y(0);
+      g.font = '11.5px system-ui, sans-serif';
+      g.fillStyle = color('--text2');
+      g.strokeStyle = color('--surface');
+      g.lineWidth = 3;
+      const write = (text, px, py) => { g.strokeText(text, px, py); g.fillText(text, px, py); };
+
+      const top = Math.max(3, Math.min(h - LINE - 2, axisY + 5));
+      const from = Math.ceil(x(0) / over.step), to = Math.floor(x(w) / over.step);
+      if (!(Math.abs(from) < 1e12)) return;
+      const widest = Math.max(...[from, to].map(k => g.measureText(over.text(k, over.step)).width));
+      const every = [1, 2, 4, 8, 16].find(n => n * over.step * (X(1) - X(0)) >= widest + 10) ?? 16;
+      g.textAlign = 'center';
+      g.textBaseline = 'top';
+      for (let k = Math.ceil(from / every) * every; k <= to; k += every) {
+        if (!k) continue;
+        const text = over.text(k, over.step), half = g.measureText(text).width / 2, px = X(k * over.step);
+        if (px - half > 2 && px + half < w - 2) write(text, px, top);
+      }
+
+      if (flat()) return;
+      const labels = [];
+      for (const k of steps(y(h), y(0), up.step)) if (k) labels.push([up.text(k, up.step), Y(k * up.step)]);
+      const wide = Math.max(0, ...labels.map(([text]) => g.measureText(text).width));
+      const right = Math.max(wide + 4, Math.min(w - 4, axisX - 5));
+      g.textAlign = 'right';
+      g.textBaseline = 'middle';
+      for (const [text, py] of labels) if (py > LINE / 2 && py < h - LINE / 2 && Math.abs(py - top - LINE / 2) > LINE) write(text, right, py);
+      if (axisX > 14 && axisX < w && axisY > 0 && axisY < h - LINE - 5) write('0', axisX - 5, axisY + 5 + LINE / 2);
+    }
+
+    function viewOf(canvas) {
+      const w = canvas.clientWidth, h = canvas.clientHeight, { x: cx, y: cy, scale, scaleY } = lookOn(canvas);
+      return {
+        w, h, scale, scaleY,
+        X: x => w / 2 + (x - cx) * scale,
+        Y: y => Math.max(-1e5, Math.min(1e5, h / 2 - (y - cy) * scaleY)),
+        x: px => cx + (px - w / 2) / scale,
+        y: py => cy - (py - h / 2) / scaleY,
+      };
+    }
+
+    function paint(canvas, index) {
+      const w = canvas.clientWidth, h = canvas.clientHeight;
+      if (!w || !h) return;
+      const dpr = devicePixelRatio || 1;
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+      const g = canvas.getContext('2d'), style = getComputedStyle(document.documentElement);
+      g.scale(dpr, dpr);
+      const view = { ...viewOf(canvas), g, color: name => style.getPropertyValue(name).trim() }, { scale, scaleY } = view;
+      const line = (x1, y1, x2, y2) => { g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); };
+      const over = ticks(scale, xUnit), up = ticks(scaleY, yUnit);
+      g.strokeStyle = view.color('--surface3');
+      g.lineWidth = 1;
+      if (!bare) for (const k of steps(view.x(0), view.x(w), over.step)) line(view.X(k * over.step), 0, view.X(k * over.step), h);
+      if (!flat()) for (const k of steps(view.y(h), view.y(0), up.step)) line(0, view.Y(k * up.step), w, view.Y(k * up.step));
+      g.strokeStyle = view.color('--border2');
+      g.lineWidth = 1.5;
+      line(0, view.Y(0), w, view.Y(0));
+      if (!flat()) line(view.X(0), 0, view.X(0), h);
+      g.lineJoin = 'round';
+      g.save();
+      draw(view, index);
+      g.restore();
+      if (!bare) drawNumbers(view, over, up);
+    }
+
+    function redraw() {
+      if (!frame) frame = requestAnimationFrame(() => { frame = 0; canvases.forEach(paint); });
+    }
+
+    function zoom(canvas, from, wanted, start, end = start) {
+      const scale = clamp(wanted), scaleY = from.scaleY === from.scale ? scale : from.scaleY * scale / from.scale;
+      const at = [start[0] - canvas.clientWidth / 2, start[1] - canvas.clientHeight / 2], to = [end[0] - canvas.clientWidth / 2, end[1] - canvas.clientHeight / 2];
+      look = lookAt(from.x + at[0] / from.scale - to[0] / scale, from.y - at[1] / from.scaleY + to[1] / scaleY, scale, scaleY);
+      redraw();
+    }
+
+    canvases.forEach(canvas => {
+      const touches = new Map();
+      const spot = e => { const box = canvas.getBoundingClientRect(); return [e.clientX - box.left, e.clientY - box.top]; };
+      const pinch = () => { const [p, q] = [...touches.values()]; return { middle: [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], size: Math.hypot(p[0] - q[0], p[1] - q[1]) || 1 }; };
+      canvas.addEventListener('pointerdown', e => {
+        if (e.button) return;
+        canvas.setPointerCapture(e.pointerId);
+        if (e.pointerType === 'touch') touches.set(e.pointerId, spot(e));
+        if (touches.size > 1) {
+          if (touches.size === 2 && !drag?.move) drag = { pinch: pinch(), from: lookOn(canvas) };
+          return;
+        }
+        const box = canvas.getBoundingClientRect(), move = grab?.(viewOf(canvas), e.clientX - box.left, e.clientY - box.top);
+        if (move) { drag = { id: e.pointerId, move, left: box.left, top: box.top }; return; }
+        drag = { id: e.pointerId, px: e.clientX, py: e.clientY, from: lookOn(canvas) };
+      });
+      canvas.addEventListener('pointermove', e => {
+        if (touches.has(e.pointerId)) touches.set(e.pointerId, spot(e));
+        if (drag?.pinch && touches.size === 2) {
+          const now = pinch();
+          zoom(canvas, drag.from, drag.from.scale * now.size / drag.pinch.size, drag.pinch.middle, now.middle);
+          return;
+        }
+        if (drag?.id !== e.pointerId) return;
+        if (drag.move) { drag.move(viewOf(canvas), e.clientX - drag.left, e.clientY - drag.top); return; }
+        const { px, py, from } = drag;
+        if (e.clientX === px && e.clientY === py && !look) return;
+        look = lookAt(from.x - (e.clientX - px) / from.scale, from.y + (e.clientY - py) / from.scaleY, from.scale, from.scaleY);
+        redraw();
+      });
+      for (const type of ['pointerup', 'pointercancel']) canvas.addEventListener(type, e => {
+        touches.delete(e.pointerId);
+        if (!drag?.move || drag.id === e.pointerId) drag = null;
+      });
+      canvas.addEventListener('wheel', e => {
+        e.preventDefault();
+        if (drag || !e.deltaY) return;
+        const from = lookOn(canvas);
+        zoom(canvas, from, from.scale * (e.deltaY > 0 ? 0.9 : 1.1), spot(e));
+      }, { passive: false });
+      new ResizeObserver(redraw).observe(canvas);
+    });
+
+    return {
+      redraw,
+      view: (index = 0) => viewOf(canvases[index]),
+      set xUnit(unit) { xUnit = unit; redraw(); },
+      set yUnit(unit) { yUnit = unit; redraw(); },
+      reset() { look = null; redraw(); },
+      get look() { return look && { ...look }; },
+      set look(saved) {
+        const ok = saved && [saved.x, saved.y, saved.scale].every(Number.isFinite) && saved.scale > 0;
+        const scale = ok && clamp(saved.scale);
+        look = ok ? lookAt(saved.x, saved.y, scale, Number.isFinite(saved.scaleY) && saved.scaleY > 0 ? saved.scaleY : scale) : null;
+        redraw();
+      },
+    };
+  }
+
+  function zeros(f, low, high, count = 700) {
+    const found = [], xs = Array.from({ length: count + 1 }, (_, k) => low + (high - low) * k / count), ys = xs.map(f);
+    const keep = x => {
+      for (const tidy of [0, Number(x.toFixed(9))]) if (Math.abs(x - tidy) < 1e-9 && Math.abs(f(tidy)) <= Math.abs(f(x)) + 1e-15) x = tidy;
+      if (Math.abs(f(x)) <= 1e-7 * (1 + Math.abs(x)) && !found.some(z => Math.abs(z - x) < 1e-6 * (1 + Math.abs(x)))) found.push(x);
+    };
+    if (ys.filter(y => Math.abs(y) < 1e-12).length > 20) return [];
+    for (let k = 0; k <= count; k++) {
+      if (ys[k] === 0) { keep(xs[k]); continue; }
+      if (k && ys[k - 1] * ys[k] < 0) {
+        let a = xs[k - 1], b = xs[k];
+        for (let i = 0; i < 80; i++) { const m = (a + b) / 2; if (f(m) * ys[k - 1] > 0) a = m; else b = m; }
+        keep(Math.abs(f(a)) < Math.abs(f(b)) ? a : b);
+      } else if (k > 1 && ys[k - 2] * ys[k - 1] > 0 && ys[k - 1] * ys[k] > 0 && Math.abs(ys[k - 1]) <= Math.min(Math.abs(ys[k - 2]), Math.abs(ys[k]))) {
+        let a = xs[k - 2], b = xs[k];
+        for (let i = 0; i < 100; i++) { const p = a + (b - a) / 3, q = b - (b - a) / 3; if (Math.abs(f(p)) < Math.abs(f(q))) b = q; else a = p; }
+        keep((a + b) / 2);
+      }
+    }
+    return found.slice(0, 20);
+  }
+
+  const splits = (left, right) => !(isNaN(left) && isNaN(right)) && !(Math.abs(right - left) <= 1e-7 * Math.max(1, Math.abs(left), Math.abs(right)));
+
+  function mark({ dots, rings }, full, empty) {
+    if (!isNaN(full[1]) && dots[dots.length - 1]?.[0] !== full[0]) dots.push(full);
+    if (!isNaN(empty[1])) rings.push(empty);
+  }
+
+  function drawMarks({ g, X, Y }, { dots, rings }, ink, surface, size = 4) {
+    const circle = ([x, y], fill) => { g.beginPath(); g.arc(X(x), Y(y), size, 0, 2 * Math.PI); g.fillStyle = fill; g.fill(); };
+    g.strokeStyle = ink;
+    g.lineWidth = 1.7;
+    for (const p of rings) { circle(p, surface); g.stroke(); }
+    for (const p of dots) circle(p, ink);
+  }
+
+  function runs(f, from, to, count, low, high, pieces = null) {
+    const out = Object.assign([], { dots: [], rings: [], borders: [] }), jump = (high - low) / 1000;
+    let run = [], x0 = from, y0 = NaN, before = 0, piece = pieces?.at(from);
+    const close = () => { if (run.length) out.push(run); run = []; };
+
+    function step(x, y) {
+      if (isNaN(y)) close();
+      else {
+        if (run.length && Math.abs(y - y0) > jump && Math.abs(y - y0 - before) > jump && !(y > high && y0 > high) && !(y < low && y0 < low)) {
+          const size = Math.abs(y - y0);
+          let a = x0, b = x, fa = y0, fb = y, earlier = 0;
+          for (let i = 0; i < 40 && Math.abs(fb - fa) > jump / 2; i++) {
+            if (i === 3 && Math.abs(fb - fa) < size * 0.3) { earlier = Infinity; break; }
+            if (i === 25) earlier = Math.abs(fb - fa);
+            const mid = (a + b) / 2, fm = f(mid);
+            if (isNaN(fm)) { earlier = 0; break; }
+            if (Math.abs(fm - fa) >= Math.abs(fb - fm)) { b = mid; fb = fm; } else { a = mid; fa = fm; }
+          }
+          if (Math.abs(fb - fa) > Math.max(jump / 2, earlier * 0.9)) { run.push([a, fa]); close(); run.push([b, fb]); }
+        }
+        run.push([x, y]);
+      }
+      before = x > x0 && !isNaN(y - y0) ? y - y0 : 0;
+      x0 = x;
+      y0 = y;
+    }
+
+    function changeBranch(x, next) {
+      for (let k = 0; k < 20 && piece !== next; k++) {
+        let a = x0, b = x;
+        for (;;) {
+          const mid = (a + b) / 2;
+          if (mid <= a || mid >= b) break;
+          if (pieces.at(mid) === piece) a = mid; else b = mid;
+        }
+        const fa = f(a), fb = f(b);
+        if (a > x0) step(a, fa);
+        if (splits(fa, fb)) {
+          const first = pieces.ownsBorder(a, b);
+          close();
+          out.borders.push({ a, b, first });
+          mark(out, first ? [a, fa] : [b, fb], first ? [b, fb] : [a, fa]);
+        }
+        if (b === x) return;
+        step(b, fb);
+        piece = pieces.at(b);
+      }
+    }
+
+    for (let k = 0; k <= count; k++) {
+      const x = from + (to - from) * k / count, next = pieces?.at(x);
+      if (next !== piece) changeBranch(x, next);
+      piece = next;
+      step(x, f(x));
+    }
+    close();
+    return out;
+  }
+
+  function layer() {
+    const canvas = document.createElement('canvas');
+    let made = [];
+    return (view, key, paint) => {
+      const { w, h, scale, scaleY, color } = view, dpr = devicePixelRatio || 1, now = [w, h, dpr, view.x(0), view.y(0), scale, scaleY, color('--surface'), ...key];
+      if (now.length !== made.length || now.some((v, k) => v !== made[k])) {
+        made = now;
+        canvas.width = Math.round(w * dpr);
+        canvas.height = Math.round(h * dpr);
+        const g = canvas.getContext('2d');
+        g.scale(dpr, dpr);
+        g.lineJoin = 'round';
+        paint({ ...view, g });
+      }
+      view.g.drawImage(canvas, 0, 0, w, h);
+    };
+  }
+
+  window.SuitePlot = { create, layer, runs, splits, mark, drawMarks, zeros };
+})();
+</script>
+<script>(() => {
+  const TOUCH = 1e-6, LONGEST = 0.002, SOFT = 0.01, INSET = 1e-5, KEEP = 0.008, WHIRL = 0.002, MAX_RECORDS = 400000, TURN = 2 * Math.PI;
+
+  function polygon(corners, m) {
+    let area = 0, x = 0, y = 0, second = 0;
+    corners.forEach(([a, b], i) => {
+      const [c, d] = corners[(i + 1) % corners.length], part = a * d - b * c;
+      area += part / 2;
+      x += (a + c) * part / 6;
+      y += (b + d) * part / 6;
+      second += (a * a + a * c + c * c + b * b + b * d + d * d) * part / 12;
+    });
+    const cx = x / area, cy = y / area;
+    return { corners: corners.map(([a, b]) => [a - cx, b - cy]), m, inertia: m * (second / area - cx * cx - cy * cy) };
+  }
+  const block = (width, height, m) => polygon([[0, 0], [width, 0], [width, height], [0, height]], m);
+  const triangle = (width, height, m) => polygon([[0, 0], [width, 0], [0, height]], m);
+  const ball = (radius, m) => ({ radius, m, inertia: m * radius ** 2 / 2 });
+  const wall = (x1, y1, x2, y2) => ({ x: (x1 + x2) / 2, y: (y1 + y2) / 2, angle: 0, corners: [[(x1 - x2) / 2, (y1 - y2) / 2], [(x2 - x1) / 2, (y2 - y1) / 2]], fixed: true });
+  const arc = (x, y, bend, from, to) => ({ x, y, angle: 0, bend, from, span: Math.min(TURN, Math.max(0, to - from)), fixed: true });
+
+  function shapeAt(thing, x, y, angle) {
+    if (thing.bend) return { x, y, low: [x - thing.bend, y - thing.bend], high: [x + thing.bend, y + thing.bend] };
+    if (thing.radius) return { x, y, low: [x - thing.radius, y - thing.radius], high: [x + thing.radius, y + thing.radius] };
+    const c = Math.cos(angle), s = Math.sin(angle), points = thing.corners.map(([a, b]) => [x + a * c - b * s, y + a * s + b * c]);
+    const xs = points.map(p => p[0]), ys = points.map(p => p[1]);
+    return { x, y, points, low: [Math.min(...xs), Math.min(...ys)], high: [Math.max(...xs), Math.max(...ys)] };
+  }
+
+  function bestFace(own, other) {
+    let best = null;
+    for (let i = 0; i < own.length; i++) {
+      const p = own[i], q = own[(i + 1) % own.length], dx = q[0] - p[0], dy = q[1] - p[1], length = Math.hypot(dx, dy), tx = dx / length, ty = dy / length;
+      let gap = Infinity;
+      for (const c of other) gap = Math.min(gap, (c[0] - p[0]) * ty - (c[1] - p[1]) * tx);
+      if (!best || gap > best.gap) best = { i, gap, p, length, tx, ty };
+    }
+    return best;
+  }
+
+  function polygons(A, B, add) {
+    const onA = bestFace(A.points, B.points), onB = bestFace(B.points, A.points), flip = onA.gap > onB.gap + 1e-7;
+    const { i, p, length, tx, ty } = flip ? onA : onB, other = flip ? B.points : A.points, nx = ty, ny = -tx;
+    let k = 0, least = Infinity;
+    for (let j = 0; j < other.length; j++) {
+      const a = other[j], b = other[(j + 1) % other.length], size = Math.hypot(b[0] - a[0], b[1] - a[1]), facing = ((b[1] - a[1]) * nx - (b[0] - a[0]) * ny) / size;
+      if (facing < least - 1e-9) { least = facing; k = j; }
+    }
+    const a = other[k], b = other[(k + 1) % other.length], along = c => (c[0] - p[0]) * tx + (c[1] - p[1]) * ty, sa = along(a), sb = along(b);
+    const low = Math.max(INSET, Math.min(sa, sb)), high = Math.min(length - INSET, Math.max(sa, sb));
+    if (low > high) return;
+    const sign = flip ? -1 : 1, name = flip ? 'a' : 'b';
+    [[a, sa, k], [b, sb, (k + 1) % other.length]].forEach(([c, s, j]) => {
+      const clipped = Math.min(high, Math.max(low, s)), free = clipped === s, part = Math.abs(sb - sa) < 1e-12 ? 0 : (clipped - sa) / (sb - sa);
+      const x = free ? c[0] : a[0] + part * (b[0] - a[0]), y = free ? c[1] : a[1] + part * (b[1] - a[1]);
+      add(`${name}${free ? 'c' + j : `e${i}${clipped === low ? 0 : 1}`}`, x, y, sign * nx, sign * ny, (x - p[0]) * nx + (y - p[1]) * ny);
+    });
+  }
+
+  function nearestOn(points, x, y) {
+    let best = null, inside = points.length > 2, face = null;
+    for (let i = 0; i < points.length; i++) {
+      const [px, py] = points[i], [qx, qy] = points[(i + 1) % points.length], dx = qx - px, dy = qy - py, size = dx * dx + dy * dy, s = Math.min(1, Math.max(0, ((x - px) * dx + (y - py) * dy) / size));
+      const ex = px + s * dx, ey = py + s * dy, away = Math.hypot(x - ex, y - ey), length = Math.sqrt(size), out = ((x - px) * dy - (y - py) * dx) / length;
+      if (out > 0) inside = false;
+      if (!best || away < best.away) { best = { x: ex, y: ey, away }; face = [dy / length, -dx / length]; }
+    }
+    if (inside) return { x: best.x, y: best.y, nx: face[0], ny: face[1], gap: -best.away };
+    return { x: best.x, y: best.y, nx: best.away > 1e-12 ? (x - best.x) / best.away : face[0], ny: best.away > 1e-12 ? (y - best.y) / best.away : face[1], gap: best.away };
+  }
+
+  const inArc = ({ from, span }, x, y) => { if (span >= TURN - 1e-9) return true; const a = Math.atan2(y, x) - from; return a - TURN * Math.floor(a / TURN) <= span; };
+  const tipsOf = ({ x, y, bend, from, span }) => span >= TURN - 1e-9 ? [] : [from, from + span].map(a => [x + bend * Math.cos(a), y + bend * Math.sin(a)]);
+
+  function onArc(thing, A, own, add) {
+    const { x, y, bend } = own;
+    const point = (name, px, py, size, outside) => {
+      const dx = px - x, dy = py - y, away = Math.hypot(dx, dy);
+      if (away < 1e-9 || !inArc(own, dx, dy)) return;
+      const sign = outside ? 1 : -1, nx = sign * dx / away, ny = sign * dy / away;
+      add(name, x + bend * dx / away, y + bend * dy / away, nx, ny, sign * (away - bend) - size);
+    };
+    if (thing.radius) {
+      point('o', A.x, A.y, thing.radius, Math.hypot(A.x - x, A.y - y) > bend);
+      tipsOf(own).forEach(([px, py], k) => { const dx = A.x - px, dy = A.y - py, away = Math.hypot(dx, dy) || 1e-12; add('t' + k, px, py, dx / away, dy / away, away - thing.radius); });
+      return;
+    }
+    const outside = Math.hypot(A.x - x, A.y - y) > bend;
+    A.points.forEach(([px, py], k) => point('c' + k, px, py, 0, outside));
+    if (outside) A.points.forEach(([px, py], k) => {
+      const [qx, qy] = A.points[(k + 1) % A.points.length], dx = qx - px, dy = qy - py, size = dx * dx + dy * dy, s = ((x - px) * dx + (y - py) * dy) / size;
+      if (s > 0 && s < 1) point('f' + k, px + s * dx, py + s * dy, 0, true);
+    });
+    tipsOf(own).forEach(([px, py], k) => { const { x: ex, y: ey, nx, ny, gap } = nearestOn(A.points, px, py); if (Math.abs(gap) < bend) add('t' + k, ex, ey, -nx, -ny, gap); });
+  }
+
+  function touching(things, shapes, a, b, reach, out) {
+    let first = things[a], second = things[b], i = a, j = b;
+    if (first.bend || (second.radius && !first.radius)) { [first, second] = [second, first]; [i, j] = [j, i]; }
+    if (first.bend) return;
+    const A = shapes[i], B = shapes[j];
+    if (A.low[0] > B.high[0] + reach || B.low[0] > A.high[0] + reach || A.low[1] > B.high[1] + reach || B.low[1] > A.high[1] + reach) return;
+    const add = (name, x, y, nx, ny, gap) => { if (gap <= reach) out.push({ key: `${i}|${j}|${name}`, a: i, b: j, x, y, nx, ny, gap }); };
+    if (second.bend) onArc(first, A, { ...second, x: B.x, y: B.y }, add);
+    else if (first.radius && second.radius) {
+      const dx = A.x - B.x, dy = A.y - B.y, away = Math.hypot(dx, dy) || 1e-12, nx = dx / away, ny = dy / away;
+      add('o', B.x + second.radius * nx, B.y + second.radius * ny, nx, ny, away - first.radius - second.radius);
+    } else if (first.radius) {
+      const { x, y, nx, ny, gap } = nearestOn(B.points, A.x, A.y);
+      add('o', x, y, nx, ny, gap - first.radius);
+    } else polygons(A, B, add);
+  }
+
+  function around(things, index, reach) {
+    const shapes = things.map(thing => shapeAt(thing, thing.x, thing.y, thing.angle ?? 0)), out = [];
+    things.forEach((_, j) => { if (j !== index) touching(things, shapes, index, j, reach, out); });
+    return out.map(c => c.a === index ? { ...c, other: c.b } : { ...c, other: c.a, nx: -c.nx, ny: -c.ny });
+  }
+
+  const spotOn = (thing, x, y, angle, [a, b]) => { const c = Math.cos(angle), s = Math.sin(angle); return [x + a * c - b * s, y + a * s + b * c]; };
+
+  function follow(nodes, sides) {
+    const legs = [], arcs = [];
+    let length = 0;
+    for (let i = 1; i < nodes.length; i++) {
+      const a = nodes[i - 1], b = nodes[i], dx = b.x - a.x, dy = b.y - a.y, k = sides[i] * b.r - sides[i - 1] * a.r, size = Math.sqrt(Math.max(1e-12, dx * dx + dy * dy - k * k)), angle = Math.atan2(dy, dx) - Math.atan2(k, size), ux = Math.cos(angle), uy = Math.sin(angle);
+      legs.push({ ux, uy, angle, from: [a.x + sides[i - 1] * a.r * uy, a.y - sides[i - 1] * a.r * ux], to: [b.x + sides[i] * b.r * uy, b.y - sides[i] * b.r * ux] });
+      length += size;
+    }
+    for (let i = 1; i < nodes.length - 1; i++) {
+      const turn = sides[i] * (legs[i].angle - legs[i - 1].angle), wrap = turn - TURN * Math.floor((turn + Math.PI / 2) / TURN), { x, y, r } = nodes[i];
+      arcs.push({ x, y, r, from: legs[i - 1].angle - sides[i] * Math.PI / 2, turn: sides[i] * wrap });
+      length += r * wrap;
+    }
+    return { legs, arcs, length };
+  }
+
+  function sidesOf(nodes, turns = []) {
+    const bends = nodes.map((node, i) => {
+      if (!i || i === nodes.length - 1) return 0;
+      const a = nodes[i - 1], b = nodes[i + 1];
+      return (node.x - a.x) * (b.y - node.y) - (node.y - a.y) * (b.x - node.x) > 1e-9 ? 1 : -1;
+    });
+    if (turns.length !== nodes.length - 2 || !turns.length) return bends;
+    const kept = [0, ...turns, 0], { arcs } = follow(nodes, kept);
+    return kept.map((side, i) => side && (arcs[i - 1].turn * side < -1e-6 || arcs[i - 1].turn * side > 4.2) ? bends[i] : side);
+  }
+
+  function nodesFor(things, { from, to, via = [] }, place, kept) {
+    const node = end => { if (end.body === undefined) return { x: end.point[0], y: end.point[1], r: 0 }; const [x, y] = spotOn(null, ...place(end.body), end.at); return { x, y, r: 0, i: end.body }; };
+    return [node(from), ...via.filter((_, k) => !kept || kept[k]).map(i => { const [x, y] = place(i); return { x, y, r: things[i].radius, i }; }), node(to)];
+  }
+
+  function trace(things, rope) {
+    const nodes = nodesFor(things, rope, i => [things[i].x, things[i].y, things[i].angle ?? 0]), sides = sidesOf(nodes, rope.turns);
+    return { ...follow(nodes, sides), nodes, sides };
+  }
+
+  function create(things, { g = 9.8, drag = 0, springs = [], ropes = [] } = {}) {
+    const n = things.length, moves = things.map(thing => !thing.fixed), light = things.map((thing, i) => moves[i] ? 1 / thing.m : 0), swift = things.map((thing, i) => moves[i] && !thing.upright ? 1 / thing.inertia : 0);
+    const pairs = [], active = things.map((_, i) => i).filter(i => moves[i]);
+    for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) if (moves[i] || moves[j]) pairs.push([i, j]);
+    const small = Math.min(1, ...active.map(i => things[i].radius ?? Math.min(...things[i].corners.map((p, k, all) => { const q = all[(k + 1) % all.length]; return Math.hypot(q[0] - p[0], q[1] - p[1]); }))));
+    const wide = things.map(thing => thing.radius ?? (thing.corners ? Math.max(...thing.corners.map(p => Math.hypot(...p))) : 0));
+    const ends = springs.map(spring => [spring.from, spring.to]);
+    const stiff = Math.sqrt(Math.max(0, ...active.map(i => springs.reduce((sum, { k }, s) => sum + ends[s].reduce((part, end) => part + (end.body === i ? k * (light[i] + swift[i] * Math.hypot(...end.at) ** 2) * 2 : 0), 0), 0))));
+    const usual = Math.min(LONGEST, stiff ? 0.04 / stiff : LONGEST);
+    let q = things.flatMap(({ x, y, angle = 0 }) => [x, y, angle]), v = things.flatMap(({ vx = 0, vy = 0, spin = 0 }, i) => moves[i] ? [vx, vy, swift[i] ? spin : 0] : [0, 0, 0]);
+    let t = 0, end = null, quiet = 0, still = false, warm = new Map(), warmStep = usual;
+    const records = [], fixedShapes = things.map((thing, i) => moves[i] ? null : shapeAt(thing, thing.x, thing.y, thing.angle ?? 0));
+
+    let hooks = ropes.map(({ via = [] }) => via.map(() => true)), stuck = 0;
+    const nodesOf = (rope, at, kept) => nodesFor(things, rope, i => [at[3 * i], at[3 * i + 1], at[3 * i + 2]], kept);
+    const cords = ropes.map((rope, i) => { const nodes = nodesOf(rope, q, hooks[i]), sides = sidesOf(nodes, rope.turns); return { ...rope, sides, key: `rope|${i}`, i, long: rope.length ?? follow(nodes, sides).length + (rope.slack ?? 0) }; });
+
+    const sidesNow = (cord, kept) => cord.sides.filter((_, k, { length }) => !k || k === length - 1 || kept[k - 1]);
+
+    function unhook() {
+      cords.forEach((cord, i) => {
+        if (!hooks[i].some(Boolean)) return;
+        const { arcs } = follow(nodesOf(cord, q, hooks[i]), sidesNow(cord, hooks[i])), held = hooks[i].map((on, k) => on ? k : -1).filter(k => k >= 0), lost = held.filter((k, j) => arcs[j].turn * cord.sides[k + 1] < -0.02);
+        if (lost.length) hooks = hooks.map((list, j) => j === i ? list.map((on, k) => on && !lost.includes(k)) : list);
+      });
+    }
+
+    function pullOf(cord, at) {
+      const kept = hooks[cord.i], nodes = nodesOf(cord, at, kept), { legs, length } = follow(nodes, sidesNow(cord, kept)), parts = [];
+      nodes.forEach(({ x, y, i }, k) => {
+        if (i === undefined || !moves[i]) return;
+        const jx = (legs[k]?.ux ?? 0) - (legs[k - 1]?.ux ?? 0), jy = (legs[k]?.uy ?? 0) - (legs[k - 1]?.uy ?? 0), jt = (x - at[3 * i]) * jy - (y - at[3 * i + 1]) * jx;
+        parts.push({ i, jx, jy, jt });
+      });
+      const gap = cord.long - length;
+      return { key: cord.key, rope: true, stiff: !!cord.stiff, gap, off: cord.stiff ? -Math.abs(gap) : gap, N: { parts, weight: parts.reduce((sum, { i, jx, jy, jt }) => sum + (jx * jx + jy * jy) * light[i] + jt * jt * swift[i], 0) || 1e-12 } };
+    }
+    const tightAt = at => cords.map(cord => pullOf(cord, at)).filter(c => c.stiff || c.gap <= TOUCH);
+
+    const shapesAt = at => things.map((thing, i) => fixedShapes[i] ?? shapeAt(thing, at[3 * i], at[3 * i + 1], at[3 * i + 2]));
+    const contactsAt = (at, reach, only = pairs) => { const out = [], shapes = shapesAt(at); for (const [i, j] of only) touching(things, shapes, i, j, reach, out); return out; };
+
+    function row(c, at, nx, ny) {
+      const ax = c.x - at[3 * c.a], ay = c.y - at[3 * c.a + 1], bx = c.x - at[3 * c.b], by = c.y - at[3 * c.b + 1], turnA = ax * ny - ay * nx, turnB = bx * ny - by * nx;
+      return { a: c.a, b: c.b, nx, ny, turnA, turnB, weight: light[c.a] + light[c.b] + turnA ** 2 * swift[c.a] + turnB ** 2 * swift[c.b] };
+    }
+    const speed = (r, w) => r.parts ? r.parts.reduce((sum, { i, jx, jy, jt }) => sum + jx * w[3 * i] + jy * w[3 * i + 1] + jt * w[3 * i + 2], 0) : r.nx * (w[3 * r.a] - w[3 * r.b]) + r.ny * (w[3 * r.a + 1] - w[3 * r.b + 1]) + r.turnA * w[3 * r.a + 2] - r.turnB * w[3 * r.b + 2];
+    function push(r, w, P) {
+      if (r.parts) { for (const { i, jx, jy, jt } of r.parts) { w[3 * i] += P * jx * light[i]; w[3 * i + 1] += P * jy * light[i]; w[3 * i + 2] += P * jt * swift[i]; } return; }
+      w[3 * r.a] += P * r.nx * light[r.a]; w[3 * r.a + 1] += P * r.ny * light[r.a]; w[3 * r.a + 2] += P * r.turnA * swift[r.a];
+      w[3 * r.b] -= P * r.nx * light[r.b]; w[3 * r.b + 1] -= P * r.ny * light[r.b]; w[3 * r.b + 2] -= P * r.turnB * swift[r.b];
+    }
+    const rough = (c, held) => { const p = things[c.a], s = things[c.b]; return held ? Math.max(p.still ?? 0, p.slide ?? 0, s.still ?? 0, s.slide ?? 0) : Math.max(p.slide ?? 0, s.slide ?? 0); };
+    const bounce = c => Math.max(things[c.a].bounce ?? 0, things[c.b].bounce ?? 0);
+
+    function resolve(list, w, rounds = 600) {
+      const size = 1e-11 * (1 + Math.max(...w.map(Math.abs)));
+      for (const c of list) { if (c.P) push(c.N, w, c.P); if (c.S) push(c.T, w, c.S); }
+      for (let turn = 0; turn < rounds; turn++) {
+        let most = 0;
+        for (const c of list) {
+          const wanted = c.P - (speed(c.N, w) - c.want) / c.N.weight, next = c.stiff ? wanted : Math.max(0, wanted), change = next - c.P;
+          if (change) { c.P = next; push(c.N, w, change); most = Math.max(most, Math.abs(change) * c.N.weight); }
+          if (c.rope) continue;
+          const limit = c.rough * c.P, held = Math.min(limit, Math.max(-limit, c.S - (speed(c.T, w) - c.wantT) / c.T.weight)), move = held - c.S;
+          if (move) { c.S = held; push(c.T, w, move); most = Math.max(most, Math.abs(move) * c.T.weight); }
+        }
+        if (most < size) return;
+      }
+    }
+
+    function collide(list) {
+      const ready = list.map(c => c.rope ? { ...c } : ({ ...c, N: row(c, q, c.nx, c.ny), T: row(c, q, -c.ny, c.nx) }));
+      let hit = false;
+      const hard = c => c.stiff ? Math.abs(speed(c.N, v)) > 1e-10 : speed(c.N, v) < -1e-10;
+      for (let round = 0; round < 60; round++) {
+        if (!ready.some(hard)) break;
+        const now = ready.filter(c => c.rope || hard(c));
+        const calm = round >= 40;
+        for (const c of now) { const w = speed(c.N, v); c.P = 0; c.S = 0; if (c.rope) { c.want = 0; if (Math.abs(w) > SOFT && hard(c)) hit = true; continue; } c.want = !calm && w < -SOFT ? -bounce(c) * w : 0; c.wantT = 0; c.rough = rough(c, Math.abs(speed(c.T, v)) < 1e-6); if (w < -SOFT) hit = true; }
+        resolve(now, v);
+      }
+      if (ready.some(hard)) { for (const c of ready) { c.P = 0; c.S = 0; c.want = 0; c.wantT = 0; if (!c.rope) c.rough = rough(c, true); } resolve(ready, v); }
+      return hit;
+    }
+
+    function loads(at) {
+      const f = new Float64Array(3 * n);
+      for (const i of active) { const [fx, fy] = things[i].force ?? [0, 0]; f[3 * i] = fx; f[3 * i + 1] = fy - things[i].m * g; }
+      springs.forEach(({ k, length = 0 }, s) => {
+        const [p, r] = ends[s].map(e => e.body === undefined ? e.point : spotOn(things[e.body], at[3 * e.body], at[3 * e.body + 1], at[3 * e.body + 2], e.at));
+        const dx = r[0] - p[0], dy = r[1] - p[1], size = Math.hypot(dx, dy), pull = size ? k * (size - length) / size : 0;
+        [[ends[s][0].body, p, 1], [ends[s][1].body, r, -1]].forEach(([i, [x, y], sign]) => {
+          if (i === undefined || !moves[i]) return;
+          const fx = sign * pull * dx, fy = sign * pull * dy;
+          f[3 * i] += fx; f[3 * i + 1] += fy; f[3 * i + 2] += (x - at[3 * i]) * fy - (y - at[3 * i + 1]) * fx;
+        });
+      });
+      return f;
+    }
+
+    function attempt(h, list, reach) {
+      const middle = q.map((x, i) => x + h / 2 * v[i]), names = new Map();
+      const solids = list.filter(c => !c.rope), tight = list.filter(c => c.rope);
+      if (solids.length) for (const c of contactsAt(middle, reach, solids.map(c => [c.a, c.b]).filter(([a, b], i, all) => all.findIndex(o => o[0] === a && o[1] === b) === i))) names.set(c.key, c);
+      const f = loads(middle), w = [...v];
+      for (const i of active) {
+        const fade = drag * h / 2 * light[i];
+        for (const k of [0, 1]) w[3 * i + k] = (v[3 * i + k] * (1 - fade) + h * f[3 * i + k] * light[i]) / (1 + fade);
+        w[3 * i + 2] += h * f[3 * i + 2] * swift[i];
+      }
+      const solved = tight.map(c => { const m = pullOf(cords[Number(c.key.slice(5))], middle), old = warm.get(c.key); return { ...m, want: speed(c.N, v) - speed(m.N, v), rough: 0, S: 0, P: old ? old.P * h / warmStep : 0 }; });
+      for (const c of solids) {
+        const m = names.get(c.key) ?? c, at = names.has(c.key) ? middle : q, N = row(m, at, m.nx, m.ny), T = row(m, at, -m.ny, m.nx), now = speed(row(c, q, c.nx, c.ny), v), slip = speed(row(c, q, -c.ny, c.nx), v), old = warm.get(c.key), scale = h / warmStep;
+        solved.push({ ...m, N, T, want: Math.min(0, now) - speed(N, v) + Math.max(0, now), wantT: slip - speed(T, v), rough: rough(c, Math.abs(slip) < 1e-6), gives: Math.abs(slip) < 1e-6 && rough(c, true) > rough(c, false), P: old ? old.P * scale : 0, S: old ? old.S * scale : 0 });
+      }
+      const from = [...w];
+      resolve(solved, w);
+      for (let turn = 0; turn < 6; turn++) {
+        const loose = solved.filter(c => c.gives && c.P > 0 && Math.abs(c.S) >= c.rough * c.P * (1 - 1e-9));
+        if (!loose.length) break;
+        for (const c of loose) { c.gives = false; c.rough = rough(c, false); }
+        w.forEach((_, i) => { w[i] = from[i]; });
+        for (const c of solved) c.S = Math.min(c.rough * c.P, Math.max(-c.rough * c.P, c.S));
+        resolve(solved, w);
+      }
+      return { h, solved, v: w, q: middle.map((x, i) => x + h / 2 * w[i]) };
+    }
+
+    function separate(at, taut = new Set()) {
+      for (let turn = 0; turn < 30; turn++) {
+        const deep = contactsAt(at, 0).filter(c => c.gap < -TOUCH / 10 && c.gap > -0.05 * small);
+        const wrong = cords.map(cord => pullOf(cord, at)).filter(c => c.stiff || taut.has(c.key) ? Math.abs(c.gap) > TOUCH / 1000 : c.gap < -TOUCH / 10);
+        if (!deep.length && !wrong.length) return;
+        for (const c of wrong) push(pullOf(cords[Number(c.key.slice(5))], at).N, at, ((c.stiff || taut.has(c.key) ? 0 : TOUCH / 4) - c.gap) / c.N.weight / (turn < 5 ? 1 : 2));
+        for (const c of deep) {
+          const N = row(c, at, c.nx, c.ny), move = (TOUCH / 4 - c.gap) / N.weight / (turn < 5 ? 1 : 2);
+          push(N, at, move);
+        }
+      }
+    }
+
+    function record(contacts, h, always) {
+      const last = records[records.length - 1];
+      const forces = contacts.filter(c => !c.rope && c.P > 0).map(({ a, b, x, y, nx, ny, P, S }) => ({ a, b, x, y, nx, ny, N: P / h, S: S / h }));
+      const pulls = cords.map(() => 0);
+      for (const c of contacts) if (c.rope) pulls[Number(c.key.slice(5))] = c.P / h;
+      if (!always && last && t - last.t < KEEP && !last.kept) { if (records.length > 1) records.pop(); }
+      records.push({ t, q: [...q], v: [...v], forces, pulls, hooks, kept: always || !last || t - records[records.length - 1]?.t >= KEEP });
+      const p = records.length;
+      if (p > 1 && !always) records[p - 1].kept = t - records[p - 2].t >= KEEP;
+    }
+
+    function move() {
+      const list = contactsAt(q, TOUCH).filter(c => c.gap > -0.05 * small).concat(tightAt(q));
+      const before = [...v];
+      if (collide(list)) { const after = v; v = before; record([], 1, true); v = after; record([], 1, true); }
+      const fastest = Math.max(1e-9, ...active.map(i => Math.hypot(v[3 * i], v[3 * i + 1]) + Math.abs(v[3 * i + 2]) * wide[i]));
+      const whirl = Math.max(0, ...cords.map(cord => { const { N } = pullOf(cord, q); return N.parts.reduce((sum, { i }) => sum + Math.hypot(v[3 * i], v[3 * i + 1]), 0) / Math.max(0.05, cord.long); }));
+      let h = Math.min(usual, 0.2 * small / fastest, whirl ? WHIRL / whirl : usual);
+      const known = new Set(list.map(c => c.key)), reach = 1e-4 + 2 * h * fastest;
+      const strikes = done => Math.min(Infinity, ...contactsAt(done.q, 0).filter(c => !known.has(c.key) && c.gap > -0.5 * small - reach && !ignored.has(`${c.a}|${c.b}`)).map(c => c.gap), ...tightAt(done.q).filter(c => !c.stiff && !known.has(c.key)).map(c => c.gap));
+      let done = attempt(h, list, reach), hit = strikes(done);
+      const struck = hit < -TOUCH / 2;
+      if (struck) {
+        let low = 0, high = h, best = null;
+        for (let i = 0; i < 50 && !(hit >= -TOUCH / 2 && hit <= TOUCH / 4 && best); i++) {
+          const mid = (low + high) / 2, tried = attempt(mid, list, reach), gap = strikes(tried);
+          if (gap < -TOUCH / 2) high = mid; else { low = mid; best = tried; }
+          if (high - low < 1e-12) break;
+          hit = gap;
+        }
+        done = best ?? attempt(Math.min(1e-9, high), list, reach);
+        h = done.h;
+      }
+      t += h;
+      q = done.q;
+      v = done.v;
+      unhook();
+      separate(q, new Set(done.solved.filter(c => c.rope && c.P > 0).map(c => c.key)));
+      stuck = h < 1e-9 ? stuck + 1 : 0;
+      if (stuck > 400) end = { t, kind: 'stuck' };
+      warm = new Map(done.solved.map(c => [c.key, c]));
+      warmStep = h;
+      record(done.solved, h, struck);
+      const calm = active.every(i => Math.abs(v[3 * i]) < 1e-7 && Math.abs(v[3 * i + 1]) < 1e-7 && Math.abs(v[3 * i + 2]) < 1e-7);
+      quiet = calm ? quiet + 1 : 0;
+      if (quiet > 20) still = true;
+    }
+
+    const overlaps = contactsAt(q, 0).filter(c => c.gap < -1e-4).map(c => [c.a, c.b]).filter(([a, b], i, all) => all.findIndex(o => o[0] === a && o[1] === b) === i);
+    const ignored = new Set(overlaps.map(([a, b]) => `${a}|${b}`));
+    separate(q);
+    record([], 1, true);
+    if (!active.length) still = true;
+
+    function advance(until, budget = Infinity) {
+      const from = performance.now();
+      while (!end && !still && t < until && performance.now() - from < budget) {
+        if (records.length > MAX_RECORDS) end = { t, kind: 'long' };
+        else if (!q.every(Number.isFinite) || !v.every(Number.isFinite)) end = { t, kind: 'undefined' };
+        else move();
+      }
+    }
+
+    function at(time) {
+      advance(time);
+      const clock = Math.max(0, time);
+      let low = 0, high = records.length - 1;
+      while (low < high) { const mid = (low + high) >> 1; if (records[mid].t <= clock) low = mid + 1; else high = mid; }
+      const b = records[low], a = clock === 0 ? records[0] : clock < b.t && low ? records[low - 1] : b, size = b.t - a.t, x = size ? (clock - a.t) / size : 0, z = 1 - x;
+      const place = i => size ? z * z * (1 + 2 * x) * a.q[i] + x * x * (3 - 2 * x) * b.q[i] + size * x * z * (z * a.v[i] - x * b.v[i]) : b.q[i], rate = i => z * a.v[i] + x * b.v[i];
+      return { t: clock, still: still && clock >= t - 1e-9, forces: b.forces, pulls: b.pulls, hooks: b.hooks, bodies: things.map((thing, i) => !moves[i] ? { x: thing.x, y: thing.y, angle: thing.angle ?? 0, vx: 0, vy: 0, spin: 0 } : ({ x: place(3 * i), y: place(3 * i + 1), angle: place(3 * i + 2), vx: rate(3 * i), vy: rate(3 * i + 1), spin: rate(3 * i + 2) })) };
+    }
+
+    function energy(state) {
+      let kinetic = 0, potential = 0;
+      for (const i of active) { const { x, y, vx, vy, spin } = state.bodies[i], { m, inertia, force = [0, 0] } = things[i]; kinetic += m * (vx * vx + vy * vy) / 2 + (swift[i] ? inertia * spin * spin / 2 : 0); potential += m * g * y - force[0] * x - force[1] * y; }
+      springs.forEach(({ k, length = 0 }, s) => { const [p, r] = ends[s].map(e => e.body === undefined ? e.point : spotOn(things[e.body], state.bodies[e.body].x, state.bodies[e.body].y, state.bodies[e.body].angle, e.at)); potential += k * (Math.hypot(r[0] - p[0], r[1] - p[1]) - length) ** 2 / 2; });
+      return { kinetic, potential, total: kinetic + potential };
+    }
+
+    const path = (i, state) => follow(nodesOf(cords[i], state.bodies.flatMap(({ x, y, angle }) => [x, y, angle]), state.hooks[i]), sidesNow(cords[i], state.hooks[i]));
+
+    return { at, advance, energy, path, lengths: cords.map(cord => cord.long), overlaps, get end() { return end; }, get still() { return still ? t : null; }, get reached() { return t; } };
+  }
+
+  window.SuiteBoard = { polygon, block, triangle, ball, wall, arc, around, shapeAt, spotOn, trace, create };
+})();
+</script>
+<script>(() => {
+  const short = (v, digits = 4) => { const n = Number(v.toPrecision(digits)); return String(Math.abs(v) < 1e-9 ? 0 : n).replace('-', '−'); };
+  const numberOf = text => { try { return SuiteFormula.compile(text, []).f({}); } catch { return NaN; } };
+  const sentence = text => text[0].toUpperCase() + text.slice(1).replace(/\btheta\b/g, 'θ').replace(/\.?$/, '.');
+
+  function texValue(v) {
+    if (Math.abs(v) < 1e-9) return '0';
+    for (const d of [1, 2, 3, 4, 5, 6, 8, 10, 12, 16, 24]) {
+      const k = Math.round(v * d / Math.PI);
+      if (k && Math.abs(k) < 100 && Math.abs(v * d / Math.PI - k) < 1e-6) {
+        const top = `${Math.abs(k) === 1 ? '' : Math.abs(k)}\\pi`;
+        return (k < 0 ? '-' : '') + (d === 1 ? top : `\\frac{${top}}{${d}}`);
+      }
+    }
+    return String(Number(v.toPrecision(4))).replace(/e\+?(-?\d+)/, '\\cdot10^{$1}');
+  }
+
+  function exact(u) {
+    const tex = texValue(u);
+    return Math.abs(numberOf(tex) - u) < 1e-10 ? tex : u.toFixed(15).replace(/\.?0+$/, '');
+  }
+
+  window.SuiteValues = { short, numberOf, sentence, texValue, exact };
+})();
+</script>
+<script>(() => {
+  function arrow(g, x, y, dx, dy, ink, width = 2.4) {
+    const size = Math.hypot(dx, dy);
+    if (!(size > 2)) return;
+    const head = Math.min(10, size * 0.6), turn = Math.atan2(dy, dx), ex = x + dx, ey = y + dy;
+    g.strokeStyle = g.fillStyle = ink;
+    g.lineWidth = width;
+    g.beginPath();
+    g.moveTo(x, y);
+    g.lineTo(ex - Math.cos(turn) * head * 0.8, ey - Math.sin(turn) * head * 0.8);
+    g.stroke();
+    g.beginPath();
+    g.moveTo(ex, ey);
+    for (const side of [-0.42, 0.42]) g.lineTo(ex - head * Math.cos(turn + side), ey - head * Math.sin(turn + side));
+    g.fill();
+  }
+
+  function spring(g, x, y, ex, ey, ink, fixed) {
+    const TURNS = 6, WIDTH = 7, dx = ex - x, dy = ey - y, size = Math.hypot(dx, dy), lead = Math.min(12, size * 0.15);
+    g.strokeStyle = g.fillStyle = ink;
+    g.lineWidth = 1.8;
+    if (size > 1) {
+      const cx = dx / size, cy = dy / size, step = (size - 2 * lead) / (2 * TURNS);
+      g.beginPath();
+      g.moveTo(x, y);
+      g.lineTo(x + cx * lead, y + cy * lead);
+      for (let i = 0; i < 2 * TURNS; i++) {
+        const at = lead + step * (i + 0.5), off = i % 2 ? -WIDTH : WIDTH;
+        g.lineTo(x + cx * at - cy * off, y + cy * at + cx * off);
+      }
+      g.lineTo(ex - cx * lead, ey - cy * lead);
+      g.lineTo(ex, ey);
+      g.stroke();
+    }
+    if (fixed) g.fillRect(x - 5, y - 5, 10, 10);
+  }
+
+  window.SuiteFigures = { arrow, spring };
+})();
+</script>
+<script>(() => {
+  const root = document.documentElement;
+  const embedded = window.parent !== window;
+  const HISTORY_LIMIT = 100;
+  const FILE_KEY = /^\uFEFF?\s*\{\s*"suite"\s*:\s*1\s*,\s*"app"\s*:\s*"([\w-]+)"(?:\s*,\s*"title"\s*:\s*("(?:[^"\\]|\\.)*"))?/;
+  const ICONS = {
+    undo: '<path d="M6 3 2.5 6.5 6 10"/><path d="M2.5 6.5H9a4 4 0 0 1 0 8H6"/>',
+    redo: '<path d="M10 3l3.5 3.5L10 10"/><path d="M13.5 6.5H7a4 4 0 0 0 0 8h3"/>',
+    open: '<path d="M1.5 13V3h4.5l1.5 2h7v8z"/>',
+    save: '<path d="M8 2v8M4.5 7 8 10.5 11.5 7M2.5 13.5h11"/>',
+    theme: '<circle cx="8" cy="8" r="6"/><path d="M8 2a6 6 0 0 1 0 12z" fill="currentColor"/>',
+    compact: '<path d="M6.5 2v4.5H2M9.5 14V9.5H14M6.5 6.5 2 2M9.5 9.5 14 14"/>',
+    full: '<path d="M2 6V2h4M14 10v4h-4M2 2l4.5 4.5M14 14 9.5 9.5"/>',
+  };
+
+  let app = null, view = embedded ? 'compact' : 'full', theme = 'light';
+  let last = '', lastLook = '', undoStack = [], redoStack = [], ready = false, linked = false, timer = 0, buttons = {}, viewBtn, folded = new Set();
+
+  const store = {
+    get(key) { if (embedded) return null; try { return localStorage.getItem(key); } catch { return null; } },
+    set(key, value) { if (embedded) return; try { localStorage.setItem(key, value); } catch {} },
+  };
+
+  const icon = name => `<svg viewBox="0 0 16 16" aria-hidden="true">${ICONS[name]}</svg>`;
+  const labels = () => [...document.querySelectorAll('[data-fold]')];
+  function getState() {
+    const state = app.getState();
+    return folded.size ? { ...state, look: { ...state.look, folded: [...folded] } } : state;
+  }
+  function setState(state) {
+    const saved = state?.look?.folded;
+    folded = new Set(Array.isArray(saved) ? labels().map(el => el.id).filter(id => saved.includes(id)) : []);
+    showFolded();
+    app.setState(state);
+  }
+  function showFolded() {
+    for (const el of labels()) {
+      el.classList.toggle('folded', folded.has(el.id));
+      el.setAttribute('aria-expanded', !folded.has(el.id));
+      el.title = folded.has(el.id) ? 'Show' : 'Hide';
+    }
+  }
+  function setupLabels() {
+    for (const el of labels()) {
+      el.tabIndex = 0;
+      el.setAttribute('role', 'button');
+      const flip = () => {
+        if (!folded.delete(el.id)) folded.add(el.id);
+        showFolded();
+        app.onThemeChange?.(theme);
+        changed();
+      };
+      el.addEventListener('click', flip);
+      el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flip(); } });
+    }
+  }
+
+  const snapshot = () => JSON.stringify({ ...getState(), look: undefined });
+  const lookNow = () => JSON.stringify(getState().look ?? null);
+  const envelope = () => ({ suite: 1, app: app.id, title: app.title, view, theme, data: getState() });
+
+  function toast(text) {
+    document.querySelector('.suite-toast')?.remove();
+    const el = document.createElement('div');
+    el.className = 'suite-toast';
+    el.setAttribute('role', 'status');
+    el.textContent = text;
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), Math.max(4000, text.length * 65));
+  }
+
+  function persist() {
+    if (!ready) return;
+    const state = envelope();
+    if (embedded) window.parent.postMessage({ type: 'embed-save', state }, '*');
+    else if (!linked) store.set('suite:' + app.id, JSON.stringify(state));
+  }
+
+  function check() {
+    clearTimeout(timer);
+    timer = 0;
+    if (!app) return;
+    const now = snapshot(), look = lookNow();
+    if (now === last) {
+      if (look !== lastLook) { lastLook = look; persist(); }
+      return;
+    }
+    lastLook = look;
+    if (ready) {
+      undoStack.push(last);
+      if (undoStack.length > HISTORY_LIMIT) undoStack.shift();
+      redoStack = [];
+    }
+    last = now;
+    persist();
+    refreshButtons();
+  }
+
+  function changed() {
+    clearTimeout(timer);
+    timer = setTimeout(check, 300);
+  }
+
+  function step(from, to) {
+    check();
+    if (!from().length) return;
+    to().push(last);
+    setState({ ...JSON.parse(from().pop()), look: JSON.parse(lastLook) });
+    last = snapshot();
+    lastLook = lookNow();
+    persist();
+    refreshButtons();
+  }
+  const undo = () => step(() => undoStack, () => redoStack);
+  const redo = () => step(() => redoStack, () => undoStack);
+
+  function applyLook() {
+    root.dataset.view = view;
+    root.dataset.theme = theme;
+    if (!viewBtn) return;
+    const next = view === 'compact' ? 'full' : 'compact';
+    viewBtn.innerHTML = icon(next);
+    viewBtn.title = next === 'full' ? 'Full view' : 'Compact view';
+    viewBtn.setAttribute('aria-label', viewBtn.title);
+  }
+
+  function setView(next) {
+    view = next === 'compact' ? 'compact' : 'full';
+    applyLook();
+    persist();
+    app.onViewChange?.(view);
+    window.dispatchEvent(new Event('resize'));
+  }
+
+  function setTheme(next) {
+    theme = next === 'dark' ? 'dark' : 'light';
+    applyLook();
+    store.set('suite-theme', theme);
+    persist();
+    app.onThemeChange?.(theme);
+  }
+
+  function refreshButtons() {
+    if (!buttons.undo) return;
+    buttons.undo.disabled = !undoStack.length;
+    buttons.redo.disabled = !redoStack.length;
+  }
+
+  function restore(saved) {
+    const wrapped = saved && saved.suite;
+    if (wrapped) {
+      if (saved.app !== app.id) throw new Error(`this was saved by "${saved.app}"`);
+      if (saved.view) view = saved.view === 'compact' ? 'compact' : 'full';
+      if (saved.theme) theme = saved.theme === 'dark' ? 'dark' : 'light';
+      applyLook();
+    }
+    setState(wrapped ? saved.data : saved);
+  }
+
+  function resetHistory() {
+    last = snapshot();
+    lastLook = lookNow();
+    undoStack = [];
+    redoStack = [];
+    refreshButtons();
+  }
+
+  function saveFile() {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(envelope(), null, 2)], { type: 'application/json' }));
+    a.download = app.id + '.json';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  }
+
+  async function loadFile(file) {
+    check();
+    const before = JSON.stringify(app.getState());
+    const owner = FILE_KEY.exec(await file.slice(0, 400).text());
+    if (!owner) { toast(`Not opened: this is not a ${app.title} file.`); return; }
+    if (owner[1] !== app.id) { toast(`Not opened: this file belongs to ${owner[2] ? `"${JSON.parse(owner[2])}"` : `the app "${owner[1]}"`}, not to ${app.title}.`); return; }
+    try {
+      app.setState(JSON.parse(await file.text()).data);
+    } catch {
+      app.setState(JSON.parse(before));
+      toast('Not opened: the file is damaged.');
+    }
+    check();
+  }
+
+  function openFile() {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = '.json,application/json';
+    input.onchange = () => input.files[0] && loadFile(input.files[0]);
+    input.click();
+  }
+
+  function buildBar() {
+    let bar = document.querySelector('.suite-bar');
+    if (!bar) {
+      bar = document.createElement('header');
+      bar.className = 'suite-bar';
+      document.body.prepend(bar);
+    }
+    if (!bar.querySelector('h1')) {
+      const h = document.createElement('h1');
+      h.className = 'full-only';
+      h.textContent = app.title;
+      bar.prepend(h);
+    }
+    const tools = document.createElement('div');
+    tools.className = 'suite-tools';
+    const add = (name, title, run) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.title = title;
+      b.setAttribute('aria-label', title);
+      b.innerHTML = icon(name);
+      b.onclick = run;
+      tools.appendChild(b);
+      buttons[name] = b;
+    };
+    add('undo', 'Undo', undo);
+    add('redo', 'Redo', redo);
+    add('open', 'Open file', openFile);
+    add('save', 'Save to file', saveFile);
+    add('theme', 'Light / dark', () => setTheme(theme === 'dark' ? 'light' : 'dark'));
+    viewBtn = document.createElement('button');
+    viewBtn.type = 'button';
+    viewBtn.className = 'suite-view';
+    viewBtn.onclick = () => setView(view === 'compact' ? 'full' : 'compact');
+    tools.append(viewBtn);
+    if (root.hasAttribute('data-site') && !embedded) {
+      const note = document.createElement('span');
+      note.className = 'suite-note';
+      note.textContent = 'AI-made app';
+      tools.prepend(note);
+    }
+    bar.append(tools);
+  }
+
+  const linkCode = () => embedded ? null : /^#s=([\w-]+)/.exec(location.hash)?.[1] ?? null;
+
+  async function readLink(code) {
+    const bytes = Uint8Array.from(atob(code.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+    const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+    return JSON.parse(await new Response(stream).text());
+  }
+
+  async function openLink(code, own) {
+    try {
+      const saved = await readLink(code);
+      if (!saved?.suite) throw new Error('not a saved state');
+      restore(saved);
+    } catch (e) {
+      console.error(e);
+      linked = false;
+      setState(app.initial);
+      if (own) try { restore(own); } catch { setState(app.initial); }
+      toast('The link could not be opened: it may be incomplete, or this browser may be too old.');
+    }
+    const chosen = store.get('suite-theme');
+    if (chosen) theme = chosen === 'dark' ? 'dark' : 'light';
+    applyLook();
+    app.onThemeChange?.(theme);
+    resetHistory();
+  }
+
+  function start(options) {
+    app = options;
+    document.title = app.title;
+    theme = store.get('suite-theme') === 'dark' ? 'dark' : 'light';
+    buildBar();
+    setupLabels();
+    applyLook();
+
+    let saved = window.__embedState ?? null;
+    if (!saved) try { saved = JSON.parse(store.get('suite:' + app.id)); } catch {}
+    const sharedTheme = store.get('suite-theme');
+    const code = linkCode();
+    linked = !!code;
+    try {
+      restore((linked ? null : saved) ?? app.initial);
+    } catch (e) {
+      console.error(e);
+      setState(app.initial);
+      toast('The saved state could not be restored.');
+    }
+    if (sharedTheme && sharedTheme !== theme) { theme = sharedTheme === 'dark' ? 'dark' : 'light'; applyLook(); app.onThemeChange?.(theme); }
+    resetHistory();
+    if (code) openLink(code, saved);
+    window.addEventListener('hashchange', () => { if (linkCode()) location.reload(); });
+
+    const arm = () => setTimeout(() => { if (!ready) { check(); ready = true; } }, 300);
+    if (document.readyState === 'complete') arm(); else window.addEventListener('load', arm);
+
+    for (const type of ['input', 'change', 'click', 'pointerup', 'keyup', 'wheel']) document.addEventListener(type, changed, { capture: true, passive: true });
+    window.addEventListener('pagehide', check);
+    document.addEventListener('visibilitychange', () => { if (document.hidden) check(); });
+    document.addEventListener('keydown', e => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+      const key = e.key.toLowerCase();
+      if (key === 's' && !embedded) { e.preventDefault(); saveFile(); return; }
+      if (e.target.closest?.('input, textarea, select, math-field, [contenteditable="true"]')) return;
+      if (key === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); }
+      else if (key === 'y') { e.preventDefault(); redo(); }
+    });
+  }
+
+  window.addEventListener('message', e => {
+    if (embedded && app && e.source === window.parent && e.data?.type === 'embed-save-request') {
+      check();
+      window.parent.postMessage({ type: 'embed-save', state: envelope(), asked: true }, '*');
+      return;
+    }
+    if (!embedded || !app || e.source !== window.parent || e.data?.type !== 'embed-init' || !e.data.state) return;
+    try {
+      restore(e.data.state);
+    } catch (err) {
+      console.error(err);
+      setState(app.initial);
+      toast('The saved state could not be restored.');
+    }
+    resetHistory();
+    ready = true;
+  });
+
+  applyLook();
+  window.Suite = { start, changed, undo, redo, setView, setTheme, toast, embedded, get view() { return view; }, get theme() { return theme; } };
+})();
+</script>
+<style>
+body { display: flex; flex-direction: column; height: 100vh; }
+#clear, #tools button { display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; }
+[data-view="full"] .suite-bar { gap: 8px; }
+#clear svg, #tools svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+#examples { width: 108px; }
+.stage { flex: 1.9; }
+.side .buttons { display: flex; flex-wrap: wrap; gap: 6px; }
+.side .buttons button { padding: 2px 9px; font-size: 13px; }
+.side .danger { color: var(--danger); }
+:root { --rope: #7a2596; }
+[data-theme="dark"] { --rope: #c792ea; }
+.key-T { color: var(--rope); }
+#rows { display: grid; gap: 7px; }
+.pairs { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 6px; }
+.side .pairs input[type="number"] { width: 72px; }
+.readout { max-width: 60%; }
+[data-view="compact"] :is(#clear, #tools button) { padding: 2px 6px; }
+[data-view="compact"] :is(#clear, #tools) svg { width: 15px; height: 15px; }
+[data-view="compact"] .suite-bar { flex-wrap: nowrap; }
+[data-view="compact"] #rows { gap: 4px; }
+[data-view="compact"] .side .pairs input[type="number"] { width: 62px; }
+</style>
+</head>
+<body>
+<header class="suite-bar">
+  <button id="clear" title="Remove everything and leave only a floor. Undo brings it back"><svg viewBox="0 0 16 16"><path d="M6 13.5 2 9.5 9 2.5l5 5-6 6zM5.5 6l5 5M6 13.5h8"/></svg><span class="full-only">Clear</span></button>
+  <span class="seg" id="tools" role="group" aria-label="Tools">
+    <button data-tool="select" title="Select and move"><svg viewBox="0 0 16 16"><path d="M4 2l8.5 6.5-4 .7L6.4 13z"/></svg><span class="full-only">Select</span></button>
+    <button data-tool="block" title="Block: click where it goes"><svg viewBox="0 0 16 16"><path d="M2 4.5h12v7H2z"/></svg><span class="full-only">Block</span></button>
+    <button data-tool="ball" title="Ball: click where it goes"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.5"/><path d="M8 8h5.5"/></svg><span class="full-only">Ball</span></button>
+    <button data-tool="triangle" title="Triangle: click where it goes. A movable inclined plane, or a fixed one"><svg viewBox="0 0 16 16"><path d="M2.5 13V3.5L14 13z"/></svg><span class="full-only">Triangle</span></button>
+    <button data-tool="wall" title="Wall: drag from one end to the other"><svg viewBox="0 0 16 16"><path d="M2 13 14 5"/><circle cx="2" cy="13" r="1"/><circle cx="14" cy="5" r="1"/></svg><span class="full-only">Wall</span></button>
+    <button data-tool="arc" title="Curved wall: drag from the centre outwards"><svg viewBox="0 0 16 16"><path d="M2 5a6 6 0 0 0 12 0"/></svg><span class="full-only">Arc</span></button>
+    <button data-tool="spring" title="Spring: drag from one object to another, or to an empty place"><svg viewBox="0 0 16 16"><path d="M1 8h2l1.5-4 2.3 8 2.4-8 2.3 8L13 8h2"/></svg><span class="full-only">Spring</span></button>
+    <button data-tool="pulley" title="Pulley: click where it goes. On a rope, the rope goes round it"><svg viewBox="0 0 16 16"><circle cx="8" cy="6.5" r="4"/><circle cx="8" cy="6.5" r=".6"/><path d="M4 6.5V14M12 6.5V14"/></svg><span class="full-only">Pulley</span></button>
+    <button data-tool="rope" title="Rope: drag from one object to another, or to an empty place. It goes round the pulleys you pass over"><svg viewBox="0 0 16 16"><path d="M2 13C5 4 11 14 14 3"/></svg><span class="full-only">Rope</span></button>
+  </span>
+  <select id="examples" class="full-only" aria-label="Examples"><option value="">Examples</option></select>
+</header>
+<div class="work">
+  <div class="side panel" id="side">
+    <h2 id="title"></h2>
+    <div id="rows"></div>
+    <h2>Whole board</h2>
+    <label title="0: no weight"><span>gravity g</span><input id="g" type="number" class="stepper" min="0" step="0.5"></label>
+    <label title="Resistance −bv on every object, as in air or water"><span>drag b</span><input id="drag" type="number" class="stepper" min="0" step="0.05"></label>
+  </div>
+  <div class="stage"><div class="suite-plot">
+    <canvas id="scene"></canvas>
+    <div class="note" id="note" role="status"></div>
+    <div class="readout" id="readout"></div>
+    <div class="suite-legend">
+      <div class="suite-legend-body" id="legendBody">
+        <label class="key-v"><input type="checkbox" id="showV">velocity</label>
+        <label class="key-F" title="Weight, given force and springs together"><input type="checkbox" id="showF">force</label>
+        <label class="key-N" title="What each surface pushes with, perpendicular to it, drawn where it acts as a whole"><input type="checkbox" id="showN">reaction</label>
+        <label class="key-A"><input type="checkbox" id="showA">friction</label>
+        <label class="key-T" title="How hard each rope pulls"><input type="checkbox" id="showT">tension</label>
+        <label title="Where the centres have been"><input type="checkbox" id="showTrail">path</label>
+      </div>
+      <button id="legend" aria-controls="legendBody">Legend</button>
+    </div>
+    <div class="corner"><button id="reset" title="Show the whole board">Reset view</button></div>
+  </div></div>
+  <div class="graph" id="graphBox"><div class="suite-plot">
+    <canvas id="graph"></canvas>
+    <div class="note" id="graphNote"></div>
+    <div class="corner"><button id="resetGraph" title="Back to the starting position and zoom">Reset view</button></div>
+  </div></div>
+</div>
+<div class="transport">
+  <button id="sideButton" aria-controls="side" title="The selected object and the whole board">Settings</button>
+  <button id="play" class="primary">Play</button>
+  <button id="again" title="Back to the start">Restart</button>
+  <input type="range" id="time" min="0" max="10" step="0.01" value="0" aria-label="Time">
+  <span id="clock"></span>
+  <label><span class="full-only">speed</span><select id="pace" aria-label="Speed"><option value="0.1">0.1×</option><option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="1">1×</option><option value="2">2×</option></select></label>
+  <label><span class="full-only">graph</span><select id="shown" aria-label="Graph"><option value="energy">Energy</option><option value="speed">Speed</option><option value="height">Height y</option><option value="across">Position x</option><option value="none">None</option></select></label>
+</div>
+<p class="muted help full-only">Pick a tool and click on the board. Drag an object to move it: near a wall or another object it leans against it. On the selected object, drag the blue ring for its starting speed, the orange one for a constant force, the grey one to turn it, the square to change its size. Draw a rope across pulleys and it goes round them; select it to type its angle or keep it parallel to a slope. Delete removes it, Ctrl+D copies it, Space plays. Drag the background to move, wheel to zoom.</p>
+
+<script>
+const $ = s => document.querySelector(s), RAD = Math.PI / 180, TURN = 2 * Math.PI;
+const { short } = SuiteValues, { arrow, spring: drawSpring } = SuiteFigures;
+const CHECKS = ['showV', 'showF', 'showN', 'showA', 'showT', 'showTrail'], PACES = [0.1, 0.25, 0.5, 1, 2], GRAPHS = ['energy', 'speed', 'height', 'across', 'none'], KINDS = ['block', 'ball', 'triangle', 'wall', 'arc', 'pulley'], LINKS = { spring: 'springs', rope: 'ropes' };
+const FIRST_WINDOW = 10, LAST_TIME = 300, MAX_THINGS = 40, MAX_LINKS = 20, RING = 6;
+const BODY = { x: 0, y: 0, angle: 0, m: 1, vx: 0, vy: 0, spin: 0, fx: 0, fy: 0, still: 0, slide: 0, bounce: 0, fixed: false, upright: false };
+const BASIC = {
+  block: { kind: 'block', ...BODY, w: 1, h: 0.6 }, ball: { kind: 'ball', ...BODY, r: 0.3 }, triangle: { kind: 'triangle', ...BODY, w: 3, h: 2, m: 3, flip: false },
+  wall: { kind: 'wall', x: 0, y: 0, length: 4, angle: 0, still: 0, slide: 0, bounce: 0 }, arc: { kind: 'arc', x: 0, y: 0, r: 2, from: 180, to: 360, still: 0, slide: 0, bounce: 0 },
+  pulley: { kind: 'pulley', ...BODY, r: 0.3, fixed: true, upright: true },
+};
+const SPRING = { from: { point: [0, 0] }, to: { point: [1, 0] }, k: 20, length: 1 }, ROPE = { from: { point: [0, 0] }, to: { point: [1, 0] }, via: [], slack: 0, stiff: false, alongFrom: false, alongTo: false };
+const ALONG = { from: 'alongFrom', to: 'alongTo' }, OTHER = { from: 'to', to: 'from' };
+const BASE = { things: [], springs: [], ropes: [], g: 9.8, drag: 0, pace: 1, shown: 'energy', showV: true, showF: false, showN: true, showA: true, showT: true, showTrail: true };
+const POSITIVE = ['m', 'w', 'h', 'r', 'length'], NOT_NEGATIVE = ['slack', 'still', 'slide', 'bounce', 'k'];
+const make = (kind, more) => ({ ...BASIC[kind], ...more }), floor = (more = {}) => make('wall', { x: -8, y: 0, length: 16, ...more });
+const to = (body, at = [0, 0]) => ({ body, at }), hook = (x, y) => ({ point: [x, y] });
+const onSlope = (x, y, degrees, along, up) => ({ x: x + along * Math.cos(degrees * RAD) - up * Math.sin(degrees * RAD), y: y + along * Math.sin(degrees * RAD) + up * Math.cos(degrees * RAD), angle: degrees });
+const row = (count, item) => Array.from({ length: count }, (_, i) => item(i));
+const SCRATCH = { things: [floor({ still: 0.3, slide: 0.2 })] };
+const EXAMPLES = [
+  ['Slopes', [
+    ['Block down a slope, then along the floor', { things: [make('block', { ...onSlope(0, 0, 30, 6, 0.3), still: 0.3, slide: 0.2 }), make('wall', { angle: 30, length: 8 }), make('wall', { x: -8, length: 8 })] }],
+    ['Which is faster, sliding or rolling?', { things: [make('ball', { ...onSlope(0, 0, 25, 9, 0.4), angle: 0, r: 0.4 }), make('block', { ...onSlope(0, -4, 25, 9, 0.4), w: 0.8, h: 0.8 }), make('wall', { angle: 25, length: 10, still: 0.6, slide: 0.5 }), make('wall', { y: -4, angle: 25, length: 10 })], shown: 'speed' }],
+    ['Block on a slope that can move', { things: [make('triangle', { x: -1, y: 1, w: 4, h: 3, m: 3 }), make('block', { x: 0, y: 0, w: 0.7, h: 0.5 }), floor({ x: -9, length: 18 })], rest: [1, -1.5, 2.6], shown: 'speed' }],
+    ['Would it hold? Change the angle of the wall', { things: [make('block', { ...onSlope(0, 0, 20, 4, 0.3) }), make('wall', { angle: 20, length: 8, still: 0.5, slide: 0.4 })], showF: true }],
+  ]],
+  ['Flight and bounces', [
+    ['Bouncing ball', { things: [make('ball', { x: -6, y: 5, vx: 2, bounce: 0.8 }), floor()], shown: 'height' }],
+    ['Thrown over a wall', { things: [make('ball', { x: -6, y: 0.3, vx: 6, vy: 8, bounce: 0.5 }), floor({ still: 0.4, slide: 0.3 }), make('wall', { x: 0, y: 0, angle: 90, length: 2.5 })], shown: 'height' }],
+    ['Tilted block falling on a corner', { things: [make('block', { x: 0, y: 4, angle: 25, w: 1.6, h: 0.8, bounce: 0.3 }), floor({ x: -5, length: 10, still: 0.5, slide: 0.4 })] }],
+  ]],
+  ['Curves', [
+    ['Ball in a bowl', { things: [make('ball', { x: -2.7, y: 0, r: 0.3 }), make('arc', { r: 3, still: 0.6, slide: 0.5 })] }],
+    ['Loop: is it fast enough?', { things: [make('ball', { x: -6, y: 0.2, r: 0.2, vx: 9.5, upright: true }), make('wall', { x: -8, length: 8 }), make('arc', { x: 0, y: 2, r: 2, from: -90, to: 180 })], shown: 'speed' }],
+  ]],
+  ['Collisions', [
+    ['Billiard balls: the speed passes on', { things: [...row(5, i => make('ball', { x: i ? i * 0.8 : -4, y: 0.4, r: 0.4, vx: i ? 0 : 4, bounce: 1 })), floor()], shown: 'speed' }],
+    ['Heavy against light', { things: [make('block', { x: -5, y: 0.5, h: 1, m: 4, vx: 3, bounce: 1, upright: true }), make('block', { x: 0, y: 0.3, w: 0.6, h: 0.6, bounce: 1, upright: true }), floor(), make('wall', { x: 8, angle: 90, length: 2, bounce: 1 })], shown: 'speed' }],
+    ['Ball against a stack', { things: [make('ball', { x: -6, y: 1.2, r: 0.4, m: 3, vx: 8, bounce: 0.2 }), ...row(5, i => make('block', { x: 1, y: 0.35 + 0.7 * i, w: 1, h: 0.7, still: 0.5, slide: 0.4 })), floor({ still: 0.5, slide: 0.4 })] }],
+    ['Dominoes', { things: [make('ball', { x: -7, y: 1.6, r: 0.25, vx: 4, bounce: 0.2 }), ...row(8, i => make('block', { x: -5 + i * 1.1, y: 0.9, w: 0.3, h: 1.8, still: 0.4, slide: 0.3 })), floor({ still: 0.5, slide: 0.4 })] }],
+  ]],
+  ['Friction and forces', [
+    ['Pull the lower block: does the upper one follow?', { things: [make('block', { x: -5, y: 0.4, w: 3, h: 0.8, m: 3, fx: 22, slide: 0.3, still: 0.4 }), make('block', { x: -5, y: 1.1, w: 1, h: 0.6 }), floor({ x: -8, length: 20 })], showF: true, shown: 'speed' }],
+    ['Push high: does it slide or tip over?', { things: [make('block', { x: -2, y: 1.5, w: 1, h: 3, m: 2, fx: 8 }), floor({ still: 0.6, slide: 0.5 })], showF: true }],
+  ]],
+  ['Ropes and pulleys', [
+    ['Two weights on a pulley', { things: [make('pulley', { y: 6, r: 0.5 }), make('ball', { x: -0.5, y: 1.5, m: 1 }), make('ball', { x: 0.5, y: 3, m: 1.5 }), floor({ x: -4, length: 8 })], ropes: [{ from: to(1), to: to(2), via: [0] }], shown: 'speed' }],
+    ['Block on a table, pulled by a weight', { things: [make('block', { x: -5, y: 0.4, h: 0.8, m: 2 }), make('ball', { x: 0.5, y: -1, m: 1 }), make('wall', { x: -8, length: 7.8, still: 0.3, slide: 0.2 }), make('pulley', { x: 0.2, y: 0.1, r: 0.3 }), make('wall', { x: -2, y: -5, length: 5 })], ropes: [{ from: to(0), to: to(1), via: [3] }], shown: 'speed' }],
+    ['Weight against a block on a slope', { things: [make('block', { ...onSlope(0, 0, 30, -5, 0.4), h: 0.8, m: 3 }), make('ball', { x: 0.5964, y: -0.6, m: 2 }), make('wall', { ...onSlope(0, 0, 30, -8, 0), length: 7.7, still: 0.2, slide: 0.15 }), make('pulley', { ...onSlope(0, 0, 30, 0.4, 0.1), angle: 0, r: 0.3 })], ropes: [{ from: to(0), to: to(1), via: [3], alongFrom: true }], shown: 'speed' }],
+    ['Moving pulley: lift twice the weight', { things: [make('pulley', { x: 0, y: 1, r: 0.4, m: 0.5, fixed: false }), make('pulley', { x: 0.8, y: 5, r: 0.4 }), make('block', { x: 0, y: -0.5, w: 1, h: 0.6, m: 2.5 }), make('ball', { x: 1.2, y: 3, m: 2 }), floor({ x: -4, y: -2, length: 8 })], ropes: [{ from: hook(-0.4, 5), to: to(3), via: [0, 1] }, { from: to(0), to: to(2, [0, 0.3]) }], shown: 'height' }],
+    ['Pendulum', { things: [make('ball', { x: -2.4, y: 1.8, upright: true })], ropes: [{ from: hook(0, 5), to: to(0) }] }],
+    ['Double pendulum with rods', { things: [make('ball', { x: 2, y: 5, upright: true }), make('ball', { x: 4, y: 5.5, upright: true })], ropes: [{ from: hook(0, 5), to: to(0), stiff: true }, { from: to(0), to: to(1), stiff: true }] }],
+    ['Hanging balls that hit each other', { things: row(5, i => make('ball', i ? { x: i * 0.6, y: 1, bounce: 1, upright: true } : { x: -2.5, y: 2, bounce: 1, upright: true })), ropes: row(5, i => ({ from: hook(i * 0.6, 5), to: to(i) })), shown: 'speed' }],
+    ['Not fast enough: the rope goes loose', { things: [make('ball', { x: 0, y: 1, vx: 8.2, upright: true })], ropes: [{ from: hook(0, 3), to: to(0) }], shown: 'speed' }],
+  ]],
+  ['Springs', [
+    ['Block between a wall and a spring', { things: [make('block', { x: 0.5, y: 0.5, w: 1, h: 1 }), floor({ x: -5, length: 12 }), make('wall', { x: -5, angle: 90, length: 2 })], springs: [{ from: to(0, [-0.5, 0]), to: hook(-5, 0.5), k: 10, length: 3 }] }],
+    ['Two blocks and a spring, free to move', { things: [make('block', { x: -5, y: 0.4, w: 0.8, h: 0.8, vx: 3 }), make('block', { x: -2, y: 0.4, w: 0.8, h: 0.8, m: 2 }), floor({ x: -8, length: 24 })], springs: [{ from: to(0), to: to(1), k: 20, length: 3 }], shown: 'speed' }],
+    ['Ball dropped on a springy table', { things: [make('ball', { x: 0.3, y: 5, bounce: 0.2 }), make('block', { x: 0, y: 2, w: 3, h: 0.3 }), floor({ x: -4, length: 8 })], springs: [{ from: to(1, [-1.2, 0]), to: hook(-1.2, 0), k: 60, length: 2.1 }, { from: to(1, [1.2, 0]), to: hook(1.2, 0), k: 60, length: 2.1 }], shown: 'height' }],
+  ]],
+];
+const CHOICES = EXAMPLES.flatMap(([, items]) => items);
+
+let state = null, run = null, time = 0, playing = false, frame = 0, before = 0, tool = 'select', chosen = null, box = null, legend = null, sideOpen = false, dragging = null, hint = '', worker = 0, samples = null, rowsFor = '';
+
+const isBody = thing => thing.kind !== 'wall' && thing.kind !== 'arc', lettered = thing => isBody(thing) && thing.kind !== 'pulley', round = thing => thing.kind === 'ball' || thing.kind === 'pulley';
+const cornersOf = ({ kind, w, h, flip }) => kind === 'block' ? [[0, 0], [w, 0], [w, h], [0, h]] : flip ? [[0, 0], [0, h], [-w, 0]] : [[0, 0], [w, 0], [0, h]];
+const nameOf = i => { const thing = state.things[i], same = state.things.slice(0, i).filter(other => lettered(thing) ? lettered(other) : other.kind === thing.kind).length; return lettered(thing) ? String.fromCharCode(65 + same % 26) + (same >= 26 ? Math.floor(same / 26) : '') : `${thing.kind} ${same + 1}`; };
+const inkOf = i => state.things[i].kind === 'pulley' ? css('--text2') : `hsl(${[212, 24, 285, 160, 335, 48, 190, 100][state.things.slice(0, i).filter(lettered).length % 8]} ${Suite.theme === 'dark' ? '65% 70%' : '62% 40%'})`;
+const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+
+function toEngine(thing) {
+  const { kind, x, y, r, m, length, still, slide, bounce } = thing, angle = (thing.angle ?? 0) * RAD, faces = { still, slide, bounce };
+  if (kind === 'wall') return { ...SuiteBoard.wall(x, y, x + length * Math.cos(angle), y + length * Math.sin(angle)), ...faces };
+  if (kind === 'arc') return { ...SuiteBoard.arc(x, y, r, thing.from * RAD, thing.to * RAD), ...faces };
+  const shape = round(thing) ? SuiteBoard.ball(r, m) : SuiteBoard.polygon(cornersOf(thing), m);
+  return { ...shape, ...faces, x, y, angle, vx: thing.vx, vy: thing.vy, spin: thing.spin, force: [thing.fx, thing.fy], fixed: thing.fixed, upright: thing.upright };
+}
+
+const tipOf = ({ x, y, length, angle }) => [x + length * Math.cos(angle * RAD), y + length * Math.sin(angle * RAD)];
+const tipsOf = ({ x, y, r, from, to: last }) => [from, last].map(a => [x + r * Math.cos(a * RAD), y + r * Math.sin(a * RAD)]);
+const tidy = v => Number(v.toFixed(10)) || 0;
+const halfTurn = degrees => tidy(degrees - 360 * Math.ceil(degrees / 360 - 0.5));
+
+function settle(things, i, reach, align = true) {
+  const world = things.map(toEngine);
+  let thing = things[i], turned = !align || round(thing);
+  for (let turn = 0; turn < 14; turn++) {
+    world[i] = toEngine(thing);
+    const hits = SuiteBoard.around(world, i, reach).filter(hit => Math.abs(hit.gap) > 1e-9 || !turned).sort((p, q) => p.gap - q.gap);
+    if (!hits.length) break;
+    const hit = hits[0], { corners } = world[i];
+    if (!turned) {
+      turned = true;
+      if (!round(things[hit.other])) {
+        const want = Math.atan2(-hit.ny, -hit.nx), off = corners.map(([a, b], k) => { const [c, d] = corners[(k + 1) % corners.length], now = Math.atan2(a - c, d - b) + thing.angle * RAD; return (want - now) - TURN * Math.round((want - now) / TURN); }).sort((p, q) => Math.abs(p) - Math.abs(q))[0];
+        thing = { ...thing, angle: halfTurn(thing.angle + off / RAD) };
+        continue;
+      }
+    }
+    thing = { ...thing, x: thing.x - hit.gap * hit.nx, y: thing.y - hit.gap * hit.ny };
+  }
+  return { ...thing, x: tidy(thing.x), y: tidy(thing.y) };
+}
+
+function riders(things, i) {
+  const world = things.map(toEngine), found = new Set([i]), todo = [i];
+  while (todo.length) for (const { other } of SuiteBoard.around(world, todo.pop(), 1e-4)) if (!found.has(other) && isBody(things[other]) && !things[other].fixed) { found.add(other); todo.push(other); }
+  found.delete(i);
+  return [...found];
+}
+
+const partners = (things, list) => state.ropes.flatMap(rope => ['from', 'to'].filter(key => rope[ALONG[key]] && rope.via.length && list.includes(rope[key].body)).map(key => rope.via[key === 'to' ? rope.via.length - 1 : 0]));
+
+function carry(things, i, next, list) {
+  list = [...list, ...partners(things, list)];
+  const old = things[i], turn = next.kind === 'wall' ? next.angle - old.angle : 0, c = Math.cos(turn * RAD), s = Math.sin(turn * RAD);
+  return things.map((thing, j) => {
+    if (j === i) return next;
+    if (!list.includes(j)) return thing;
+    const dx = thing.x - old.x, dy = thing.y - old.y;
+    return { ...thing, x: tidy(next.x + dx * c - dy * s), y: tidy(next.y + dx * s + dy * c), angle: round(thing) ? thing.angle : halfTurn(thing.angle + turn) };
+  });
+}
+
+const spotsOf = things => things.map(({ x, y, angle = 0 }) => ({ x, y, angle: angle * RAD }));
+
+function legAt(things, rope, key) {
+  const { legs, nodes } = SuiteBoard.trace(things.map(toEngine), rope), leg = legs[key === 'to' ? legs.length - 1 : 0], sign = key === 'to' ? 1 : -1;
+  return { angle: tidy(Math.atan2(sign * leg.ux, -sign * leg.uy) / RAD), leg: Math.hypot(leg.to[0] - leg.from[0], leg.to[1] - leg.from[1]), nodes, ux: leg.ux, uy: leg.uy };
+}
+
+function hang(things, rope, key, angle, long) {
+  const i = rope[key].body, sign = key === 'to' ? 1 : -1, ux = Math.sin(angle * RAD), uy = -Math.cos(angle * RAD), { nodes, sides } = SuiteBoard.trace(things.map(toEngine), rope), k = key === 'to' ? nodes.length - 2 : 1, { x, y, r } = nodes[k], end = nodes[key === 'to' ? nodes.length - 1 : 0];
+  for (const side of rope.via.length ? [sides[k], -sides[k]] : [0]) {
+    const px = x + sign * side * r * uy + long * ux, py = y - sign * side * r * ux + long * uy, next = things.map((thing, j) => j === i ? { ...thing, x: tidy(thing.x + px - end.x), y: tidy(thing.y + py - end.y) } : thing), got = legAt(next, rope, key);
+    if (Math.abs(halfTurn(got.angle - angle)) < 1e-6 && Math.abs(got.leg - long) < 1e-6) return next;
+  }
+  return null;
+}
+
+const hangingEnds = (things, rope) => ['from', 'to'].filter(key => rope[key].body !== undefined && things[rope[key].body].kind !== 'pulley' && (rope.via.length || key === 'to' || rope.to.body === undefined || things[rope.to.body].kind === 'pulley'));
+
+function leaningOn(things, rope, key) {
+  const i = rope[key].body, far = rope[OTHER[key]];
+  if (i === undefined || things[i].kind === 'pulley' || (!rope.via.length && !far.point)) return null;
+  const { ux, uy } = legAt(things, rope, key), hits = SuiteBoard.around(things.map(toEngine), i, 1e-4).filter(({ other }) => !round(things[other]) && things[other].kind !== 'arc').sort((p, q) => Math.abs(p.nx * ux + p.ny * uy) - Math.abs(q.nx * ux + q.ny * uy)), hit = hits[0];
+  return hit ? { ...hit, off: Math.asin(Math.min(1, Math.abs(hit.nx * ux + hit.ny * uy))) / RAD, ux, uy } : null;
+}
+
+function lineUp(base, next) {
+  let { things, ropes } = next;
+  if (!ropes.length) return next;
+  const wants = new Map();
+  ropes.forEach((rope, j) => {
+    for (const key of ['from', 'to']) {
+      const lean = rope[ALONG[key]] && leaningOn(things, rope, key);
+      if (!lean) continue;
+      const turn = lean.nx * lean.uy - lean.ny * lean.ux > 0 ? 1 : -1, dx = -turn * lean.ny, dy = turn * lean.nx, { nodes, sides } = SuiteBoard.trace(things.map(toEngine), rope), k = key === 'to' ? nodes.length - 2 : 1, end = nodes[key === 'to' ? nodes.length - 1 : 0];
+      const name = rope.via.length ? `p${nodes[k].i}` : `h${j}`, list = wants.get(name) ?? { at: [nodes[k].x, nodes[k].y], rows: [], i: nodes[k].i, j, key: OTHER[key] };
+      list.rows.push([dy, -dx, end.x * dy - end.y * dx - sides[k] * nodes[k].r]);
+      wants.set(name, list);
+    }
+  });
+  for (const { at: [x, y], rows, i, j, key } of wants.values()) {
+    const [[a, b, c], second] = rows, cross = second ? a * second[1] - b * second[0] : 0, miss = c - a * x - b * y, spot = Math.abs(cross) > 0.01 ? [(c * second[1] - b * second[2]) / cross, (a * second[2] - c * second[0]) / cross] : [x + miss * a, y + miss * b];
+    if (Math.hypot(spot[0] - x, spot[1] - y) < 1e-8) continue;
+    if (i !== undefined) things = things.map((thing, k) => k === i ? { ...thing, x: tidy(spot[0]), y: tidy(spot[1]) } : thing);
+    else ropes = ropes.map((rope, k) => k === j ? { ...rope, [key]: { point: spot.map(tidy) } } : rope);
+  }
+  if (base && base.things.length === things.length && base.ropes.length === ropes.length) ropes.forEach((rope, j) => {
+    const old = base.ropes[j];
+    if (old.via.join() !== rope.via.join()) return;
+    for (const key of hangingEnds(things, rope)) {
+      const i = rope[key].body, was = base.things[i], now = things[i], far = rope[OTHER[key]], before = old[OTHER[key]], wheel = rope.via.length ? rope.via[key === 'to' ? rope.via.length - 1 : 0] : undefined;
+      if (old[key].body !== i || rope[ALONG[key]] || was.x !== now.x || was.y !== now.y) continue;
+      const moved = wheel !== undefined ? ['x', 'y', 'r'].some(name => things[wheel][name] !== base.things[wheel][name]) : !!far.point && !!before.point && (far.point[0] !== before.point[0] || far.point[1] !== before.point[1]);
+      if (!moved || SuiteBoard.around(base.things.map(toEngine), i, 1e-4).length) continue;
+      const { angle, leg } = legAt(base.things, old, key);
+      if (Math.abs(angle) < 60 && Math.abs(angle - Math.round(angle)) < 1e-6) things = hang(things, rope, key, angle, leg) ?? things;
+    }
+  });
+  if (ropes.some(rope => rope.via.length)) { const world = things.map(toEngine); ropes = ropes.map(rope => rope.via.length ? { ...rope, turns: SuiteBoard.trace(world, rope).sides.slice(1, -1) } : rope); }
+  return { ...next, things, ropes };
+}
+
+function build() {
+  run = SuiteBoard.create(state.things.map(toEngine), { g: state.g, drag: state.drag, springs: state.springs.map(({ from, to: last, k, length }) => ({ from, to: last, k, length })), ropes: state.ropes });
+  samples = null;
+  run.advance(0.01);
+  work();
+}
+
+function work() {
+  cancelAnimationFrame(worker);
+  const goal = timeWindow();
+  if (!run || run.end || run.still !== null || run.reached >= goal) return;
+  worker = requestAnimationFrame(() => {
+    run.advance(goal, dragging ? 4 : 9);
+    if (state.shown !== 'none') graph.redraw();
+    work();
+  });
+}
+
+const endPlace = (end, bodies) => { if (end.point) return end.point; const { x, y, angle } = bodies[end.body]; return SuiteBoard.spotOn(null, x, y, angle, end.at); };
+const speedScale = () => (box.right - box.left) / 40;
+const forceScale = () => (box.right - box.left) / 9 / Math.max(1e-9, ...state.things.filter(thing => isBody(thing) && !thing.fixed).map(({ m, fx, fy }) => Math.max(m * state.g, state.g ? 0 : Math.min(10, Math.hypot(fx, fy)))), state.g ? 0 : 5);
+
+function extent() {
+  const out = { left: Infinity, right: -Infinity, low: Infinity, high: -Infinity }, show = (x, y) => { out.left = Math.min(out.left, x); out.right = Math.max(out.right, x); out.low = Math.min(out.low, y); out.high = Math.max(out.high, y); };
+  for (const thing of state.things) {
+    if (thing.kind === 'wall') { show(thing.x, thing.y); show(...tipOf(thing)); continue; }
+    if (thing.kind === 'arc') { for (let i = 0; i <= 24; i++) { const a = (thing.from + (thing.to - thing.from) * i / 24) * RAD; show(thing.x + thing.r * Math.cos(a), thing.y + thing.r * Math.sin(a)); } continue; }
+    const { x, y, angle } = thing, { low, high } = SuiteBoard.shapeAt(toEngine(thing), x, y, angle * RAD);
+    show(...low); show(...high);
+  }
+  for (const { from, to: last } of [...state.springs, ...state.ropes]) for (const end of [from, last]) if (end.point) show(...end.point);
+  const spots = spotsOf(state.things), far = (from, to) => { const p = endPlace(from, spots), q = endPlace(to, spots); return Math.hypot(p[0] - q[0], p[1] - q[1]); };
+  for (const rope of state.ropes) {
+    const hung = rope.from.point ? rope.to : rope.from, point = rope.from.point ?? rope.to.point;
+    if (!point || rope.via.length) continue;
+    const seen = new Set([hung.body]);
+    let reach = far(rope.from, rope.to) + rope.slack;
+    for (const at of seen) for (const { from, to: last, via, slack } of state.ropes) for (const [a, b] of [[from, last], [last, from]]) if (!via.length && a.body === at && b.body !== undefined && !seen.has(b.body)) { seen.add(b.body); reach += far(from, last) + slack; }
+    const { x, y, vx, vy } = state.things[hung.body], wide = vx || vy || seen.size > 1 || Math.abs(y - point[1]) < reach / 2 ? reach : Math.abs(x - point[0]);
+    show(point[0] - wide, point[1] - reach - 0.3);
+    show(point[0] + wide, vx || vy ? point[1] + reach : point[1]);
+  }
+  if (!Number.isFinite(out.left)) return { left: -8, right: 8, low: -1, high: 7 };
+  if (out.right - out.left < 4) { out.left -= 2; out.right += 2; }
+  if (out.high - out.low < 3) out.high = out.low + 3;
+  return out;
+}
+
+const home = (w, h) => { const { left, right, low, high } = box ?? { left: -8, right: 8, low: 0, high: 6 }; return { x: (left + right) / 2, y: (low + high) / 2, scale: Math.max(2, Math.min(w * 0.86 / (right - left), h * 0.68 / (high - low), 400)) }; };
+
+const ringsFor = (view, i) => {
+  const thing = state.things[i], { X, Y } = view;
+  if (thing.kind === 'wall') return [{ id: 'tip0', at: [X(thing.x), Y(thing.y)] }, { id: 'tip1', at: tipOf(thing).map((v, k) => k ? Y(v) : X(v)) }];
+  if (thing.kind === 'arc') { const middle = (thing.from + thing.to) / 2 * RAD; return [...tipsOf(thing).map(([x, y], k) => ({ id: 'tip' + k, at: [X(x), Y(y)] })), { id: 'size', at: [X(thing.x + thing.r * Math.cos(middle)), Y(thing.y + thing.r * Math.sin(middle))] }]; }
+  const shape = toEngine(thing), size = shape.radius ?? Math.max(...shape.corners.map(p => Math.hypot(...p))), edge = size * view.scale + 16, x = X(thing.x), y = Y(thing.y);
+  const along = (dx, dy, rest, per) => { const long = Math.hypot(dx, dy), [a, b] = long ? [dx / long, dy / long] : rest; return [x + a * (edge + long * per * view.scale), y - b * (edge + long * per * view.scale)]; };
+  const list = [], turn = thing.angle * RAD;
+  if (thing.kind === 'pulley') return [{ id: 'size', at: [x, y + shape.radius * view.scale] }];
+  if (!thing.fixed) list.push({ id: 'speed', at: along(thing.vx, thing.vy, [1, 0], speedScale()) }, { id: 'force', at: along(thing.fx, thing.fy, [0, 1], forceScale()) });
+  if (!(thing.kind === 'ball' && thing.upright)) list.push({ id: 'turn', at: [x - Math.cos(turn) * edge, y + Math.sin(turn) * edge] });
+  const spot = shape.radius ? [x, y + shape.radius * view.scale] : (([a, b]) => { const [px, py] = SuiteBoard.spotOn(null, thing.x, thing.y, turn, [a, b]); return [X(px), Y(py)]; })(thing.kind === 'block' ? shape.corners[2] : shape.corners[thing.flip ? 2 : 1]);
+  list.push({ id: 'size', at: spot });
+  return list;
+};
+const endsFor = ({ X, Y }, spring) => [spring.from, spring.to].map((end, k) => { const [x, y] = endPlace(end, bodiesNow()); return { id: 'end' + k, at: [X(x), Y(y)] }; });
+const bodiesNow = () => run.at(time).bodies;
+const handles = view => !chosen || time > 0 ? [] : LINKS[chosen.kind] ? endsFor(view, state[LINKS[chosen.kind]][chosen.i]) : ringsFor(view, chosen.i);
+
+function handleAt(view, px, py) {
+  const best = handles(view).map(h => ({ ...h, away: Math.hypot(h.at[0] - px, h.at[1] - py) })).filter(h => h.away < 12).sort((p, q) => p.away - q.away)[0], thing = chosen?.kind === 'thing' && state.things[chosen.i];
+  return best && !(thing && isBody(thing) && Math.hypot(view.X(thing.x) - px, view.Y(thing.y) - py) < best.away) ? best : null;
+}
+
+function pickAt(view, px, py, bodiesOnly = false) {
+  const now = bodiesNow(), world = state.things.map((thing, i) => ({ ...toEngine(thing), ...(isBody(thing) ? now[i] : {}) })), probe = { radius: 6 / view.scale, x: view.x(px), y: view.y(py) };
+  const hits = SuiteBoard.around([...world, probe], world.length, 0).map(hit => hit.other), body = hits.filter(i => isBody(state.things[i])).pop();
+  if (body !== undefined) return { kind: 'thing', i: body };
+  if (bodiesOnly) return null;
+  const near = ([ax, ay], [bx, by]) => {
+    const dx = bx - ax, dy = by - ay, size = dx * dx + dy * dy, s = size ? Math.min(1, Math.max(0, ((probe.x - ax) * dx + (probe.y - ay) * dy) / size)) : 0;
+    return Math.hypot(ax + s * dx - probe.x, ay + s * dy - probe.y) * view.scale < 9;
+  };
+  const spring = state.springs.findIndex(({ from, to: last }) => near(endPlace(from, now), endPlace(last, now)));
+  if (spring >= 0) return { kind: 'spring', i: spring };
+  const at = run.at(time), rope = state.ropes.findIndex((_, i) => run.path(i, at).legs.some(leg => near(leg.from, leg.to)));
+  if (rope >= 0) return { kind: 'rope', i: rope };
+  return hits.length ? { kind: 'thing', i: hits.pop() } : null;
+}
+
+const gridOf = ({ scale }) => scale > 140 ? 0.05 : scale > 28 ? 0.1 : scale > 8 ? 0.5 : 1;
+const roundTo = (v, step) => tidy(Math.round(v / step) * step);
+function snapPoint(view, px, py, except = -1) {
+  const tips = state.things.flatMap((thing, i) => i === except ? [] : thing.kind === 'wall' ? [[thing.x, thing.y], tipOf(thing)] : thing.kind === 'arc' ? tipsOf(thing) : []);
+  const near = tips.filter(([x, y]) => Math.hypot(view.X(x) - px, view.Y(y) - py) < 11).sort((p, q) => Math.hypot(view.X(p[0]) - px, view.Y(p[1]) - py) - Math.hypot(view.X(q[0]) - px, view.Y(q[1]) - py))[0], step = gridOf(view);
+  return near ? near.map(tidy) : [roundTo(view.x(px), step), roundTo(view.y(py), step)];
+}
+
+function springEnd(view, px, py) {
+  const hit = pickAt(view, px, py, true);
+  if (!hit) return { point: snapPoint(view, px, py) };
+  if (state.things[hit.i].kind === 'pulley') return { body: hit.i, at: [0, 0] };
+  const thing = state.things[hit.i], shape = toEngine(thing), dx = view.x(px) - thing.x, dy = view.y(py) - thing.y, c = Math.cos(thing.angle * RAD), s = Math.sin(thing.angle * RAD), at = [dx * c + dy * s, dy * c - dx * s];
+  const marks = [[0, 0], ...(shape.corners ?? []).flatMap((p, k, all) => { const q = all[(k + 1) % all.length]; return [p, [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]]; })];
+  const near = marks.filter(([a, b]) => Math.hypot(a - at[0], b - at[1]) * view.scale < 12).sort((p, q) => Math.hypot(p[0] - at[0], p[1] - at[1]) - Math.hypot(q[0] - at[0], q[1] - at[1]))[0];
+  return { body: hit.i, at: (near ?? at.map(v => roundTo(v, 0.05))).map(tidy) };
+}
+
+const lengthOf = spring => { const [p, q] = [spring.from, spring.to].map(end => endPlace(end, bodiesNow())); return Math.hypot(q[0] - p[0], q[1] - p[1]); };
+const editThing = (i, changes) => state.things.map((thing, j) => j === i ? { ...thing, ...changes } : thing);
+
+function moveBody(i, px, py) {
+  const start = state.things[i], dx = px === null ? 0 : start.x - px, dy = py === null ? 0 : start.y - py;
+  return (view, qx, qy) => {
+    const step = gridOf(view), wanted = { ...start, x: roundTo(view.x(qx) + dx, step), y: roundTo(view.y(qy) + dy, step) };
+    const things = state.things.map((thing, j) => j === i ? wanted : thing);
+    const held = state.ropes.flatMap(rope => hangingEnds(things, rope).filter(key => rope[key].body === i).map(key => ({ rope, key })));
+    if (held.length === 1 && !SuiteBoard.around(things.map(toEngine), i, 9 / view.scale).length) {
+      const { rope, key } = held[0], free = things.map((thing, j) => j === i ? { ...thing, x: view.x(qx) + dx, y: view.y(qy) + dy } : thing), { angle, leg } = legAt(free, rope, key), hung = hang(free, rope, key, Math.round(angle), Math.max(step, roundTo(leg, step)));
+      if (hung && !SuiteBoard.around(hung.map(toEngine), i, 0).length) { update({ things: hung }); return; }
+    }
+    things[i] = settle(things, i, 9 / view.scale);
+    update({ things });
+  };
+}
+
+function moveWall(i, px, py) {
+  const base = state, things = state.things, start = things[i], list = riders(things, i);
+  return (view, qx, qy) => {
+    const step = gridOf(view), next = { ...start, x: roundTo(start.x + view.x(qx) - px, step), y: roundTo(start.y + view.y(qy) - py, step) };
+    update({ things: carry(things, i, next, list) }, base);
+  };
+}
+
+function moveHandle(id) {
+  if (LINKS[chosen.kind]) {
+    const { i } = chosen, links = LINKS[chosen.kind], key = id === 'end0' ? 'from' : 'to';
+    return (view, x, y) => { const end = springEnd(view, x, y), link = state[links][i], other = link[key === 'from' ? 'to' : 'from']; if (end.body !== undefined && (end.body === other.body || link.via?.includes(end.body))) return; update({ [links]: state[links].map((item, j) => j === i ? { ...item, [key]: end } : item) }); };
+  }
+  const base = state, { i } = chosen, things = state.things, start = things[i];
+  if (start.kind === 'wall') {
+    const list = riders(things, i), [ex, ey] = tipOf(start), first = id === 'tip0';
+    return (view, x, y) => {
+      const p = snapPoint(view, x, y, i), [a, b] = first ? [p, [ex, ey]] : [[start.x, start.y], p], length = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      if (length < 0.05) return;
+      const next = { ...start, x: a[0], y: a[1], length: tidy(length), angle: tidy(Math.atan2(b[1] - a[1], b[0] - a[0]) / RAD) };
+      update({ things: first ? editThing(i, next) : carry(things, i, next, list) }, base);
+    };
+  }
+  if (start.kind === 'arc') return (view, x, y) => {
+    const dx = view.x(x) - start.x, dy = view.y(y) - start.y;
+    if (id === 'size') { update({ things: editThing(i, { r: Math.max(0.1, roundTo(Math.hypot(dx, dy), gridOf(view))) }) }); return; }
+    const angle = 5 * Math.round(Math.atan2(dy, dx) / RAD / 5), now = state.things[i], old = id === 'tip0' ? now.from : now.to, near = angle + 360 * Math.round((old - angle) / 360), next = { ...now, [id === 'tip0' ? 'from' : 'to']: near }, span = next.to - next.from;
+    if (span >= 5 && span <= 360) update({ things: editThing(i, next) });
+  };
+  if (id === 'turn') {
+    const leaning = riders(things, i).length || SuiteBoard.around(things.map(toEngine), i, 1e-4).length;
+    return (view, x, y) => {
+      const angle = halfTurn(5 * Math.round((Math.atan2(view.y(y) - start.y, view.x(x) - start.x) / RAD + 180) / 5)), next = editThing(i, { angle, x: start.x, y: start.y });
+      if (leaning && start.kind !== 'ball') next[i] = settle(next, i, 1e-3, false);
+      update({ things: next });
+    };
+  }
+  if (id === 'size') return (view, x, y) => {
+    const step = gridOf(view), dx = view.x(x) - start.x, dy = view.y(y) - start.y, c = Math.cos(start.angle * RAD), s = Math.sin(start.angle * RAD), a = dx * c + dy * s, b = dy * c - dx * s, least = Math.max(0.1, step);
+    if (round(start)) { resize(i, start, { r: Math.max(least, roundTo(Math.hypot(dx, dy), step)) }); return; }
+    if (start.kind === 'block') { resize(i, start, { w: Math.max(least, roundTo(2 * Math.abs(a), step)), h: Math.max(least, roundTo(2 * Math.abs(b), step)) }); return; }
+    resize(i, start, { w: Math.max(least, roundTo(1.5 * Math.abs(a), step)) });
+  };
+  const keys = id === 'speed' ? ['vx', 'vy'] : ['fx', 'fy'];
+  return (view, x, y) => {
+    const shape = toEngine(start), edge = (shape.radius ?? Math.max(...shape.corners.map(p => Math.hypot(...p)))) * view.scale + 16, dx = x - view.X(start.x), dy = view.Y(start.y) - y, away = Math.hypot(dx, dy), per = (id === 'speed' ? speedScale() : forceScale()) * view.scale;
+    const step = id === 'speed' ? 0.1 : 0.5, size = Math.max(0, away - edge) / per, angle = 5 * RAD * Math.round(Math.atan2(dy, dx) / RAD / 5), value = size < step ? 0 : roundTo(size, step);
+    update({ things: editThing(i, { [keys[0]]: Number((value * Math.cos(angle)).toFixed(3)) || 0, [keys[1]]: Number((value * Math.sin(angle)).toFixed(3)) || 0 }) });
+  };
+}
+
+function resize(i, start, changes) {
+  const things = state.things.map((thing, j) => j === i ? start : thing), leaning = SuiteBoard.around(things.map(toEngine), i, 1e-4).length > 0, next = { ...start, ...changes };
+  things[i] = next;
+  if (leaning) {
+    const shape = thing => { const e = toEngine(thing); return e.radius ?? Math.max(...e.corners.map(p => Math.hypot(...p))); };
+    things[i] = settle(things, i, Math.abs(shape(next) - shape(start)) + 1e-3, false);
+  }
+  update({ things });
+}
+
+function grab(view, px, py) {
+  if (!run) return null;
+  if (tool !== 'select') return place(view, px, py);
+  if (sideOpen && Suite.view === 'compact') { sideOpen = false; showBoxes(); }
+  const handle = handleAt(view, px, py);
+  if (handle) return hold(moveHandle(handle.id));
+  const hit = pickAt(view, px, py);
+  choose(hit);
+  if (!hit) return null;
+  if (time > 0 || LINKS[hit.kind]) return hold(() => { if (time > 0 && !playing) say('Press Restart to move things: the board shows where they are at the start.'); });
+  return hold(later(view, px, py, isBody(state.things[hit.i]) ? moveBody(hit.i, view.x(px), view.y(py)) : moveWall(hit.i, view.x(px), view.y(py))));
+}
+
+function later(view, px, py, move) {
+  let moved = false;
+  return (now, x, y) => { moved ||= Math.hypot(x - px, y - py) > 4; if (moved) move(now, x, y); };
+}
+
+function hold(move) {
+  dragging = { move };
+  return (view, x, y) => { if (dragging) move(view, x, y); };
+}
+
+function place(view, px, py) {
+  pause();
+  time = 0;
+  const kind = tool, i = state.things.length;
+  if (LINKS[kind]) {
+    if (state[LINKS[kind]].length >= MAX_LINKS) { say(`At most ${MAX_LINKS} ${LINKS[kind]}.`); return hold(() => {}); }
+    const from = springEnd(view, px, py);
+    dragging = { ghost: null, from, finish: kind, via: [] };
+    return (now, x, y) => { if (!dragging) return; const end = springEnd(now, x, y), over = end.body !== undefined && state.things[end.body].kind === 'pulley' ? end.body : null; if (kind === 'rope' && over !== null && over !== from.body && !dragging.via.includes(over)) dragging.via.push(over); dragging.ghost = Math.hypot(x - px, y - py) > 12 && !(end.body !== undefined && end.body === from.body) ? end : null; scene.redraw(); };
+  }
+  if (i >= MAX_THINGS) { say(`At most ${MAX_THINGS} objects.`); return hold(() => {}); }
+  setTool('select');
+  if (kind === 'wall' || kind === 'arc') {
+    const [x, y] = snapPoint(view, px, py), rough = { still: 0.3, slide: 0.2 };
+    update({ things: [...state.things, make(kind, { x, y, ...rough })] });
+    choose({ kind: 'thing', i });
+    const start = state.things[i];
+    return hold(later(view, px, py, (now, qx, qy) => {
+      const p = snapPoint(now, qx, qy, i), length = Math.hypot(p[0] - x, p[1] - y);
+      if (length < 0.1) return;
+      update({ things: editThing(i, kind === 'wall' ? { ...start, length: tidy(length), angle: tidy(Math.atan2(p[1] - y, p[0] - x) / RAD) } : { ...start, r: tidy(length) }) });
+    }));
+  }
+  const step = gridOf(view), things = [...state.things, make(kind, { x: roundTo(view.x(px), step), y: roundTo(view.y(py), step) })];
+  const on = kind === 'pulley' ? ropeUnder(view, px, py) : null;
+  if (kind !== 'pulley') things[i] = settle(things, i, 9 / view.scale);
+  update({ things, ...(on && { ropes: state.ropes.map((rope, j) => j === on.i ? { ...rope, stiff: false, via: [...rope.via.slice(0, on.k), i, ...rope.via.slice(on.k)] } : rope) }) });
+  choose({ kind: 'thing', i });
+  return hold(later(view, px, py, moveBody(i, view.x(px), view.y(py))));
+}
+
+function ropeUnder(view, px, py) {
+  const at = run.at(time);
+  for (let i = 0; i < state.ropes.length; i++) {
+    const k = run.path(i, at).legs.findIndex(({ from: [ax, ay], to: [bx, by] }) => { const dx = bx - ax, dy = by - ay, s = Math.min(1, Math.max(0, ((view.x(px) - ax) * dx + (view.y(py) - ay) * dy) / (dx * dx + dy * dy))); return Math.hypot(ax + s * dx - view.x(px), ay + s * dy - view.y(py)) * view.scale < 14; });
+    if (k >= 0) return { i, k };
+  }
+  return null;
+}
+
+function drop() {
+  const done = dragging;
+  dragging = null;
+  if (done?.finish) {
+    if (!done.ghost) say('Drag from one object to another, or to an empty place.');
+    else {
+      const spring = done.finish === 'spring', link = { ...(spring ? SPRING : { ...ROPE, via: done.via.filter(i => i !== done.ghost.body) }), from: done.from, to: done.ghost }, links = LINKS[done.finish];
+      if (spring) link.length = tidy(Math.round(lengthOf(link) * 100) / 100);
+      const kept = spring ? null : ['from', 'to'].map(key => ({ key, lean: leaningOn(state.things, link, key) })).find(({ lean }) => lean && lean.off < 12);
+      if (kept) { link[ALONG[kept.key]] = true; say(`The rope is kept parallel to ${nameOf(kept.lean.other)}: untick it on the left to change that.`); }
+      update({ [links]: [...state[links], link] });
+      setTool('select');
+      choose({ kind: done.finish, i: state[links].length - 1 });
+    }
+  }
+  redraw();
+}
+
+let hintTimer = 0;
+function say(text) {
+  hint = text;
+  clearTimeout(hintTimer);
+  hintTimer = setTimeout(() => { hint = ''; showNote(); }, 4500);
+  showNote();
+}
+
+function showNote() {
+  const pairs = run?.overlaps ?? [];
+  const over = pairs.length ? `${pairs.slice(0, 2).map(([a, b]) => `${nameOf(a)} and ${nameOf(b)}`).join(', ')} overlap: they pass through each other. Move them apart.` : '';
+  $('#note').textContent = hint || (run?.end ? 'The motion cannot be followed after this.' : over) || (!state.things.length ? 'Empty board: pick a tool and click here.' : '');
+  $('#note').classList.toggle('error', !hint && !!over);
+}
+
+function drawScene(view) {
+  if (!run) return;
+  const { g, X, Y, scale, color } = view, now = run.at(time), bodies = now.bodies, at = ([x, y]) => [X(x), Y(y)], picked = i => chosen?.kind === 'thing' && chosen.i === i;
+  g.lineCap = 'round';
+  if (state.showTrail && time > 0) {
+    g.lineWidth = 1.6;
+    const COUNT = Math.min(1500, Math.ceil(time / 0.02)), past = Array.from({ length: COUNT + 1 }, (_, k) => run.at(time * k / COUNT).bodies);
+    state.things.forEach((thing, i) => {
+      if (!isBody(thing) || thing.fixed) return;
+      g.strokeStyle = inkOf(i);
+      g.globalAlpha = 0.55;
+      g.beginPath();
+      for (const list of past) g.lineTo(X(list[i].x), Y(list[i].y));
+      g.stroke();
+      g.globalAlpha = 1;
+    });
+  }
+  state.things.forEach((thing, i) => {
+    if (isBody(thing)) return;
+    g.beginPath();
+    if (thing.kind === 'wall') { g.moveTo(X(thing.x), Y(thing.y)); g.lineTo(...at(tipOf(thing))); }
+    else g.arc(X(thing.x), Y(thing.y), thing.r * scale, -thing.from * RAD, -thing.to * RAD, true);
+    if (picked(i)) { g.strokeStyle = color('--accent-soft'); g.lineWidth = 11; g.stroke(); }
+    g.strokeStyle = picked(i) ? color('--accent') : color('--text2');
+    g.lineWidth = 3.5;
+    g.stroke();
+  });
+  state.things.forEach((thing, i) => {
+    if (!isBody(thing)) return;
+    const { x, y, angle } = bodies[i], ink = inkOf(i), shape = toEngine(thing);
+    g.beginPath();
+    if (shape.radius) g.arc(X(x), Y(y), shape.radius * scale, 0, TURN);
+    else { shape.corners.forEach(p => g.lineTo(...at(SuiteBoard.spotOn(null, x, y, angle, p)))); g.closePath(); }
+    g.fillStyle = `color-mix(in srgb, ${ink} ${thing.fixed ? 12 : 26}%, ${color('--surface')})`;
+    g.fill();
+    if (picked(i)) { g.strokeStyle = color('--accent-soft'); g.lineWidth = 9; g.stroke(); }
+    g.strokeStyle = thing.fixed ? color('--text2') : ink;
+    g.lineWidth = picked(i) ? 3 : 2;
+    g.stroke();
+    if (thing.kind === 'pulley') { g.beginPath(); g.arc(X(x), Y(y), 3, 0, TURN); g.fillStyle = color('--text2'); g.fill(); }
+    if (shape.radius && !thing.upright) { g.beginPath(); g.moveTo(X(x), Y(y)); g.lineTo(X(x + shape.radius * Math.cos(angle)), Y(y + shape.radius * Math.sin(angle))); g.lineWidth = 1.5; g.stroke(); }
+  });
+  const pulled = dragging?.ghost ? [{ from: dragging.from, to: dragging.ghost }] : [], ghost = dragging?.finish === 'spring' ? pulled : [], rope = color('--rope');
+  const knot = (end, [px, py]) => { if (end.point) g.fillRect(px - 5, py - 5, 10, 10); else { g.beginPath(); g.arc(px, py, 3.5, 0, TURN); g.fill(); } };
+  state.ropes.forEach(({ from, to: last, stiff }, i) => {
+    const { legs, arcs, length } = run.path(i, now), loose = !stiff && run.lengths[i] - length > 0.002, on = chosen?.kind === 'rope' && chosen.i === i;
+    g.beginPath();
+    legs.forEach((leg, k) => {
+      const [ax, ay] = at(leg.from), [bx, by] = at(leg.to);
+      if (k) g.arc(X(arcs[k - 1].x), Y(arcs[k - 1].y), arcs[k - 1].r * scale, -arcs[k - 1].from, -arcs[k - 1].from - arcs[k - 1].turn, arcs[k - 1].turn > 0); else g.moveTo(ax, ay);
+      if (loose && k === legs.length - 1) g.quadraticCurveTo((ax + bx) / 2, (ay + by) / 2 + 1.1 * Math.sqrt(Math.max(0, (run.lengths[i] - length) * (length + run.lengths[i]))) * scale / 2, bx, by); else g.lineTo(bx, by);
+    });
+    if (on) { g.strokeStyle = color('--accent-soft'); g.lineWidth = 9; g.stroke(); }
+    g.strokeStyle = g.fillStyle = on ? color('--accent') : rope;
+    g.lineWidth = stiff ? 4 : 2;
+    g.stroke();
+    knot(from, at(legs[0].from));
+    knot(last, at(legs[legs.length - 1].to));
+  });
+  if (dragging?.finish === 'rope' && dragging.ghost) {
+    g.strokeStyle = rope;
+    g.lineWidth = 2;
+    g.beginPath();
+    for (const p of [endPlace(dragging.from, bodies), ...dragging.via.filter(i => i !== dragging.ghost.body).map(i => [bodies[i].x, bodies[i].y]), endPlace(dragging.ghost, bodies)]) g.lineTo(...at(p));
+    g.stroke();
+  }
+  [...state.springs, ...ghost].forEach(({ from, to: last }, i) => {
+    const on = chosen?.kind === 'spring' && chosen.i === i, ends = [from, last].map(end => at(endPlace(end, bodies))), ink = on ? color('--accent') : color('--text3');
+    drawSpring(g, ...ends[0], ...ends[1], ink, !!from.point);
+    [from, last].forEach((end, k) => knot(end, ends[k]));
+  });
+  const perSpeed = speedScale() * scale, perForce = forceScale() * scale, pulls = state.showF ? forcesNow(bodies) : null;
+  state.things.forEach((thing, i) => {
+    if (!isBody(thing) || thing.fixed) return;
+    const { x, y, vx, vy } = bodies[i];
+    if (pulls) arrow(g, X(x), Y(y), pulls[i][0] * perForce, -pulls[i][1] * perForce, color('--accent2'));
+    if (state.showV) arrow(g, X(x), Y(y), vx * perSpeed, -vy * perSpeed, color('--accent'));
+  });
+  const most = (box.right - box.left) / 4 / forceScale();
+  for (const { a, b, x, y, nx, ny, N: whole, S: grip } of merged(now.forces)) for (const [i, sign] of [[a, 1], [b, -1]]) {
+    if (!isBody(state.things[i]) || state.things[i].fixed) continue;
+    const part = Math.min(1, most / Math.hypot(whole, grip)), N = whole * part, S = grip * part;
+    if (state.showN) arrow(g, X(x), Y(y), sign * nx * N * perForce, -sign * ny * N * perForce, color('--text2'), 2);
+    if (state.showA) arrow(g, X(x), Y(y), -sign * ny * S * perForce, -sign * nx * S * perForce, color('--danger'), 2);
+  }
+  if (state.showT) state.ropes.forEach((_, i) => {
+    const pull = Math.min(most, Math.abs(now.pulls[i])) * Math.sign(now.pulls[i]) * perForce, { legs } = run.path(i, now), holds = tiesOf(i, now);
+    legs.forEach(({ ux, uy, from: [ax, ay], to: [bx, by] }, k) => {
+      if (movable(holds[k])) arrow(g, X(ax), Y(ay), ux * pull, -uy * pull, rope, 2.4);
+      if (movable(holds[k + 1])) arrow(g, X(bx), Y(by), -ux * pull, uy * pull, rope, 2.4);
+    });
+  });
+  g.font = '600 13px system-ui, sans-serif';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  state.things.forEach((thing, i) => {
+    if (!lettered(thing)) return;
+    const { x, y } = bodies[i], size = (thing.r ?? Math.min(thing.w, thing.h) / 2) * scale, off = size < 11 ? size + 10 : 0;
+    g.lineWidth = 3.5;
+    g.strokeStyle = color('--surface');
+    g.strokeText(nameOf(i), X(x), Y(y) - off);
+    g.fillStyle = inkOf(i);
+    g.fillText(nameOf(i), X(x), Y(y) - off);
+  });
+  for (const { id, at: [px, py] } of handles(view)) {
+    const ink = { speed: color('--accent'), force: color('--accent2'), turn: color('--text2') }[id] ?? color('--accent');
+    g.beginPath();
+    if (id === 'size') g.rect(px - 5, py - 5, 10, 10); else g.arc(px, py, RING, 0, TURN);
+    g.fillStyle = color('--surface');
+    g.fill();
+    g.strokeStyle = ink;
+    g.lineWidth = 2.2;
+    g.stroke();
+  }
+  showReadout(now);
+}
+
+const movable = i => i !== undefined && isBody(state.things[i]) && !state.things[i].fixed;
+const tiesOf = (i, now) => { const { from, to: last, via } = state.ropes[i]; return [from.body, ...via.filter((_, k) => now.hooks[i][k]), last.body]; };
+
+function merged(forces) {
+  const out = [];
+  for (const force of forces) {
+    const same = out.find(({ a, b, nx, ny }) => a === force.a && b === force.b && nx * force.nx + ny * force.ny > 0.99999);
+    if (!same) { out.push({ ...force }); continue; }
+    const N = same.N + force.N, part = N ? force.N / N : 0;
+    Object.assign(same, { x: same.x + part * (force.x - same.x), y: same.y + part * (force.y - same.y), N, S: same.S + force.S });
+  }
+  return out;
+}
+
+function forcesNow(bodies) {
+  const out = state.things.map(thing => isBody(thing) ? [thing.fx, thing.fy - thing.m * state.g] : [0, 0]);
+  for (const { from, to: last, k, length } of state.springs) {
+    const [p, q] = [from, last].map(end => endPlace(end, bodies)), dx = q[0] - p[0], dy = q[1] - p[1], size = Math.hypot(dx, dy), pull = size ? k * (size - length) / size : 0;
+    if (from.body !== undefined) { out[from.body][0] += pull * dx; out[from.body][1] += pull * dy; }
+    if (last.body !== undefined) { out[last.body][0] -= pull * dx; out[last.body][1] -= pull * dy; }
+  }
+  return out;
+}
+
+function leanText(k, i, now) {
+  const rope = state.ropes[k], { legs } = run.path(k, now), key = rope.to.body === i ? 'to' : rope.from.body === i ? 'from' : null;
+  if (!key) return '';
+  const { ux, uy } = legs[key === 'to' ? legs.length - 1 : 0], sign = key === 'to' ? 1 : -1;
+  return `, at <b>${plain(Math.atan2(sign * ux, -sign * uy) / RAD)}°</b>`;
+}
+
+const plain = (v, digits = 3) => Math.abs(v) < 5e-5 ? '0' : short(v, digits);
+function showReadout(now) {
+  const lines = [];
+  if (chosen?.kind === 'thing' && isBody(state.things[chosen.i])) {
+    const i = chosen.i, thing = state.things[i], { x, y, vx, vy, spin, angle } = now.bodies[i];
+    lines.push(`<b>${nameOf(i)}</b> at <b>(${plain(x)}, ${plain(y)})</b>`);
+    if (!thing.fixed) lines.push(`speed <b>${plain(Math.hypot(vx, vy))}</b>`);
+    if (!thing.fixed && !thing.upright) lines.push(`angle <b>${plain(angle / RAD)}°</b>${Math.abs(spin) > 5e-5 ? `, turning <b>${plain(spin / RAD)}°/s</b>` : ''}`);
+    const touching = new Map();
+    for (const { a, b, N, S } of now.forces) if (a === i || b === i) { const other = a === i ? b : a, sum = touching.get(other) ?? [0, 0]; touching.set(other, [sum[0] + N, sum[1] + S]); }
+    if (!thing.fixed) for (const [other, [N, S]] of [...touching].filter(([, [N]]) => N > 1e-4).slice(0, 4)) lines.push(`on ${nameOf(other)}: reaction <b>${plain(N)}</b>, friction <b>${plain(Math.abs(S))}</b>`);
+    if (!thing.fixed) state.ropes.forEach((rope, k) => { if (tiesOf(k, now).includes(i)) lines.push(`${rope.stiff ? 'rod' : 'rope'} ${k + 1}: ${now.pulls[k] < 0 ? 'pushes' : 'pulls'} with <b>${plain(Math.abs(now.pulls[k]))}</b>${leanText(k, i, now)}`); });
+  } else if (chosen?.kind === 'rope') {
+    const i = chosen.i, { stiff } = state.ropes[i], loose = !stiff && run.lengths[i] - run.path(i, now).length > 0.002;
+    lines.push(`length <b>${plain(run.lengths[i])}</b>`, loose ? 'loose' : `${now.pulls[i] < 0 ? 'pushes' : 'pulls'} with <b>${plain(Math.abs(now.pulls[i]))}</b>`);
+  } else if (chosen?.kind === 'spring') {
+    const { from, to: last, k, length } = state.springs[chosen.i], [p, q] = [from, last].map(end => endPlace(end, now.bodies)), size = Math.hypot(q[0] - p[0], q[1] - p[1]);
+    lines.push(`length <b>${plain(size)}</b>`, `${size >= length ? 'pulls' : 'pushes'} with <b>${plain(Math.abs(k * (size - length)))}</b>`);
+  }
+  if (now.still && state.things.some(thing => isBody(thing) && !thing.fixed)) lines.push('<span class="stable">everything is at rest</span>');
+  $('#readout').innerHTML = lines.join('<br>');
+  $('#readout').hidden = !lines.length;
+}
+
+function timeWindow() {
+  let span = FIRST_WINDOW;
+  while (span < time) span *= 2;
+  return span;
+}
+
+const moving = () => state.things.map((_, i) => i).filter(i => isBody(state.things[i]) && !state.things[i].fixed), graphed = () => state.things.map((_, i) => i).filter(i => lettered(state.things[i]) && !state.things[i].fixed);
+function series() {
+  const span = timeWindow(), key = [state.shown, span].join('|');
+  if (samples?.key !== key) samples = { key, points: [], step: span / 600, least: Infinity, most: -Infinity };
+  const energy = state.shown === 'energy', wide = box.right - box.left, near = ({ x, y }) => y > box.low - wide / 4 && x > box.left - wide && x < box.right + wide;
+  const list = graphed(), known = run.still !== null || run.end ? span : Math.min(span, run.reached);
+  const measure = at => state.shown === 'energy' ? (({ kinetic, potential, total }) => [kinetic, potential, total])(run.energy(at)) : list.map(i => { const { x, y, vx, vy } = at.bodies[i]; return state.shown === 'speed' ? Math.hypot(vx, vy) : state.shown === 'height' ? y : x; });
+  for (let t = samples.points.length * samples.step; t <= known + 1e-9; t = samples.points.length * samples.step) {
+    const at = run.at(t), values = measure(at);
+    samples.points.push({ t, values });
+    const seen = energy ? (list.every(i => near(at.bodies[i])) ? values : []) : values.filter((_, k) => near(at.bodies[list[k]]));
+    samples.least = Math.min(samples.least, ...seen);
+    samples.most = Math.max(samples.most, ...seen);
+  }
+  return { ...samples, measure, list };
+}
+
+function graphHome(w, h) {
+  if (!run) return null;
+  const { least, most } = series(), span = timeWindow();
+  let low = Number.isFinite(least) ? Math.min(0, least) : 0, high = Number.isFinite(most) ? Math.max(0, most) : 1;
+  if (high - low < 1e-6) high = low + 1;
+  return { x: span * 0.47, y: (low + high) / 2 + (high - low) * 0.06, scale: w / span / 1.12, scaleY: Math.max(1e-4, h * 0.74 / (high - low)) };
+}
+
+function drawGraph({ g, X, Y, color }) {
+  if (!run || state.shown === 'none') return;
+  const { points, measure, list } = series(), energy = state.shown === 'energy', inks = energy ? [color('--green'), color('--accent2'), color('--accent')] : list.map(inkOf);
+  $('#graphNote').innerHTML = energy ? '<span class="stable">kinetic</span>, <span class="key-F">potential</span>, <span class="key-v">total</span><span class="full-only"> energy as time passes</span>'
+    : list.length ? `${{ speed: 'speed', height: 'height y', across: 'position x' }[state.shown]} of ${list.slice(0, 8).map(i => `<b style="color:${inkOf(i)}">${nameOf(i)}</b>`).join(', ')}${list.length > 8 ? '…' : ''}<span class="full-only"> as time passes</span>` : '';
+  const now = measure(run.at(time)), past = points.filter(p => p.t < time);
+  const line = (part, i) => { g.beginPath(); for (const p of part) g.lineTo(X(p.t), Y(p.values[i])); g.stroke(); };
+  inks.forEach((ink, i) => {
+    g.strokeStyle = g.fillStyle = ink;
+    g.lineWidth = 1.5;
+    g.globalAlpha = 0.4;
+    line(points, i);
+    g.globalAlpha = 1;
+    g.lineWidth = 2.5;
+    line([...past, { t: time, values: now }], i);
+    g.beginPath();
+    g.arc(X(time), Y(now[i]), 4.5, 0, TURN);
+    g.fill();
+  });
+}
+
+const scene = SuitePlot.create({ canvases: [$('#scene')], draw: drawScene, grab, home, limits: [2, 2000] });
+const graph = SuitePlot.create({ canvases: [$('#graph')], draw: drawGraph, home: graphHome, limits: [1e-4, 1e6] });
+
+function redraw() {
+  scene.redraw();
+  if (state.shown !== 'none') graph.redraw();
+  const slider = $('#time');
+  slider.max = timeWindow();
+  slider.value = time;
+  $('#clock').textContent = `t = ${time.toFixed(2)} s`;
+  $('#play').textContent = playing ? 'Pause' : 'Play';
+  showNote();
+}
+
+function pause() {
+  playing = false;
+  cancelAnimationFrame(frame);
+}
+
+function play() {
+  if (!moving().length) { say('Nothing here can move: add a block or a ball.'); return; }
+  if (time >= LAST_TIME || (run.end && time >= run.end.t)) time = 0;
+  playing = true;
+  before = performance.now();
+  cancelAnimationFrame(frame);
+  frame = requestAnimationFrame(tick);
+  redraw();
+}
+
+function tick(now) {
+  if (!playing) return;
+  const next = Math.min(LAST_TIME, time + Math.min(0.1, Math.max(0, now - before) / 1000) * state.pace);
+  before = now;
+  run.advance(next, 25);
+  time = run.still === null && !run.end ? Math.min(next, run.reached) : next;
+  if (run.end && time >= run.end.t) { time = run.end.t; pause(); redraw(); return; }
+  if (time >= LAST_TIME) { pause(); redraw(); return; }
+  work();
+  redraw();
+  frame = requestAnimationFrame(tick);
+}
+
+const legendOpen = () => legend ?? Suite.view === 'full';
+function showBoxes() {
+  $('.suite-legend').classList.toggle('open', legendOpen());
+  $('#legend').setAttribute('aria-expanded', legendOpen());
+  $('#side').classList.toggle('open', sideOpen);
+  $('#sideButton').setAttribute('aria-expanded', sideOpen);
+}
+
+function setTool(next) {
+  tool = next;
+  for (const button of document.querySelectorAll('#tools button')) { button.classList.toggle('on', button.dataset.tool === tool); button.setAttribute('aria-pressed', button.dataset.tool === tool); }
+  $('#scene').style.cursor = tool === 'select' ? '' : 'crosshair';
+}
+
+function choose(next) {
+  chosen = next;
+  showRows();
+  scene.redraw();
+}
+
+const FACES = [['still', 'static friction', 0.05, 'Between two surfaces, the rougher one counts'], ['slide', 'dynamic friction', 0.05, 'Between two surfaces, the rougher one counts'], ['bounce', 'bounce, 0 to 1', 0.1, '0: it does not bounce. 1: it keeps all its speed. The bouncier of the two counts']];
+const FIELDS = {
+  body: [['m', 'mass', 0.5], ['x,y', 'centre', 0.1], ['angle', 'angle °', 5]],
+  start: [['vx,vy', 'speed', 0.5, 'Starting speed along x and y'], ['spin', 'turning °/s', 10], ['fx,fy', 'force', 0.5, 'A constant force on its centre, besides the weight']],
+  block: [['w,h', 'size', 0.1]], triangle: [['w,h', 'size', 0.1]], ball: [['r', 'radius', 0.1]],
+  wall: [['x,y', 'starts at', 0.5], ['length', 'length', 0.5], ['angle', 'angle °', 5, 'What stands on the wall turns with it']],
+  arc: [['x,y', 'centre', 0.5], ['r', 'radius', 0.1], ['from,to', 'angles °', 5, 'From … to …, counterclockwise from the right']],
+  pulley: [['r', 'radius', 0.1], ['x,y', 'centre', 0.1]],
+  rope: [['slack', 'spare length', 0.1, '0: it is tight at the start. More: it starts loose']],
+  spring: [['k', 'stiffness k', 1], ['length', 'rest length', 0.1]],
+};
+const ropeEnds = rope => ['from', 'to'].flatMap(key => { const lean = leaningOn(state.things, rope, key), free = hangingEnds(state.things, rope).includes(key); return lean || free ? [{ key, name: nameOf(rope[key].body), along: lean ? nameOf(lean.other) : null }] : []; });
+const target = () => LINKS[chosen?.kind] ? state[LINKS[chosen.kind]][chosen.i] : chosen ? state.things[chosen.i] : null;
+const inField = (key, v) => key === 'spin' ? v / RAD : v, fromField = (key, v) => key === 'spin' ? v * RAD : v;
+
+function showRows() {
+  const item = target(), spring = !!LINKS[chosen?.kind], kind = spring ? chosen.kind : item?.kind, rounded = kind === 'rope' && item.via.length, held = kind === 'rope' ? ropeEnds(item) : [], key = item ? [chosen.kind, chosen.i, kind, item.fixed, rounded, item.stiff, JSON.stringify(held)].join() : '';
+  $('#title').textContent = !item ? 'Nothing selected' : spring ? (kind === 'spring' ? 'Spring' : `${item.stiff ? 'Rod' : 'Rope'} ${chosen.i + 1}`) : lettered(item) ? `${kind[0].toUpperCase()}${kind.slice(1)} ${nameOf(chosen.i)}` : nameOf(chosen.i)[0].toUpperCase() + nameOf(chosen.i).slice(1);
+  if (key !== rowsFor) {
+    rowsFor = key;
+    const list = !item ? [] : kind === 'rope' ? (item.stiff ? [] : FIELDS.rope) : kind === 'pulley' ? [...FIELDS.pulley, ...(item.fixed ? [] : [FIELDS.body[0]])] : spring ? FIELDS.spring : isBody(item) ? [...FIELDS[kind], ...(item.fixed ? FIELDS.body.slice(1) : [...FIELDS.body, ...FIELDS.start]), ...FACES] : [...FIELDS[kind], ...FACES];
+    const field = (id, step, name) => `<input type="number" class="stepper" data-key="${id}" step="${step}" aria-label="${name}"${POSITIVE.includes(id) ? ` min="${step}"` : NOT_NEGATIVE.includes(id) || (id === 'length') ? ' min="0"' : ''}${id === 'bounce' ? ' max="1"' : ''}>`;
+    const rows = list.map(([ids, name, step, title = '']) => { const keys = ids.split(','); return keys.length > 1 ? `<div class="pairs" title="${title}"><span>${name}</span>${keys.map((id, k) => field(id, step, `${name} ${k + 1}`)).join('')}</div>` : `<label title="${title}"><span>${name}</span>${field(ids, step, name)}</label>`; });
+    if (item && !spring && isBody(item)) {
+      rows.push('<label class="check" title="It stays where it is, like a wall"><input type="checkbox" data-key="fixed">fixed</label>');
+      if (!item.fixed && kind !== 'pulley') rows.push('<label class="check" title="It moves without ever turning, like a single point"><input type="checkbox" data-key="upright">never turns</label>');
+      if (kind === 'triangle') rows.push('<label class="check"><input type="checkbox" data-key="flip">slope on the other side</label>');
+    }
+    if (kind === 'rope' && !rounded) rows.push('<label class="check" title="It keeps its length: it pulls and also pushes"><input type="checkbox" data-key="stiff">stiff, like a rod</label>');
+    for (const { key: end, name, along } of held) {
+      if (!(along && item[ALONG[end]])) rows.push(`<label title="Of the rope next to ${name}, measured from the vertical: 0 hangs straight down, positive leans to the right. It moves ${name}"><span>${name}: angle °</span>${field(`${end}.angle`, 5, `${name}: angle`)}</label>`);
+      rows.push(`<label title="Of the straight piece of rope next to ${name}. It moves ${name} along the rope"><span>${name}: straight piece</span>${field(`${end}.leg`, 0.1, `${name}: straight piece`)}</label>`);
+      if (along) rows.push(`<label class="check" title="${rounded ? 'It moves the pulley' : 'It moves the other end'} to the right height, and keeps it there when you change something"><input type="checkbox" data-key="${ALONG[end]}">${name}: parallel to ${along}</label>`);
+    }
+    if (rounded) rows.push(`<div class="buttons"><button data-act="free" title="The rope goes straight from one end to the other">Take it off the pulley${rounded > 1 ? 's' : ''}</button></div>`);
+    rows.push(item ? `<div class="buttons">${kind === 'rope' ? '' : spring ? '<button data-act="rest" title="With this rest length it neither pulls nor pushes at the start">Relax it</button>' : '<button data-act="copy" title="Ctrl+D">Duplicate</button>'}<button data-act="remove" class="danger" title="Delete key">Delete</button></div>` : '<span class="muted">Click an object to change it.</span>');
+    $('#rows').innerHTML = rows.join('');
+  }
+  if (item) for (const input of $('#rows').querySelectorAll('[data-key]')) {
+    const [end, part] = input.dataset.key.split('.'), v = part ? legAt(state.things, item, end)[part] : item[end];
+    if (input.type === 'checkbox') { input.checked = v; continue; }
+    input.classList.remove('bad');
+    if (input !== document.activeElement || !sameNumber(input, v)) input.value = Number(inField(input.dataset.key, v).toFixed(4));
+  }
+}
+const sameNumber = (input, v) => input.value !== '' && Math.abs(fromField(input.dataset.key, input.valueAsNumber) - v) < 1e-4;
+const valid = (key, v, spring = false) => Number.isFinite(v) && Math.abs(v) <= 1e5 && !(POSITIVE.includes(key) && !(spring ? v >= 0 : v >= 0.01)) && !(NOT_NEGATIVE.includes(key) && v < 0) && !(key === 'bounce' && v > 1) && !(key.endsWith('.leg') && v < 0.01);
+
+function edit(key, value) {
+  const { kind, i } = chosen, [end, part] = key.split('.');
+  if (part) {
+    const rope = state.ropes[i], now = legAt(state.things, rope, end), things = hang(state.things, rope, end, part === 'angle' ? value : now.angle, part === 'leg' ? value : now.leg);
+    if (!things) { say('The rope cannot go that way round the pulley.'); return false; }
+    update({ things });
+    return true;
+  }
+  if (LINKS[kind]) { const links = LINKS[kind]; update({ [links]: state[links].map((item, j) => j === i ? { ...item, [key]: value } : item) }); return; }
+  const thing = state.things[i], next = { ...thing, [key]: value };
+  if (['w', 'h', 'r', 'flip'].includes(key) && isBody(thing)) { resize(i, thing, { [key]: value }); return; }
+  if (['x', 'y', 'angle'].includes(key) && !isBody(thing)) { update({ things: carry(state.things, i, next, riders(state.things, i)) }); return; }
+  update({ things: editThing(i, next) });
+}
+
+function removeChosen() {
+  if (!chosen) return;
+  const { kind, i } = chosen;
+  chosen = null;
+  if (LINKS[kind]) { update({ [LINKS[kind]]: state[LINKS[kind]].filter((_, j) => j !== i) }); return; }
+  const moved = end => end.body > i ? { ...end, body: end.body - 1 } : end;
+  const keep = links => links.filter(({ from, to: last }) => from.body !== i && last.body !== i).map(link => ({ ...link, from: moved(link.from), to: moved(link.to) }));
+  update({ things: state.things.filter((_, j) => j !== i), springs: keep(state.springs), ropes: keep(state.ropes).map(rope => ({ ...rope, via: rope.via.filter(j => j !== i).map(j => j > i ? j - 1 : j) })) });
+}
+
+function copyChosen() {
+  if (chosen?.kind !== 'thing' || state.things.length >= MAX_THINGS) return;
+  const thing = state.things[chosen.i], { low, high } = isBody(thing) ? SuiteBoard.shapeAt(toEngine(thing), thing.x, thing.y, thing.angle * RAD) : { low: [0, 0], high: [0.5, 0.5] }, i = state.things.length;
+  update({ things: [...state.things, { ...thing, x: tidy(thing.x + (isBody(thing) ? Math.ceil((high[0] - low[0] + 0.1) * 10) / 10 : 0.5)), y: tidy(thing.y + (isBody(thing) ? 0 : 0.5)) }] });
+  choose({ kind: 'thing', i });
+}
+
+function update(changes, base = state) {
+  pause();
+  time = 0;
+  state = lineUp(base, { ...state, ...changes });
+  build();
+  showRows();
+  redraw();
+}
+
+function getState() {
+  return { ...state, look: { view: scene.look, box, graph: graph.look, chosen, legend, sideOpen } };
+}
+
+const numberOr = (key, v, other, spring) => valid(key, v, spring) ? v : other;
+function readThing(saved) {
+  const kind = KINDS.includes(saved?.kind) ? saved.kind : null;
+  if (!kind) return null;
+  const thing = Object.fromEntries(Object.entries(BASIC[kind]).map(([key, normal]) => [key, key === 'kind' ? kind : typeof normal === 'boolean' ? saved[key] === true : numberOr(key, saved[key], normal)]));
+  if (kind === 'pulley') thing.upright = true;
+  if (kind === 'arc' && !(thing.to > thing.from && thing.to - thing.from <= 360)) Object.assign(thing, { from: 180, to: 360 });
+  return thing;
+}
+
+function readEnd(saved, things) {
+  const pair = v => Array.isArray(v) && v.length === 2 && v.every(n => Number.isFinite(n) && Math.abs(n) <= 1e5);
+  if (pair(saved?.point)) return { point: [...saved.point] };
+  return Number.isInteger(saved?.body) && things[saved.body] && isBody(things[saved.body]) ? { body: saved.body, at: pair(saved.at) ? [...saved.at] : [0, 0] } : null;
+}
+
+function setState(saved) {
+  pause();
+  time = 0;
+  const source = saved && typeof saved === 'object' ? saved : {}, look = source.look ?? {}, list = Array.isArray(source.things) ? source.things.slice(0, MAX_THINGS) : [], read = list.map(readThing), places = read.map((thing, i) => thing ? read.slice(0, i).filter(Boolean).length : -1), things = read.filter(Boolean);
+  const moved = end => end && Number.isInteger(end.body) ? { ...end, body: places[end.body] } : end;
+  if (Array.isArray(source.rest) && things[source.rest[0]]) { const [i, x, y] = source.rest; things[i] = settle(things.map((thing, j) => j === i ? { ...thing, x, y } : thing), i, 1); }
+  const springs = (Array.isArray(source.springs) ? source.springs : []).slice(0, MAX_LINKS).map(spring => ({ from: readEnd(moved(spring?.from), things), to: readEnd(moved(spring?.to), things), k: numberOr('k', spring?.k, SPRING.k), length: numberOr('length', spring?.length, SPRING.length, true) })).filter(({ from, to: last }) => from && last && !(from.body !== undefined && from.body === last.body));
+  const ropes = (Array.isArray(source.ropes) ? source.ropes : []).slice(0, MAX_LINKS).map(rope => { const from = readEnd(moved(rope?.from), things), last = readEnd(moved(rope?.to), things), via = [...new Set((Array.isArray(rope?.via) ? rope.via : []).map(i => places[i]).filter(i => things[i]?.kind === 'pulley' && i !== from?.body && i !== last?.body))]; return { from, to: last, via, slack: numberOr('slack', rope?.slack, 0), stiff: rope?.stiff === true && !via.length, alongFrom: rope?.alongFrom === true, alongTo: rope?.alongTo === true, ...(via.length && Array.isArray(rope.turns) && rope.turns.length === via.length && rope.turns.every(v => v === 1 || v === -1) && { turns: [...rope.turns] }) }; }).filter(({ from, to: last }) => from && last && !(from.point && last.point) && !(from.body !== undefined && from.body === last.body));
+  state = { things, springs, ropes, g: source.g >= 0 && Number.isFinite(source.g) ? source.g : BASE.g, drag: source.drag >= 0 && Number.isFinite(source.drag) ? source.drag : BASE.drag, pace: PACES.includes(source.pace) ? source.pace : 1, shown: GRAPHS.includes(source.shown) ? source.shown : 'energy', ...Object.fromEntries(CHECKS.map(id => [id, typeof source[id] === 'boolean' ? source[id] : BASE[id]])) };
+  state = lineUp(null, state);
+  const { box: old } = look, chosenOk = look.chosen && (look.chosen.kind === 'spring' ? springs : look.chosen.kind === 'rope' ? ropes : look.chosen.kind === 'thing' ? things : [])[look.chosen.i];
+  box = old && ['left', 'right', 'low', 'high'].every(key => Number.isFinite(old[key])) && old.right > old.left && old.high > old.low ? { ...old } : extent();
+  chosen = chosenOk ? { kind: look.chosen.kind, i: look.chosen.i } : null;
+  legend = typeof look.legend === 'boolean' ? look.legend : null;
+  sideOpen = look.sideOpen === true;
+  scene.look = look.view;
+  graph.look = look.graph;
+  rowsFor = null;
+  setTool('select');
+  $('#g').value = state.g;
+  $('#drag').value = state.drag;
+  $('#pace').value = state.pace;
+  $('#shown').value = state.shown;
+  for (const id of CHECKS) $('#' + id).checked = state[id];
+  $('#graphBox').hidden = state.shown === 'none';
+  hint = '';
+  build();
+  showRows();
+  showBoxes();
+  redraw();
+}
+
+for (const type of ['pointerup', 'pointercancel']) window.addEventListener(type, () => { if (dragging) drop(); });
+$('#scene').addEventListener('pointermove', e => {
+  if (e.buttons || tool !== 'select') return;
+  const area = $('#scene').getBoundingClientRect(), px = e.clientX - area.left, py = e.clientY - area.top, view = scene.view();
+  $('#scene').style.cursor = handleAt(view, px, py) ? 'pointer' : pickAt(view, px, py) ? 'grab' : '';
+});
+$('#tools').addEventListener('click', e => { const button = e.target.closest('button'); if (button) setTool(button.dataset.tool === tool ? 'select' : button.dataset.tool); });
+$('#rows').addEventListener('input', e => {
+  const { key } = e.target.dataset;
+  if (!key || !chosen) return;
+  if (e.target.type === 'checkbox') { edit(key, e.target.checked); return; }
+  const value = fromField(key, e.target.valueAsNumber), item = target(), arc = item.kind === 'arc' && (key === 'from' || key === 'to');
+  const ok = valid(key, value, chosen.kind === 'spring') && !(arc && !((key === 'to' ? value - item.from : item.to - value) > 0 && (key === 'to' ? value - item.from : item.to - value) <= 360));
+  e.target.classList.toggle('bad', !ok);
+  if (ok && edit(key, value) === false) e.target.classList.add('bad');
+});
+$('#rows').addEventListener('focusout', showRows);
+$('#rows').addEventListener('click', e => {
+  const { act } = e.target.dataset;
+  if (act === 'remove') removeChosen();
+  if (act === 'copy') copyChosen();
+  if (act === 'free') edit('via', []);
+  if (act === 'rest') { pause(); time = 0; edit('length', tidy(lengthOf(state.springs[chosen.i]))); }
+});
+for (const id of ['g', 'drag']) $('#' + id).addEventListener('input', e => { const v = e.target.valueAsNumber, ok = Number.isFinite(v) && v >= 0 && v <= 1e4; e.target.classList.toggle('bad', !ok); if (ok) update({ [id]: v }); });
+for (const id of CHECKS) $('#' + id).addEventListener('change', e => { state[id] = e.target.checked; redraw(); });
+$('#pace').addEventListener('change', e => { state.pace = Number(e.target.value); });
+$('#shown').addEventListener('change', e => { state.shown = e.target.value; graph.reset(); $('#graphBox').hidden = state.shown === 'none'; redraw(); });
+$('#play').onclick = () => { if (playing) { pause(); redraw(); } else play(); };
+$('#again').onclick = () => { pause(); time = 0; redraw(); };
+$('#time').addEventListener('input', e => { pause(); const next = Number(e.target.value); run.advance(next); time = next; redraw(); });
+$('#legend').onclick = () => { legend = !legendOpen(); showBoxes(); };
+$('#sideButton').onclick = () => { sideOpen = !sideOpen; showBoxes(); };
+$('#reset').onclick = () => { box = extent(); scene.reset(); };
+$('#resetGraph').onclick = () => graph.reset();
+document.addEventListener('keydown', e => {
+  if (e.target.closest?.('input:not([type="range"]):not([type="checkbox"]), select')) return;
+  const key = e.key.toLowerCase();
+  if ((key === 'delete' || key === 'backspace') && chosen) { e.preventDefault(); removeChosen(); }
+  else if (key === 'd' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); copyChosen(); }
+  else if (key === 'escape') { setTool('select'); choose(null); }
+  else if (key === ' ' && !e.target.closest?.('button, [data-fold]')) { e.preventDefault(); if (playing) { pause(); redraw(); } else play(); }
+});
+for (const [title, items] of EXAMPLES) {
+  const group = document.createElement('optgroup');
+  group.label = title;
+  group.append(...items.map(([name]) => new Option(name)));
+  $('#examples').append(group);
+}
+const load = changes => setState({ ...BASE, pace: state.pace, ...changes, look: { legend, sideOpen } });
+$('#clear').onclick = () => load(SCRATCH);
+$('#examples').addEventListener('change', e => {
+  const changes = CHOICES[e.target.selectedIndex - 1]?.[1];
+  e.target.value = '';
+  if (changes) load(changes);
+});
+
+Suite.start({ id: 'board', title: 'Physics board', getState, setState, initial: { ...BASE, ...CHOICES[0][1] }, onThemeChange: () => redraw(), onViewChange: () => { showBoxes(); redraw(); } });
+</script>
+</body>
+</html>

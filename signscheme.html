@@ -1,0 +1,1868 @@
+<!DOCTYPE html>
+<html lang="fr" translate="no">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="google" content="notranslate">
+<title>Tableau de signes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Kalam:wght@400;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+<script type="module">
+  import { MathfieldElement } from 'https://cdn.jsdelivr.net/npm/mathlive@0.111.4/mathlive.min.mjs';
+  // no key sounds
+  MathfieldElement.soundsDirectory = null;
+  MathfieldElement.keypressSound = null;
+  MathfieldElement.plonkSound = null;
+  // no virtual keyboard
+  try { window.mathVirtualKeyboard.policy = 'manual'; } catch (e) {}
+</script>
+<style>
+  :root{
+    --board:#16281f;
+    --board-edge:#0e1c15;
+    --frame:#5b3d28;
+    --frame-dark:#3e2818;
+    --chalk:#f4f1e6;
+    --chalk-dim:#c9d6c9;
+    --chalk-faint:rgba(244,241,230,0.28);
+    --accent-yellow:#f0c453;
+    --accent-red:#e2574c;
+    --accent-blue:#7fb2c9;
+    --ui-bg:#f4f1ea;
+    --ui-panel:#ffffff;
+    --ui-ink:#1e2622;
+    --ui-line:#dcd6c8;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:var(--ui-bg);
+    color:var(--ui-ink);
+    font-family:'IBM Plex Sans', sans-serif;
+    padding:0;
+  }
+  .wrap{width:100%;}
+  .panel{
+    position:relative;
+    background:var(--ui-panel);
+    border:none;
+    border-radius:0;
+    padding:12px 16px;
+    margin-bottom:0;
+  }
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;}
+  input[type=text]{
+    flex:1;
+    min-width:240px;
+    font-size:15px;
+    padding:8px 12px;
+    border:1.5px solid var(--ui-line);
+    border-radius:7px;
+    background:#fbfaf6;
+    color:var(--ui-ink);
+  }
+  input[type=text]:focus{outline:2px solid var(--accent-blue); outline-offset:1px;}
+  button{
+    font-family:'IBM Plex Sans', sans-serif;
+    font-weight:600;
+    font-size:13.5px;
+    padding:8px 16px;
+    border-radius:7px;
+    border:none;
+    cursor:pointer;
+    transition:transform .08s ease, box-shadow .08s ease;
+  }
+  button:active{transform:translateY(1px);}
+  .btn-primary{background:#1e2622;color:#f4f1e6;}
+  .btn-primary:hover{background:#33403a;}
+  .btn-secondary{background:#eae5d8;color:#1e2622;}
+  .btn-secondary:hover{background:#ddd6c4;}
+  .btn-danger{background:#f6e4e2;color:#a13327;padding:6px 10px;font-size:12.5px;}
+  .error-box{
+    display:none;
+    background:#fbeceb;
+    border:1px solid #eec4bf;
+    color:#a13327;
+    padding:8px 12px;
+    border-radius:7px;
+    margin-top:8px;
+    font-size:13px;
+    white-space:pre-line;
+  }
+  .domain-row{display:flex;gap:6px;margin-bottom:6px;align-items:center;}
+  .sign-row{display:flex;gap:6px;margin-bottom:6px;align-items:center;}
+  .sign-row input[type=text], .domain-row input[type=text]{
+    font-size:14px;
+    padding:6px 10px;
+    border:1.3px solid var(--ui-line);
+    border-radius:6px;
+    background:#fbfaf6;
+    min-width:0;
+  }
+  .sign-row-num{font-size:12px;color:#8a9187;font-weight:600;white-space:nowrap;flex:0 0 100px;}
+  .sign-row .sign-label-input{flex:0 0 130px;}
+  .sign-row .sign-cond-input{flex:0 0 200px;}
+  .sign-row .sign-zeros-input{flex:0 0 130px;color:var(--accent-red);}
+  #domainInput{flex:0 0 280px;color:var(--accent-red);}
+  math-field{
+    display:block;
+    min-width:0;
+    font-size:16px;
+    padding:3px 8px;
+    border:1.3px solid var(--ui-line);
+    border-radius:6px;
+    background:#fbfaf6;
+    color:var(--ui-ink);
+    --caret-color:var(--ui-ink);
+    --selection-background-color:#cfe3ec;
+    --selection-color:var(--ui-ink);
+    --placeholder-color:#aab1a8;
+  }
+  .help-overlay{display:none;position:fixed;inset:0;background:rgba(20,28,24,0.45);z-index:2000;align-items:center;justify-content:center;padding:16px;}
+  .help-overlay.open{display:flex;}
+  .help-panel{background:#fff;border-radius:12px;box-shadow:0 12px 40px rgba(0,0,0,0.3);width:min(720px,100%);max-height:calc(100vh - 32px);display:flex;flex-direction:column;overflow:hidden;}
+  .help-head{display:flex;align-items:center;justify-content:space-between;padding:12px 18px;border-bottom:1px solid var(--ui-line);}
+  .help-head h2{margin:0;font-size:16px;font-weight:600;}
+  .help-body{padding:6px 18px 16px;overflow-y:auto;font-size:13.5px;line-height:1.5;}
+  .help-body h3{font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:#5c6a60;margin:16px 0 6px;}
+  .help-body ul{margin:0;padding-left:18px;}
+  .help-body li{margin:3px 0;}
+  .help-body code{font-family:'IBM Plex Mono',monospace;font-size:12.5px;background:#f1eee4;border-radius:4px;padding:1px 5px;}
+  .help-body table{border-collapse:collapse;width:100%;}
+  .help-body td{padding:3px 8px 3px 0;vertical-align:top;}
+  .help-body td:first-child{white-space:nowrap;}
+  math-field:focus-within{outline:2px solid var(--accent-blue); outline-offset:1px;}
+  /* no virtual-keyboard button, no menu button */
+  math-field::part(virtual-keyboard-toggle),
+  math-field::part(menu-toggle){display:none;}
+  .domain-inline-label{font-size:13px;color:#5c6a60;font-weight:600;white-space:nowrap;flex:0 0 100px;}
+  .domain-row #domainInput{flex:0 1 280px;min-width:90px;}
+  .domain-row button{flex-shrink:0;}
+  .icon-btn{width:28px;height:28px;flex:0 0 auto;padding:0;display:flex;align-items:center;justify-content:center;font-size:14px;line-height:1;}
+
+  .board-frame{
+    background:var(--frame);
+    background-image:linear-gradient(155deg, var(--frame), var(--frame-dark));
+    border-radius:14px;
+    padding:10px;
+    margin-top:8px;
+    box-shadow:0 8px 20px rgba(0,0,0,0.16), inset 0 0 0 3px rgba(0,0,0,0.15);
+  }
+  .board{
+    position:relative;
+    background:radial-gradient(ellipse at 30% 20%, #1c3327 0%, var(--board) 55%, var(--board-edge) 100%);
+    border-radius:8px;
+    padding:6px 6px 10px;
+    overflow-x:auto;
+    min-height:100px;
+  }
+  .board svg{display:block;margin:0;font-family:'Kalam','IBM Plex Sans',sans-serif;}
+  .board-frame.plain-mode{background:#fff;box-shadow:none;padding:2px;}
+  .board.plain-mode{background:#ffffff;}
+  .board-legend{
+    position:absolute;
+    top:6px;
+    left:8px;
+    z-index:2;
+    display:flex;
+    gap:6px;
+  }
+  .board-icon-btn{
+    width:24px;
+    height:24px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    background:rgba(244,241,230,0.12);
+    border:1px solid var(--chalk-faint);
+    border-radius:6px;
+    color:var(--chalk-dim);
+    cursor:pointer;
+    padding:0;
+    font-size:14px;
+    line-height:1;
+  }
+  .board-icon-btn:hover{background:rgba(244,241,230,0.22);}
+  .board.plain-mode .board-icon-btn{background:#f0efe8;border-color:var(--ui-line);color:#1e2622;}
+  .panel.board-fullscreen-host .domain-row,
+  .panel.board-fullscreen-host #signRowsEl,
+  .panel.board-fullscreen-host .error-box{
+    display:none;
+  }
+  .board-frame.fullscreen{
+    margin-top:0;
+  }
+  .legend-popover{
+    display:none;
+    position:absolute;
+    top:30px;
+    left:0;
+    flex-direction:column;
+    gap:8px;
+    background:#fff;
+    border:1px solid var(--ui-line);
+    border-radius:8px;
+    box-shadow:0 4px 16px rgba(0,0,0,0.2);
+    padding:10px 12px;
+    z-index:3;
+  }
+  .legend-popover.open{display:flex;}
+  .legend-opt{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--ui-ink);cursor:pointer;user-select:none;white-space:nowrap;}
+  .legend-opt input{width:13px;height:13px;accent-color:#3b6fd1;cursor:pointer;}
+  .row-color-popover{
+    position:fixed;
+    display:none;
+    grid-template-columns:repeat(5, 20px);
+    gap:5px;
+    background:#fff;
+    border:1px solid var(--ui-line);
+    border-radius:8px;
+    box-shadow:0 4px 16px rgba(0,0,0,0.2);
+    padding:8px;
+    z-index:1000;
+  }
+  .row-color-popover.open{display:grid;}
+  .row-color-swatch{width:20px;height:20px;border-radius:4px;cursor:pointer;border:1px solid rgba(0,0,0,0.15);}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="panel">
+    <div class="domain-row">
+      <label class="domain-inline-label" for="domainInput">Domaine :</label>
+      <math-field id="domainInput"></math-field>
+      <button class="btn-secondary" id="importBtn" type="button" style="margin-left:auto;">Import</button>
+      <button class="btn-secondary icon-btn" id="openFileBtn" type="button" aria-label="Ouvrir un fichier" title="Ouvrir un fichier"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 13V3h4.5l1.5 2h7v8z"/></svg></button>
+      <button class="btn-secondary icon-btn" id="saveFileBtn" type="button" aria-label="Enregistrer dans un fichier" title="Enregistrer dans un fichier"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v8M4.5 7 8 10.5 11.5 7M2.5 13.5h11"/></svg></button>
+      <textarea id="importCapture" aria-hidden="true" tabindex="-1" style="position:fixed;top:-9999px;left:-9999px;width:1px;height:1px;opacity:0;padding:0;border:none;"></textarea>
+      <button class="btn-primary" id="confirmBtn">Confirmer</button>
+      <button class="btn-secondary icon-btn" id="helpBtn" type="button" aria-label="Aide" title="Aide / Help">?</button>
+    </div>
+
+    <div id="signRowsEl"></div>
+
+    <div class="error-box" id="errorBox"></div>
+
+    <div class="board-frame">
+      <div class="board" id="board">
+        <div class="board-legend">
+          <button type="button" class="board-icon-btn" id="legendCogBtn" aria-label="Options" title="Options">⚙</button>
+          <button type="button" class="board-icon-btn" id="fullscreenBtn" aria-label="Plein écran" title="Plein écran">⛶</button>
+          <div class="legend-popover" id="legendPopover">
+            <label class="legend-opt"><input type="checkbox" id="optDots"> points</label>
+            <label class="legend-opt"><input type="checkbox" id="optArrows"> f'</label>
+            <label class="legend-opt"><input type="checkbox" id="optArches"> f''</label>
+            <label class="legend-opt"><input type="checkbox" id="optPlain"> plain</label>
+            <button type="button" class="btn-secondary" id="resetZonesBtn" style="font-size:12px;padding:5px 10px;">Réinitialiser les intervalles</button>
+          </div>
+        </div>
+        <div id="diagramContainer"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="help-overlay" id="helpOverlay">
+  <div class="help-panel" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+    <div class="help-head"><h2 id="helpTitle"></h2><button type="button" class="btn-secondary icon-btn" id="helpClose" aria-label="Close">✕</button></div>
+    <div class="help-body" id="helpBody"></div>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* =========================================================
+   CORE ENGINE — direct interval input (no expression solving)
+   ========================================================= */
+
+function fmtNum(x) {
+  if (!isFinite(x)) return x > 0 ? '+∞' : '-∞';
+  const r = Math.round(x * 1000) / 1000;
+  if (Number.isInteger(r)) return String(r);
+  const frac = r.toFixed(3).replace(/0+$/, '').replace(/\.$/, '');
+  return frac;
+}
+
+function simpleFraction(v, maxDen) {
+  for (let q = 1; q <= maxDen; q++) {
+    const p = Math.round(v * q);
+    if (p !== 0 && Math.abs(v - p / q) < 1e-6) return { p, q };
+  }
+  return null;
+}
+
+function symbolicLabel(x) {
+  if (!isFinite(x) || Number.isInteger(x)) return null;
+  const sign = x < 0 ? '-' : '';
+  const ax = Math.abs(x);
+  if (Math.abs(ax - Math.PI) < 1e-6) return sign + 'π';
+  if (Math.abs(ax - Math.E) < 1e-6) return sign + 'e';
+  const piFrac = simpleFraction(ax / Math.PI, 12);
+  if (piFrac) return sign + (piFrac.p === 1 ? '' : piFrac.p) + 'π' + (piFrac.q === 1 ? '' : '/' + piFrac.q);
+  const frac = simpleFraction(ax, 12);
+  if (frac && frac.q !== 1) return sign + frac.p + '/' + frac.q;
+  return null;
+}
+
+const valueLabels = new Map();
+function labelKey(v) { return Math.round(v * 1e9) / 1e9; }
+
+function fmtAxisLabel(x) {
+  return valueLabels.get(labelKey(x)) ?? symbolicLabel(x) ?? fmtNum(x);
+}
+
+function texifyLabel(s) {
+  return String(s)
+    .replace(/(sqrt\([^()]*\)|pi|π|e|\d+\.?\d*)(\^\(?-?\d+\.?\d*\)?)?\s*\/\s*(-?)(sqrt\([^()]*\)|pi|π|e|\d+\.?\d*)(\^\(?-?\d+\.?\d*\)?)?/gi, '\\frac{$1$2}{$3$4$5}')
+    .replace(/sqrt\(([^()]*)\)/gi, '\\sqrt{$1}')
+    .replace(/\b(ln|log)\(/gi, '\\$1(')
+    .replace(/\^\((-?\d+\.?\d*)\)/g, '^{$1}')
+    .replace(/\^(-?\d+\.?\d*)/g, '^{$1}')
+    .replace(/\bpi\b/gi, '\\pi ')
+    .replace(/π/g, '\\pi ');
+}
+
+function normalizeIntervalInput(s) {
+  return s
+    .replace(/≥/g, '>=')
+    .replace(/≤/g, '<=')
+    .replace(/−/g, '-')
+    .replace(/\bou\b/gi, 'or')
+    .replace(/\bet\b/gi, 'and');
+}
+
+/* =========================================================
+   MATHLIVE <-> PARSER BRIDGE
+   The fields hold LaTeX; the parser below reads plain text (x>=2 or x<-1, sqrt(2), pi/2…).
+   ========================================================= */
+function readArg(s, i) {
+  while (s[i] === ' ') i++;
+  if (s[i] === '{') {
+    let d = 0;
+    for (let k = i; k < s.length; k++) {
+      if (s[k] === '{') d++;
+      else if (s[k] === '}' && --d === 0) return { text: s.slice(i + 1, k), end: k + 1 };
+    }
+    return null;
+  }
+  if (s[i] === '\\') {
+    const m = /^\\[a-zA-Z]+/.exec(s.slice(i));
+    return m ? { text: m[0], end: i + m[0].length } : null;
+  }
+  return s[i] !== undefined ? { text: s[i], end: i + 1 } : null;
+}
+
+// \frac{a}{b} \frac12 \sqrt{a} \sqrt2 \sqrt[n]{a}(n ignored) -> a/b, sqrt(a)
+function convStructures(s) {
+  const head = /\\(?:[dt]?frac|sqrt)(?![a-zA-Z])/g;
+  let out = '', i = 0, m;
+  while ((m = head.exec(s))) {
+    out += s.slice(i, m.index);
+    let p = m.index + m[0].length;
+    if (m[0].endsWith('sqrt')) {
+      const opt = /^\s*\[[^\]]*\]/.exec(s.slice(p));
+      if (opt) p += opt[0].length;
+      const a = readArg(s, p);
+      if (!a) { out += 'sqrt'; i = head.lastIndex = p; continue; }
+      out += ` sqrt${opt ? opt[0].trim() : ''}(${convStructures(a.text)}) `;
+      i = head.lastIndex = a.end;
+    } else {
+      const a = readArg(s, p), b = a && readArg(s, a.end);
+      if (!b) { out += m[0]; i = head.lastIndex = p; continue; }
+      out += ` ${convStructures(a.text)}/${convStructures(b.text)} `;
+      i = head.lastIndex = b.end;
+    }
+  }
+  return out + s.slice(i);
+}
+
+// "(a,b)", "[a,b[", "]a,+inf)" ... -> "a<x<b", "a<=x<b", "x>a" ... ; anything else is returned untouched
+function intervalToCond(piece) {
+  const m = piece.match(/^([(\[\]])(.+?)[,;](.+?)([)\]\[])$/);
+  if (!m) return piece;
+  const lOpen = m[1] !== '[', rOpen = m[4] !== ']';
+  const lo = m[2].replace(/^\+/, ''), hi = m[3].replace(/^\+/, '');
+  const loInf = /^-inf$/.test(lo), hiInf = /^inf$/.test(hi);
+  if (loInf && hiInf) return 'R';
+  if (loInf) return `x<${rOpen ? '' : '='}${hi}`;
+  if (hiInf) return `x>${lOpen ? '' : '='}${lo}`;
+  return `${lo}<${lOpen ? '' : '='}x<${rOpen ? '' : '='}${hi}`;
+}
+
+// field: 'domain' | 'cond' | 'zeros'
+function latexToPlain(src, field) {
+  let s = String(src ?? '');
+  s = s
+    .replace(/\\forall\s*x(?![a-zA-Z])(?:\s*\\in\s*(?:\\mathbb\s*\{R\}|R))?|∀\s*x(?:\s*∈\s*(?:ℝ|R))?/g, ' R ')
+    .replace(/\\mathbb\s*\{R\}|\\R(?![a-zA-Z])|ℝ/g, ' R ')   // spaces keep a following \cap / \setminus recognisable
+    .replace(/\\(?:mathrm|mathit|mathbf|mathsf|operatorname|text|textrm|mbox)\s*\{([^{}]*)\}/g, ' $1 ')
+    .replace(/\\(?:left|right|displaystyle|bigl|bigr)(?![a-zA-Z])/g, '')
+    .replace(/\\(?:quad|qquad)(?![a-zA-Z])|\\[,;:!\s]|~/g, ' ')
+    .replace(/\\(?:lbrace|\{)/g, '‹').replace(/\\(?:rbrace|\})/g, '›');
+  s = convStructures(s);
+  s = s
+    .replace(/\^\{([^{}]*)\}/g, '^($1)')
+    .replace(/\\(?:geq?|geqslant)(?![a-zA-Z])|≥/g, '>=')
+    .replace(/\\(?:leq?|leqslant)(?![a-zA-Z])|≤/g, '<=')
+    .replace(/\\neq?(?![a-zA-Z])|≠/g, '!=')
+    .replace(/\\lt(?![a-zA-Z])/g, '<').replace(/\\gt(?![a-zA-Z])/g, '>')
+    .replace(/\\(?:lor|vee|cup)(?![a-zA-Z])|[∨∪]/g, ' or ')
+    .replace(/\\(?:land|wedge|cap)(?![a-zA-Z])|[∧∩]/g, ' and ')
+    .replace(/\\(?:setminus|smallsetminus|backslash)(?![a-zA-Z])|∖/g, ' minus ')
+    .replace(/\\min\s*us(?![a-zA-Z])/g, ' minus ')   // typing the word 'minus' makes MathLive read "min" + "us"
+    .replace(/\\(?:emptyset|varnothing)(?![a-zA-Z])|∅|(?:\\nexists|∄|\\not\s*\\exists)\s*x(?![a-zA-Z])(?:\s*(?:\\in|∈)\s*R)?/g, ' ∅ ')   // never positive
+    .replace(/\\infty(?![a-zA-Z])|∞/g, 'inf')
+    .replace(/\\lbrack(?![a-zA-Z])/g, '[').replace(/\\rbrack(?![a-zA-Z])/g, ']')
+    .replace(/\\lparen(?![a-zA-Z])/g, '(').replace(/\\rparen(?![a-zA-Z])/g, ')')
+    .replace(/\\pi(?![a-zA-Z])/g, 'pi')
+    .replace(/\\exponentialE(?![a-zA-Z])/g, 'e')
+    .replace(/\\(ln|log)(?![a-zA-Z])\s*(\d+\.?\d*|pi|e)(?![a-zA-Z0-9(])/g, '$1($2)')
+    .replace(/\\(ln|log)(?![a-zA-Z])/g, '$1')
+    .replace(/−/g, '-');
+  // operator words typed without a backslash: neq / ne / geq / ge / leq / le
+  s = s.replace(/(?<![a-zA-Z\\])(neq|ne|geq|ge|leq|le)(?![a-zA-Z])/g, w => ({ neq: '!=', ne: '!=', geq: '>=', ge: '>=', leq: '<=', le: '<=' })[w]);
+  if (field !== 'zeros') s = s.replace(/;/g, ' ');   // MathLive serialises the space key as ';'
+  // collapse whitespace, but keep the words or / and / ou / et / minus apart from their neighbours
+  s = s.replace(/\s+/g, ' ').trim()
+       .replace(/\s(or|and|ou|et|minus)\s/gi, '‖$1‖')
+       .replace(/\s+/g, '')
+       .replace(/‖(\w+)‖/g, ' $1 ');
+  // intervals: (0,1) [0,1] ]0,1[ (1,+inf) ...  ->  0<x<1 ...   (pieces joined by "or" / ∪)
+  {
+    // pieces are separated by or / and; each piece may be an interval or "R minus {a,b}"
+    const setMinus = (t) => {
+      const mm = t.match(/^R\s+minus\s+[‹{]([^{}‹›]*)[›}]$/i);
+      if (!mm) return null;
+      const items = mm[1].split(/[,;]/).map(x => x.trim()).filter(Boolean);
+      return items.map(x => `x!=${x}`).join(field === 'domain' ? ' and ' : ' or ');
+    };
+    const parts = s.split(/( (?:or|and|ou|et) )/i);
+    const vals = [], seps = [];
+    parts.forEach((t, i) => { if (i % 2) seps.push(t); else vals.push(setMinus(t) ?? intervalToCond(t)); });
+    let res = '', first = true;
+    vals.forEach((v, i) => {
+      if (field === 'domain' && vals.length > 1 && v === 'R') return;   // "everything" adds no restriction
+      res += (first ? '' : (seps[i - 1] ?? ' and ')) + v; first = false;
+    });
+    s = first && vals.length > 1 ? 'R' : res;
+  }
+  if (field !== 'domain') s = s.split(' or ').filter(t => t !== '∅').join(' or ');   // empty set = never positive = empty condition
+  // R \ {a,b,…}  ->  x!=a ... x!=b   (joined with "and" in the domain, "or" in a sign condition)
+  const mm = s.match(/^R\s+minus\s+[‹{]([^{}‹›]*)[›}]$/i);
+  if (mm) {
+    const items = mm[1].split(/[,;]/).map(t => t.trim()).filter(Boolean);
+    return items.map(t => `x!=${t}`).join(field === 'domain' ? ' and ' : ' or ');
+  }
+  s = s.replace(/[{}‹›]/g, '');
+  if (field === 'domain' && /^R$/i.test(s)) return '';   // whole line = no exclusions
+  if (field === 'zeros') s = s.replace(/;/g, ',');
+  return s;
+}
+
+// legacy / imported plain text -> LaTeX to put inside a math-field
+function plainToLatex(s) {
+  return texifyLabel(s)
+    .replace(/>=/g, '\\ge ').replace(/<=/g, '\\le ').replace(/!=/g, '\\ne ')
+    .replace(/\s+(or|and|ou|et)\s+/gi, '\\;\\mathrm{$1}\\;');
+}
+const legacyLatex = (s, fn = texifyLabel) => (s && !/[\\{}]/.test(s)) ? fn(s) : (s || '');
+
+const NUM_ATOM = '(?:sqrt\\([^()]+\\)|ln\\([^()]+\\)|log\\([^()]+\\)|(?:pi|π|e|\\d+\\.?\\d*)(?:\\^\\(?-?\\d+\\.?\\d*\\)?)?)';
+const NUM_PATTERN = `-?${NUM_ATOM}(?:/-?${NUM_ATOM})?`;
+const RE_FRACTION = new RegExp(`^(${NUM_ATOM})/(-?${NUM_ATOM})$`);
+const RE_POWER = /^(pi|π|e|\d+\.?\d*)\^\(?(-?\d+\.?\d*)\)?$/i;
+const RE_DOUBLE_LT = new RegExp(`^(${NUM_PATTERN})(<=|<)x(<=|<)(${NUM_PATTERN})$`);
+const RE_DOUBLE_GT = new RegExp(`^(${NUM_PATTERN})(>=|>)x(>=|>)(${NUM_PATTERN})$`);
+const RE_X_OP_NUM = new RegExp(`^x(<=|<|>=|>)(${NUM_PATTERN})$`);
+const RE_NUM_OP_X = new RegExp(`^(${NUM_PATTERN})(<=|<|>=|>)x$`);
+const RE_X_NE_NUM = new RegExp(`^x(!=|<>|≠)(${NUM_PATTERN})$`);
+const RE_NUM_NE_X = new RegExp(`^(${NUM_PATTERN})(!=|<>|≠)x$`);
+
+function parseNumberLiteral(raw) {
+  let t = raw.trim();
+  let neg = false;
+  if (t[0] === '-') { neg = true; t = t.slice(1); }
+  let val, m;
+  if ((m = t.match(RE_FRACTION))) val = parseNumberLiteral(m[1]) / parseNumberLiteral(m[2]);
+  else if ((m = t.match(RE_POWER))) val = Math.pow(parseNumberLiteral(m[1]), parseFloat(m[2]));
+  else if ((m = t.match(/^sqrt\(([^()]+)\)$/i))) val = Math.sqrt(parseNumberLiteral(m[1]));
+  else if ((m = t.match(/^(?:ln|log)\(([^()]+)\)$/i))) val = Math.log(parseNumberLiteral(m[1]));
+  else if (/^pi$/i.test(t) || t === 'π') val = Math.PI;
+  else if (/^e$/i.test(t)) val = Math.E;
+  else if (/^\d+\.?\d*$/.test(t)) val = parseFloat(t);
+  else throw new Error(`Nombre non reconnu : "${raw}"`);
+  const result = neg ? -val : val;
+  if (/[a-zπ]/i.test(raw)) valueLabels.set(labelKey(result), raw.trim().replace(/\s+/g, ''));
+  return result;
+}
+
+function parseSingleClause(text) {
+  const t = text.replace(/\s+/g, '');
+  if (t === '') throw new Error('Condition vide');
+
+  let m = t.match(RE_DOUBLE_LT);
+  if (m) {
+    const lo = parseNumberLiteral(m[1]), hi = parseNumberLiteral(m[4]);
+    return { lo, loOpen: m[2] === '<', hi, hiOpen: m[3] === '<' };
+  }
+  m = t.match(RE_DOUBLE_GT);
+  if (m) {
+    const hi = parseNumberLiteral(m[1]), lo = parseNumberLiteral(m[4]);
+    return { lo, loOpen: m[3] === '>', hi, hiOpen: m[2] === '>' };
+  }
+  m = t.match(RE_X_OP_NUM);
+  if (m) {
+    const num = parseNumberLiteral(m[2]);
+    if (m[1] === '<')  return { hi: num, hiOpen: true };
+    if (m[1] === '<=') return { hi: num, hiOpen: false };
+    if (m[1] === '>')  return { lo: num, loOpen: true };
+    if (m[1] === '>=') return { lo: num, loOpen: false };
+  }
+  m = t.match(RE_NUM_OP_X);
+  if (m) {
+    const num = parseNumberLiteral(m[1]);
+    if (m[2] === '<')  return { lo: num, loOpen: true };
+    if (m[2] === '<=') return { lo: num, loOpen: false };
+    if (m[2] === '>')  return { hi: num, hiOpen: true };
+    if (m[2] === '>=') return { hi: num, hiOpen: false };
+  }
+  throw new Error(`Condition non reconnue : "${text}" (attendu : x<3, x>=−2, −1<x<4, x<sqrt(2)…)`);
+}
+
+function parseAndGroup(clause) {
+  const andParts = clause.split(/\s*\band\b\s*/i).map(p => p.trim()).filter(Boolean);
+  if (andParts.length === 0) throw new Error('Condition vide');
+  let lo = -Infinity, hi = Infinity, loOpen = true, hiOpen = true;
+  for (const part of andParts) {
+    const b = parseSingleClause(part);
+    if (b.lo !== undefined) {
+      if (b.lo > lo) { lo = b.lo; loOpen = b.loOpen; }
+      else if (b.lo === lo) { loOpen = loOpen || b.loOpen; }
+    }
+    if (b.hi !== undefined) {
+      if (b.hi < hi) { hi = b.hi; hiOpen = b.hiOpen; }
+      else if (b.hi === hi) { hiOpen = hiOpen || b.hiOpen; }
+    }
+  }
+  if (!(lo < hi)) throw new Error(`Intervalle vide : "${clause}"`);
+  return { lo, loOpen, hi, hiOpen };
+}
+
+function parseSignCondition(input) {
+  const s = normalizeIntervalInput(input).trim();
+  if (!s) return { rawIntervals: [], punctures: [] };
+  const orParts = s.split(/\s*\bor\b\s*/i).map(p => p.trim()).filter(Boolean);
+  const punctures = [];
+  const rangeClauseTexts = [];
+  let sawR = false;
+  for (const part of orParts) {
+    const t = part.replace(/\s+/g, '');
+    if (/^R$/i.test(t)) { sawR = true; continue; }
+    let m = t.match(RE_X_NE_NUM);
+    if (m) { punctures.push(parseNumberLiteral(m[2])); continue; }
+    m = t.match(RE_NUM_NE_X);
+    if (m) { punctures.push(parseNumberLiteral(m[1])); continue; }
+    rangeClauseTexts.push(part);
+  }
+  let baseIntervals;
+  if (sawR || (rangeClauseTexts.length === 0 && punctures.length > 0)) {
+    baseIntervals = [{ lo: -Infinity, loOpen: true, hi: Infinity, hiOpen: true }];
+  } else {
+    baseIntervals = rangeClauseTexts.map(parseAndGroup);
+  }
+  const merged = mergeIntervals(baseIntervals);
+  const rawIntervals = punctures.length ? subtractExclusions(merged, [], punctures) : merged;
+  return { rawIntervals, punctures };
+}
+
+function parseZerosField(text) {
+  const s = (text || '').trim();
+  if (!s) return null;
+  return s.split(',').map(tok => tok.trim()).filter(Boolean).map(tok => parseNumberLiteral(tok.replace(/−/g, '-')));
+}
+
+function leftDerivedZeros(rawIntervals, punctures) {
+  const s = new Set();
+  rawIntervals.forEach(iv => { if (isFinite(iv.lo)) s.add(iv.lo); if (isFinite(iv.hi)) s.add(iv.hi); });
+  punctures.forEach(p => s.add(p));
+  return [...s];
+}
+
+function mergeIntervals(list) {
+  const items = list
+    .filter(iv => iv.lo < iv.hi)
+    .map(iv => ({ ...iv }))
+    .sort((a, b) => a.lo - b.lo);
+  const merged = [];
+  for (const iv of items) {
+    const last = merged[merged.length - 1];
+    // Touching endpoints only merge if at least one side is closed there —
+    // an open/open touch is a genuine single-point gap and must be preserved.
+    if (last && (iv.lo < last.hi || (iv.lo === last.hi && !(iv.loOpen && last.hiOpen)))) {
+      if (iv.hi > last.hi || (iv.hi === last.hi && !iv.hiOpen)) { last.hi = iv.hi; last.hiOpen = iv.hiOpen; }
+    } else {
+      merged.push(iv);
+    }
+  }
+  return merged;
+}
+
+// Complement of a sorted/merged interval list against the whole real line.
+// Returns { ranges, points }: a single-point gap between two touching open intervals
+// is reported as an isolated excluded point rather than a zero-width range.
+function complementIntervals(list) {
+  const sorted = mergeIntervals(list);
+  const ranges = [];
+  const points = [];
+  let cursor = -Infinity;
+  let cursorHiOpen = true;
+  for (const iv of sorted) {
+    if (iv.lo > cursor) {
+      ranges.push({ lo: cursor, loOpen: !cursorHiOpen, hi: iv.lo, hiOpen: !iv.loOpen });
+    } else if (isFinite(iv.lo) && iv.lo === cursor && cursorHiOpen && iv.loOpen) {
+      points.push(cursor);
+    }
+    cursor = iv.hi;
+    cursorHiOpen = iv.hiOpen;
+  }
+  ranges.push({ lo: cursor, loOpen: !cursorHiOpen, hi: Infinity, hiOpen: true });
+  return { ranges: ranges.filter(iv => iv.lo < iv.hi), points };
+}
+
+function isInMerged(merged, x) {
+  return merged.some(iv =>
+    (iv.lo === -Infinity || (iv.loOpen ? x > iv.lo : x >= iv.lo)) &&
+    (iv.hi === Infinity  || (iv.hiOpen ? x < iv.hi : x <= iv.hi))
+  );
+}
+
+// Domain field: x!=a / x<>a / x≠a directly names an excluded point.
+// Any other clause (x>a, x<a, a<x<b) describes the DOMAIN itself (the part given is
+// where f is defined) — so the excluded region is its complement. Clauses combine with
+// "or"/"ou" (union) and "and"/"et"/"," (intersection, comma is a shorthand for "and").
+function parseDomainField(text) {
+  const s = normalizeIntervalInput(text).trim();
+  if (!s) return null;
+  const orParts = s.split(/\s*\bor\b\s*/i).map(p => p.trim()).filter(Boolean);
+  const allowedPieces = [];
+  for (const orPart of orParts) {
+    const andTokens = orPart.split(/\s*(?:\band\b|,)\s*/i).map(p => p.trim()).filter(Boolean);
+    const pointVals = [];
+    const rangeTokens = [];
+    for (const tok of andTokens) {
+      const t = tok.replace(/\s+/g, '');
+      let m = t.match(RE_X_NE_NUM);
+      if (m) { pointVals.push(parseNumberLiteral(m[2])); continue; }
+      m = t.match(RE_NUM_NE_X);
+      if (m) { pointVals.push(parseNumberLiteral(m[1])); continue; }
+      rangeTokens.push(tok);
+    }
+    const baseRange = rangeTokens.length
+      ? parseAndGroup(rangeTokens.join(' and '))
+      : { lo: -Infinity, loOpen: true, hi: Infinity, hiOpen: true };
+    const pieces = pointVals.length ? subtractExclusions([baseRange], [], pointVals) : [baseRange];
+    allowedPieces.push(...pieces);
+  }
+  const { ranges, points } = complementIntervals(mergeIntervals(allowedPieces));
+  return { points, ranges };
+}
+
+// Punch excluded ranges/points out of the "true" interval set (domain wins over the condition).
+function subtractExclusions(mergedTrue, mergedExcludedRanges, excludedPoints) {
+  let result = mergedTrue.map(iv => ({ ...iv }));
+  for (const ex of mergedExcludedRanges) {
+    const next = [];
+    for (const iv of result) {
+      if (ex.hi <= iv.lo || ex.lo >= iv.hi) { next.push(iv); continue; }
+      if (ex.lo > iv.lo) next.push({ lo: iv.lo, loOpen: iv.loOpen, hi: ex.lo, hiOpen: !ex.loOpen });
+      if (ex.hi < iv.hi) next.push({ lo: ex.hi, loOpen: !ex.hiOpen, hi: iv.hi, hiOpen: iv.hiOpen });
+    }
+    result = next.filter(iv => iv.lo < iv.hi);
+  }
+  for (const p of excludedPoints) {
+    const next = [];
+    for (const iv of result) {
+      const inside = p > iv.lo && p < iv.hi || (p === iv.lo && !iv.loOpen) || (p === iv.hi && !iv.hiOpen);
+      if (!inside) { next.push(iv); continue; }
+      if (p > iv.lo) next.push({ lo: iv.lo, loOpen: iv.loOpen, hi: p, hiOpen: true });
+      if (p < iv.hi) next.push({ lo: p, loOpen: true, hi: iv.hi, hiOpen: iv.hiOpen });
+    }
+    result = next.filter(iv => iv.lo < iv.hi);
+  }
+  return result;
+}
+
+const ZONE_END_W = 90, ZONE_GAP_SCALE = 62, ZONE_DRAG_MIN = 30;
+const MIN_LEFT_SHIFT = -200;
+let labelGutterW = 190;
+let lastZoneWidths = [];
+
+function valEq(a, b) {
+  if (a === -Infinity || a === Infinity || b === -Infinity || b === Infinity) return a === b;
+  return Math.abs(a - b) < 1e-9;
+}
+
+let zoneOverrides = [];
+let leftMarginExtra = 0;
+function getZoneOverride(lo, hi) {
+  return zoneOverrides.find(o => valEq(o.lo, lo) && valEq(o.hi, hi));
+}
+function setZoneOverride(lo, hi, width) {
+  const existing = getZoneOverride(lo, hi);
+  if (existing) existing.width = width;
+  else zoneOverrides.push({ lo, hi, width });
+}
+function autoZoneWidth(lo, hi) {
+  if (lo === -Infinity && hi === Infinity) return 500;
+  if (lo === -Infinity || hi === Infinity) return ZONE_END_W;
+  return Math.max(ZONE_DRAG_MIN, ZONE_GAP_SCALE * (hi - lo));
+}
+function effectiveZoneWidth(lo, hi) {
+  const override = getZoneOverride(lo, hi);
+  return override ? override.width : autoZoneWidth(lo, hi);
+}
+function computeZoneWidths(xs, targetTotal) {
+  const boundaries = [-Infinity, ...xs, Infinity];
+  const zones = [];
+  for (let i = 0; i < boundaries.length - 1; i++) {
+    const lo = boundaries[i], hi = boundaries[i + 1];
+    zones.push({ natural: autoZoneWidth(lo, hi), override: getZoneOverride(lo, hi) });
+  }
+  const widths = zones.map(z => z.override ? z.override.width : z.natural);
+  if (!targetTotal) return widths;
+  let room = targetTotal - zones.reduce((s, z) => s + (z.override ? z.override.width : 0), 0);
+  let idxs = zones.map((z, i) => z.override ? -1 : i).filter(i => i >= 0);
+  while (idxs.length) {
+    const k = room / idxs.reduce((s, i) => s + zones[i].natural, 0);
+    const clamped = idxs.filter(i => zones[i].natural * k < ZONE_DRAG_MIN);
+    if (!clamped.length) {
+      idxs.forEach(i => widths[i] = zones[i].natural * k);
+      break;
+    }
+    clamped.forEach(i => { widths[i] = ZONE_DRAG_MIN; room -= ZONE_DRAG_MIN; });
+    idxs = idxs.filter(i => !clamped.includes(i));
+  }
+  return widths;
+}
+
+function buildSegments(xs, finalMerged, mergedExcludedRanges) {
+  const n = xs.length;
+  const segments = [];
+  for (let i = 0; i <= n; i++) {
+    const mid = n === 0 ? 0 : (i === 0 ? xs[0] - 1 : (i === n ? xs[n - 1] + 1 : (xs[i - 1] + xs[i]) / 2));
+    const isExcluded = isInMerged(mergedExcludedRanges, mid);
+    segments.push({ isExcluded, isTrue: isExcluded ? false : isInMerged(finalMerged, mid) });
+  }
+  return segments;
+}
+
+/* =========================================================
+   SVG DIAGRAM RENDERER
+   ========================================================= */
+const NS = 'http://www.w3.org/2000/svg';
+function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+const PLAIN_ROW_COLORS = ['#2176ff', '#2dc653', '#f4a020', '#7b2fff', '#888888'];
+const COLOR_PALETTE = [
+  '#000000', '#ffffff', '#888888', '#c0c0c0',
+  '#ff0000', '#00cc44', '#0000ff', '#00ffff',
+  '#ff6600', '#e63946', '#2dc653', '#2176ff',
+  '#f7d716', '#00b4d8', '#7b2fff', '#f72585',
+  '#ff85a1', '#80e8b0', '#f7c97e', '#8b4513',
+  '#36454f', '#008080', '#4b0082', '#fffdd0',
+  '#f4a020',
+];
+
+function katexHTML(latex) {
+  try {
+    if (typeof katex !== 'undefined') return katex.renderToString(latex, { throwOnError: false, output: 'mathml' });
+  } catch (e) {}
+  return esc(latex);
+}
+
+function foreignLabel(x, midY, width, latex, color, fontPx, align, cls) {
+  const h = fontPx + 14;
+  const content = cls ? `<span class="${cls}">${katexHTML(latex)}</span>` : katexHTML(latex);
+  return `<foreignObject x="${x}" y="${midY - h / 2}" width="${Math.max(10, width)}" height="${h}" style="overflow:visible;">
+    <div xmlns="http://www.w3.org/1999/xhtml" style="display:flex;align-items:center;justify-content:${align};height:100%;font-family:'Cambria Math','Cambria',serif;font-size:${fontPx}px;color:${color};line-height:1.1;white-space:nowrap;">${content}</div>
+  </foreignObject>`;
+}
+
+function rowLabelWithSwatch(x, midY, width, latex, textColor, fontPx, swatchColor, rowId) {
+  const h = fontPx + 14;
+  return `<foreignObject x="${x}" y="${midY - h / 2}" width="${Math.max(10, width)}" height="${h}" style="overflow:visible;">
+    <div xmlns="http://www.w3.org/1999/xhtml" style="display:flex;align-items:center;justify-content:flex-end;height:100%;gap:6px;font-family:'Cambria Math','Cambria',serif;font-size:${fontPx}px;color:${textColor};line-height:1.1;white-space:nowrap;">
+      <span class="gutter-label" data-extra="18">${katexHTML(latex)}</span>
+      <span class="row-swatch" data-row-id="${esc(rowId)}" style="display:inline-block;width:12px;height:12px;border-radius:2px;background:${swatchColor};border:1px solid rgba(0,0,0,0.25);cursor:pointer;flex:0 0 auto;"></span>
+    </div>
+  </foreignObject>`;
+}
+
+function arrowHeadPath(x1, y1, x2, y2, size) {
+  const angle = Math.atan2(y2 - y1, x2 - x1);
+  const spread = Math.PI / 7;
+  const a1 = angle + Math.PI - spread;
+  const a2 = angle + Math.PI + spread;
+  const p1x = x2 + size * Math.cos(a1), p1y = y2 + size * Math.sin(a1);
+  const p2x = x2 + size * Math.cos(a2), p2y = y2 + size * Math.sin(a2);
+  return `M${p1x.toFixed(1)},${p1y.toFixed(1)} L${x2},${y2} L${p2x.toFixed(1)},${p2y.toFixed(1)}`;
+}
+
+function buildDiagramSVG(xs, rows, opts, mergedExcludedRanges, excludedPoints) {
+  const nBreak = xs.length;
+  const LABEL_W_BASE = labelGutterW, ARROW_PAD = 34;
+  const bpOrigin = LABEL_W_BASE + ARROW_PAD;
+  const leftShift = Math.min(Math.max(MIN_LEFT_SHIFT, leftMarginExtra), LABEL_W_BASE - 40);
+  const plotOrigin = bpOrigin - leftShift;
+  const LABEL_W = LABEL_W_BASE - leftShift;
+
+  const availW = (boardEl.clientWidth || 0) - 12;
+  const targetZones = availW > 200 ? availW - bpOrigin - ARROW_PAD - 12 : 0;
+  const zoneWidths = computeZoneWidths(xs, targetZones > ZONE_DRAG_MIN ? targetZones : 0);
+  lastZoneWidths = zoneWidths;
+  const cumWidths = [];
+  { let acc = 0; for (const w of zoneWidths) { acc += w; cumWidths.push(acc); } }
+
+  const bpX = (j) => bpOrigin + cumWidths[j];
+  const zoneLeft = (i) => (i === 0 ? plotOrigin : bpOrigin + cumWidths[i - 1]);
+  const zoneRight = (i) => bpOrigin + cumWidths[i];
+  const plotRight = zoneRight(nBreak) + ARROW_PAD;
+  const totalWidth = plotRight + 12;
+
+  function pixelForValue(v) {
+    if (v === -Infinity) return plotOrigin - ARROW_PAD;
+    if (v === Infinity) return plotRight;
+    const idx = xs.indexOf(v);
+    return idx >= 0 ? bpX(idx) : plotOrigin;
+  }
+  function isDomainRelated(x) {
+    if (excludedPoints.some(p => Math.abs(p - x) < 1e-9)) return true;
+    return mergedExcludedRanges.some(r => (isFinite(r.lo) && Math.abs(r.lo - x) < 1e-9) || (isFinite(r.hi) && Math.abs(r.hi - x) < 1e-9));
+  }
+  function isExcludedAt(x) {
+    return excludedPoints.some(p => Math.abs(p - x) < 1e-9) || isInMerged(mergedExcludedRanges, x);
+  }
+
+  const plain = !!opts.plain;
+  const axisColor = plain ? '#1e2622' : '#c9d6c9';
+  const tickColor = plain ? '#1e2622' : '#f4f1e6';
+  const guideColor = plain ? '#1e2622' : '#f4f1e6';
+  const guideOpacity = plain ? 0.12 : 0.16;
+  const lineColorFor = (ri, row) => plain ? (row.color || PLAIN_ROW_COLORS[ri % PLAIN_ROW_COLORS.length]) : '#f4f1e6';
+  const finalColor = plain ? '#000000' : '#f0c453';
+  const monotonyColor = plain ? '#000000' : '#7fb2c9';
+  const convexityColor = plain ? '#000000' : '#e2b13f';
+  const domainRed = '#e2574c';
+
+  const hasFracTick = !plain && xs.some(x0 => texifyLabel(fmtAxisLabel(x0)).includes('\\frac'));
+  const AXIS_Y = hasFracTick ? 46 : 30;   // stacked fractions above the axis need more headroom
+  const rowH = 38;
+  let y = AXIS_Y + 24;
+  const rowY = rows.map(() => { const ry = y; y += rowH; return ry; });
+  const dividerY = y + 5;
+  y += 20;
+  const finalY = y;
+  y += (opts.showArrows || opts.showArches) ? 28 : 6;
+  let arrowsY = null, archesY = null;
+  if (opts.showArrows) { arrowsY = y + 7; y += 29; }
+  if (opts.showArches) { archesY = y + 7; y += 29; }
+  const totalHeight = y + 6;
+  const plotTop = AXIS_Y - 12;
+  const plotBottom = totalHeight - 6;
+
+  const svg = [];
+  svg.push(`<svg viewBox="0 0 ${totalWidth} ${totalHeight}" width="${totalWidth}" height="${totalHeight}" xmlns="${NS}">`);
+  svg.push(`<defs>
+    <pattern id="hatch" width="9" height="9" patternTransform="rotate(45)" patternUnits="userSpaceOnUse">
+      <line x1="0" y1="0" x2="0" y2="9" stroke="${domainRed}" stroke-width="2.4" opacity="0.55"/>
+    </pattern>
+    <marker id="arrowHead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="${axisColor}"/>
+    </marker>
+  </defs>`);
+
+  // domain exclusions — drawn first, behind everything else, spanning the full height
+  mergedExcludedRanges.forEach(r => {
+    const x1 = pixelForValue(r.lo), x2 = pixelForValue(r.hi);
+    svg.push(`<rect x="${x1}" y="${plotTop}" width="${x2-x1}" height="${plotBottom-plotTop}" fill="url(#hatch)"/>`);
+  });
+  excludedPoints.forEach(p => {
+    const x = pixelForValue(p);
+    svg.push(`<line x1="${x}" y1="${plotTop}" x2="${x}" y2="${plotBottom}" stroke="${domainRed}" stroke-width="2" stroke-dasharray="6,5" opacity="0.9"/>`);
+  });
+
+  xs.forEach((x0, j) => {
+    const x = bpX(j);
+    svg.push(`<line x1="${x}" y1="${plotTop}" x2="${x}" y2="${plotBottom}" stroke="${guideColor}" stroke-width="1" opacity="${guideOpacity}"/>`);
+  });
+
+  svg.push(`<line x1="${plotOrigin-24}" y1="${AXIS_Y}" x2="${plotRight-6}" y2="${AXIS_Y}" stroke="${axisColor}" stroke-width="2" marker-end="url(#arrowHead)" marker-start="url(#arrowHead)"/>`);
+  if (plain) {
+    svg.push(foreignLabel(plotOrigin - 24, AXIS_Y - 14, 50, '-\\infty', axisColor, 11, 'flex-start'));
+    svg.push(foreignLabel(plotRight - 64, AXIS_Y - 14, 50, '+\\infty', axisColor, 11, 'flex-end'));
+  } else {
+    svg.push(`<text x="${plotOrigin-24}" y="${AXIS_Y-14}" font-size="14" fill="${axisColor}" font-family="'Kalam',cursive">-∞</text>`);
+    svg.push(`<text x="${plotRight-14}" y="${AXIS_Y-14}" font-size="14" fill="${axisColor}" text-anchor="end" font-family="'Kalam',cursive">+∞</text>`);
+  }
+  xs.forEach((x0, j) => {
+    const x = bpX(j);
+    const related = isDomainRelated(x0);
+    const color = related ? domainRed : tickColor;
+    svg.push(`<line x1="${x}" y1="${AXIS_Y-6}" x2="${x}" y2="${AXIS_Y+6}" stroke="${tickColor}" stroke-width="2"/>`);
+    if (plain) svg.push(foreignLabel(x - 30, AXIS_Y - 12, 60, texifyLabel(fmtAxisLabel(x0)), color, 12, 'center'));
+    else {
+      const tex = texifyLabel(fmtAxisLabel(x0)), isFrac = tex.includes('\\frac');   // stacked fractions need to sit higher, clear of the tick
+      svg.push(foreignLabel(x - 40, AXIS_Y - (isFrac ? 25 : 16), 80, tex, color, isFrac ? 15 : 17, 'center'));
+    }
+  });
+
+  function rowHasDotAt(row, x0) {
+    if (!opts.showDots) return false;
+    if (isExcludedAt(x0)) return false;
+    const isZero = row.zeros.some(z => Math.abs(z - x0) < 1e-9);
+    const isOwn = row.ownBreakpoints.some(b => Math.abs(b - x0) < 1e-9);
+    return isZero || isOwn;
+  }
+
+  rows.forEach((row, ri) => {
+    const ry = rowY[ri];
+    const rowColor = lineColorFor(ri, row);
+    if (plain) {
+      svg.push(rowLabelWithSwatch(14, ry, LABEL_W - 6 - 14, row.label || '\\text{—}', '#1e2622', 12, rowColor, row.id));
+    } else {
+      svg.push(foreignLabel(8, ry, LABEL_W - 14, row.label || '\\text{—}', '#f4f1e6', 17, 'flex-end', 'gutter-label'));
+    }
+    row.segments.forEach((seg, i) => {
+      if (seg.isExcluded) return;
+      const leftDot = i > 0 && rowHasDotAt(row, xs[i - 1]);
+      const rightDot = i < xs.length && rowHasDotAt(row, xs[i]);
+      const x1 = zoneLeft(i) + (leftDot ? 4 : 0), x2 = zoneRight(i) - (rightDot ? 4 : 0);
+      svg.push(`<line x1="${x1}" y1="${ry}" x2="${x2}" y2="${ry}" stroke="${rowColor}" stroke-width="2.5" ${seg.isTrue ? '' : 'stroke-dasharray="9,7"'}/>`);
+    });
+    xs.forEach((x0, j) => {
+      if (!rowHasDotAt(row, x0)) return;
+      const x = bpX(j);
+      const closed = !!row.dots[labelKey(x0)];   // always open on creation; click toggles
+      const openFill = plain ? '#ffffff' : '#16281f';
+      const closedFill = plain ? rowColor : '#f0c453';
+      svg.push(`<circle cx="${x}" cy="${ry}" r="5" fill="${closed ? closedFill : openFill}" stroke="${rowColor}" stroke-width="1.8"/>`);
+    });
+  });
+
+  // final combined row — product of all rows' signs (+ = even number of false rows, − = odd)
+  const combinedSegments = xs.length >= 0 ? rows[0].segments.map((_, i) => {
+    const isExcluded = rows[0].segments[i].isExcluded;
+    const falseCount = isExcluded ? 0 : rows.reduce((n, r) => n + (r.segments[i].isTrue ? 0 : 1), 0);
+    return { isExcluded, isTrue: isExcluded ? false : falseCount % 2 === 0 };
+  }) : [];
+
+  const fLabel = opts.showArrows ? 'f′(x)' : (opts.showArches ? 'f″(x)' : 'f(x)');
+  svg.push(`<line x1="8" y1="${dividerY}" x2="${plotRight-10}" y2="${dividerY}" stroke="${finalColor}" stroke-width="1.2" opacity="${plain ? 1 : 0.55}"/>`);
+  if (plain) svg.push(foreignLabel(8, finalY, LABEL_W - 14, `\\text{sign of }${fLabel}`, finalColor, 14, 'flex-end', 'gutter-label'));
+  else svg.push(`<text class="gutter-label" x="${LABEL_W-6}" y="${finalY+6}" text-anchor="end" font-size="17" fill="${finalColor}" font-family="'Kalam',cursive">signe de ${fLabel}</text>`);
+  combinedSegments.forEach((seg, i) => {
+    if (seg.isExcluded) return;
+    const x1 = zoneLeft(i) + 4, x2 = zoneRight(i) - 4;
+    const cx = (x1 + x2) / 2;
+    const glyph = seg.isTrue ? '+' : '−';
+    if (plain) svg.push(foreignLabel(cx - 20, finalY, 40, glyph, finalColor, 20, 'center'));
+    else svg.push(`<text x="${cx}" y="${finalY+9}" text-anchor="middle" font-size="28" font-weight="700" fill="${finalColor}" font-family="'Kalam',cursive">${glyph}</text>`);
+  });
+
+  const combinedRow = { segments: combinedSegments };
+  if (opts.showArrows && combinedRow) {
+    if (plain) svg.push(foreignLabel(8, arrowsY, LABEL_W - 14, '\\text{monotonicity}', monotonyColor, 14, 'flex-end', 'gutter-label'));
+    else svg.push(`<text class="gutter-label" x="${LABEL_W-6}" y="${arrowsY+6}" text-anchor="end" font-size="17" fill="${monotonyColor}" font-family="'Kalam',cursive">monotonie</text>`);
+    combinedRow.segments.forEach((seg, i) => {
+      if (seg.isExcluded) return;
+      const cx = (zoneLeft(i) + zoneRight(i)) / 2;
+      const up = seg.isTrue;
+      const half = Math.max(6, Math.min(26, (zoneRight(i) - zoneLeft(i)) / 2 - 3));
+      const x1 = cx - half, x2 = cx + half;
+      const y1 = up ? arrowsY + 14 : arrowsY - 14;
+      const y2 = up ? arrowsY - 14 : arrowsY + 14;
+      svg.push(`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${monotonyColor}" stroke-width="2.5"/>`);
+      svg.push(`<path d="${arrowHeadPath(x1, y1, x2, y2, 9)}" fill="none" stroke="${monotonyColor}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>`);
+    });
+  }
+
+  if (opts.showArches && combinedRow) {
+    if (plain) svg.push(foreignLabel(8, archesY, LABEL_W - 14, '\\text{convexity}', convexityColor, 14, 'flex-end', 'gutter-label'));
+    else svg.push(`<text class="gutter-label" x="${LABEL_W-6}" y="${archesY+6}" text-anchor="end" font-size="17" fill="${convexityColor}" font-family="'Kalam',cursive">convexité</text>`);
+    combinedRow.segments.forEach((seg, i) => {
+      if (seg.isExcluded) return;
+      const cx = (zoneLeft(i) + zoneRight(i)) / 2;
+      const convex = seg.isTrue;
+      const w = Math.max(6, Math.min(34, (zoneRight(i) - zoneLeft(i)) / 2 - 3)), h = 20;
+      const d = convex
+        ? `M${cx-w},${archesY-h/3} Q${cx},${archesY+h} ${cx+w},${archesY-h/3}`
+        : `M${cx-w},${archesY+h/3} Q${cx},${archesY-h} ${cx+w},${archesY+h/3}`;
+      svg.push(`<path d="${d}" fill="none" stroke="${convexityColor}" stroke-width="2.5" stroke-linecap="round"/>`);
+    });
+  }
+
+  svg.push(`<rect class="drag-handle" data-drag-type="end-left" x="${plotOrigin-24-14}" y="${plotTop}" width="28" height="${plotBottom-plotTop}" fill="transparent" pointer-events="all" style="cursor:ew-resize;"/>`);
+  svg.push(`<rect class="drag-handle" data-drag-type="end-right" x="${plotRight-14-14}" y="${plotTop}" width="28" height="${plotBottom-plotTop}" fill="transparent" pointer-events="all" style="cursor:ew-resize;"/>`);
+  xs.forEach((x0, j) => {
+    const x = bpX(j);
+    svg.push(`<rect class="drag-handle" data-drag-type="inner" data-drag-index="${j}" x="${x-9}" y="${plotTop}" width="18" height="${plotBottom-plotTop}" fill="transparent" pointer-events="all" style="cursor:ew-resize;"/>`);
+  });
+
+  // clickable dot hit-areas (on top of the drag handles): click toggles empty <-> full
+  rows.forEach((row, ri) => {
+    xs.forEach((x0, j) => {
+      if (!rowHasDotAt(row, x0)) return;
+      svg.push(`<circle class="dot-hit" data-row-id="${esc(row.id)}" data-x="${labelKey(x0)}" cx="${bpX(j)}" cy="${rowY[ri]}" r="9" fill="transparent" pointer-events="all" style="cursor:pointer;"/>`);
+    });
+  });
+
+  svg.push('</svg>');
+  return svg.join('');
+}
+
+/* =========================================================
+   UI WIRING
+   ========================================================= */
+const domainInput = document.getElementById('domainInput');
+const confirmBtn = document.getElementById('confirmBtn');
+const errorBox = document.getElementById('errorBox');
+const signRowsEl = document.getElementById('signRowsEl');
+const diagramContainer = document.getElementById('diagramContainer');
+const boardEl = document.getElementById('board');
+const boardFrameEl = boardEl.closest('.board-frame');
+const optDots = document.getElementById('optDots');
+const optArrows = document.getElementById('optArrows');
+const optArches = document.getElementById('optArches');
+const optPlain = document.getElementById('optPlain');
+
+function showError(msg) {
+  errorBox.style.display = 'block';
+  errorBox.textContent = msg;
+}
+function hideError() { errorBox.style.display = 'none'; }
+
+function getOpts() {
+  return { showDots: optDots.checked, showArrows: optArrows.checked, showArches: optArches.checked, plain: optPlain.checked };
+}
+
+let lastScheme = null;
+let lastXs = [];
+
+function measureGutterNeeded() {
+  let max = 0;
+  diagramContainer.querySelectorAll('.gutter-label').forEach(el => {
+    const extra = parseFloat(el.getAttribute('data-extra')) || 0;
+    const w = (typeof el.getComputedTextLength === 'function' ? el.getComputedTextLength() : el.offsetWidth) + extra;
+    if (w > max) max = w;
+  });
+  return max ? Math.max(70, Math.ceil(max) + 14) : 0;
+}
+
+function render(rowsData, excludedRangesRaw, excludedPoints) {
+  excludedRangesRaw = excludedRangesRaw || [];
+  excludedPoints = excludedPoints || [];
+  if (rowsData.length === 0) { showError('Ajoute au moins une ligne de signe'); return; }
+  try {
+    const opts = getOpts();
+    boardEl.classList.toggle('plain-mode', opts.plain);
+    boardFrameEl.classList.toggle('plain-mode', opts.plain);
+    const mergedExcluded = mergeIntervals(excludedRangesRaw);
+
+    const rows = rowsData.map(rd => {
+      const mergedTrue = mergeIntervals(rd.rawIntervals);
+      const finalMerged = subtractExclusions(mergedTrue, mergedExcluded, excludedPoints);
+      const ownBreakpoints = [];
+      mergedTrue.forEach(iv => { if (isFinite(iv.lo)) ownBreakpoints.push(iv.lo); if (isFinite(iv.hi)) ownBreakpoints.push(iv.hi); });
+      return { id: rd.id, color: rd.color, dots: rd.dots || {}, label: rd.label, finalMerged, zeros: rd.zeros, ownBreakpoints };
+    });
+
+    const xsSet = new Set();
+    rowsData.forEach(rd => {
+      mergeIntervals(rd.rawIntervals).forEach(iv => { if (isFinite(iv.lo)) xsSet.add(iv.lo); if (isFinite(iv.hi)) xsSet.add(iv.hi); });
+      rd.zeros.forEach(z => xsSet.add(z));
+    });
+    mergedExcluded.forEach(iv => { if (isFinite(iv.lo)) xsSet.add(iv.lo); if (isFinite(iv.hi)) xsSet.add(iv.hi); });
+    excludedPoints.forEach(p => xsSet.add(p));
+    const xs = [...xsSet].sort((a, b) => a - b);
+    lastXs = xs;
+
+    const rowsWithSegments = rows.map(r => ({
+      id: r.id,
+      color: r.color,
+      label: r.label,
+      finalMerged: r.finalMerged,
+      zeros: r.zeros,
+      dots: r.dots,
+      ownBreakpoints: r.ownBreakpoints,
+      segments: buildSegments(xs, r.finalMerged, mergedExcluded),
+    }));
+
+    diagramContainer.innerHTML = buildDiagramSVG(xs, rowsWithSegments, opts, mergedExcluded, excludedPoints);
+    const needed = measureGutterNeeded();
+    if (needed && Math.abs(needed - labelGutterW) > 1.5) {
+      labelGutterW = needed;
+      diagramContainer.innerHTML = buildDiagramSVG(xs, rowsWithSegments, opts, mergedExcluded, excludedPoints);
+    }
+
+    hideError();
+    lastScheme = { rowsData, excludedRangesRaw, excludedPoints };
+    saveState();
+  } catch (e) {
+    showError('Erreur d\'affichage : ' + e.message);
+  }
+}
+
+function runConfirm() {
+  try {
+    valueLabels.clear();
+    const domainTxt = latexToPlain(domainInput.value, 'domain');
+    const domainParsed = domainTxt.trim() ? parseDomainField(domainTxt) : null;
+    const excludedPoints = domainParsed ? domainParsed.points : [];
+    const excludedRangesRaw = domainParsed ? domainParsed.ranges : [];
+
+    const rowsData = signRows
+      .filter(r => r.label.trim() !== '' || r.value.trim() !== '' || r.zeros.trim() !== '')
+      .map(r => {
+        const { rawIntervals, punctures } = parseSignCondition(latexToPlain(r.value, 'cond'));
+        const explicitZeros = parseZerosField(latexToPlain(r.zeros, 'zeros'));
+        const zeros = (explicitZeros && explicitZeros.length) ? explicitZeros : leftDerivedZeros(rawIntervals, punctures);
+        return { id: r.id, color: r.color, dots: r.dots, label: r.label.trim() || r.value.trim() || '\\text{—}', rawIntervals, zeros };
+      });
+
+    hideError();
+    boardEl.classList.toggle('plain-mode', optPlain.checked);
+    boardFrameEl.classList.toggle('plain-mode', optPlain.checked);
+    if (rowsData.length === 0) {
+      diagramContainer.innerHTML = '';
+      lastScheme = null;
+      return;
+    }
+    render(rowsData, excludedRangesRaw, excludedPoints);
+  } catch (e) {
+    showError(e.message);
+  }
+}
+confirmBtn.onclick = runConfirm;
+
+function rerenderLast() {
+  if (lastScheme) render(lastScheme.rowsData, lastScheme.excludedRangesRaw, lastScheme.excludedPoints);
+}
+optDots.onchange = rerenderLast;
+optArrows.onchange = () => { if (optArrows.checked) optArches.checked = false; rerenderLast(); };
+optArches.onchange = () => { if (optArches.checked) optArrows.checked = false; rerenderLast(); };
+function applyLanguage() {
+  const en = optPlain.checked;
+  const domainLabel = document.querySelector('.domain-inline-label');
+  if (domainLabel) domainLabel.textContent = en ? 'Domain:' : 'Domaine :';
+  confirmBtn.textContent = en ? 'Confirm' : 'Confirmer';
+  importBtn.textContent = 'Import';
+  openFileBtn.title = en ? 'Open file' : 'Ouvrir un fichier';
+  saveFileBtn.title = en ? 'Save to file' : 'Enregistrer dans un fichier';
+  for (const b of [openFileBtn, saveFileBtn]) b.setAttribute('aria-label', b.title);
+  resetZonesBtn.textContent = en ? 'Reset intervals' : 'Réinitialiser les intervalles';
+  renderSignRows();
+}
+optPlain.onchange = () => { applyLanguage(); rerenderLast(); };
+window.addEventListener('resize', rerenderLast);
+document.fonts?.ready?.then(() => rerenderLast());
+
+/* ---- axis drag handles (resize the space between/around breakpoints) ---- */
+let axisDragState = null;
+let axisRerenderScheduled = false;
+function scheduleAxisRerender() {
+  if (axisRerenderScheduled) return;
+  axisRerenderScheduled = true;
+  requestAnimationFrame(() => { axisRerenderScheduled = false; rerenderLast(); });
+}
+diagramContainer.addEventListener('mousedown', (e) => {
+  const handle = e.target.closest('.drag-handle');
+  if (!handle) return;
+  e.preventDefault();
+  const type = handle.dataset.dragType;
+  axisDragState = { type, startX: e.clientX };
+  if (type === 'inner') {
+    const idx = parseInt(handle.dataset.dragIndex, 10);
+    const loVal = idx === 0 ? -Infinity : lastXs[idx - 1];
+    const midVal = lastXs[idx];
+    const hiVal = idx === lastXs.length - 1 ? Infinity : lastXs[idx + 1];
+    Object.assign(axisDragState, {
+      loVal, midVal, hiVal,
+      beforeWidth: lastZoneWidths[idx] ?? effectiveZoneWidth(loVal, midVal),
+      afterWidth: lastZoneWidths[idx + 1] ?? effectiveZoneWidth(midVal, hiVal),
+    });
+  } else if (type === 'end-left') {
+    axisDragState.startMargin = leftMarginExtra;
+  } else if (type === 'end-right') {
+    const loVal = lastXs[lastXs.length - 1] ?? -Infinity;
+    axisDragState.loVal = loVal;
+    axisDragState.width = lastZoneWidths[lastZoneWidths.length - 1] ?? effectiveZoneWidth(loVal, Infinity);
+  }
+});
+window.addEventListener('mousemove', (e) => {
+  if (!axisDragState) return;
+  const delta = e.clientX - axisDragState.startX;
+  if (axisDragState.type === 'inner') {
+    const eff = Math.min(Math.max(delta, ZONE_DRAG_MIN - axisDragState.beforeWidth), axisDragState.afterWidth - ZONE_DRAG_MIN);
+    setZoneOverride(axisDragState.loVal, axisDragState.midVal, axisDragState.beforeWidth + eff);
+    setZoneOverride(axisDragState.midVal, axisDragState.hiVal, axisDragState.afterWidth - eff);
+  } else if (axisDragState.type === 'end-left') {
+    leftMarginExtra = Math.min(labelGutterW - 40, Math.max(MIN_LEFT_SHIFT, axisDragState.startMargin - delta));
+  } else if (axisDragState.type === 'end-right') {
+    const eff = Math.max(delta, ZONE_DRAG_MIN - axisDragState.width);
+    setZoneOverride(axisDragState.loVal, Infinity, axisDragState.width + eff);
+  }
+  scheduleAxisRerender();
+});
+window.addEventListener('mouseup', () => {
+  if (axisDragState) { axisDragState = null; saveState(); }
+});
+
+/* ---- click a dot: empty <-> full ---- */
+diagramContainer.addEventListener('click', (e) => {
+  const hit = e.target.closest?.('.dot-hit');
+  if (!hit) return;
+  const row = signRows.find(r => r.id === hit.getAttribute('data-row-id'));
+  if (!row) return;
+  const key = hit.getAttribute('data-x');
+  if (row.dots[key]) delete row.dots[key]; else row.dots[key] = true;
+  rerenderLast();
+});
+
+/* ---- per-row color picker (plain mode swatches) ---- */
+let activeColorRowId = null;
+const colorPopoverEl = document.createElement('div');
+colorPopoverEl.className = 'row-color-popover';
+COLOR_PALETTE.forEach(c => {
+  const sw = document.createElement('div');
+  sw.className = 'row-color-swatch';
+  sw.style.background = c;
+  sw.addEventListener('mousedown', (e) => {
+    e.preventDefault();
+    const row = signRows.find(r => r.id === activeColorRowId);
+    if (row) row.color = c;
+    colorPopoverEl.classList.remove('open');
+    runConfirm();
+  });
+  colorPopoverEl.appendChild(sw);
+});
+document.body.appendChild(colorPopoverEl);
+
+function openColorPopover(rowId, clientX, clientY) {
+  activeColorRowId = rowId;
+  colorPopoverEl.style.left = Math.min(clientX, window.innerWidth - 140) + 'px';
+  colorPopoverEl.style.top = clientY + 'px';
+  colorPopoverEl.classList.add('open');
+}
+diagramContainer.addEventListener('click', (e) => {
+  const rect = e.target.closest('.row-swatch');
+  if (!rect) return;
+  openColorPopover(rect.getAttribute('data-row-id'), e.clientX, e.clientY);
+});
+document.addEventListener('mousedown', (e) => {
+  if (colorPopoverEl.classList.contains('open') && !colorPopoverEl.contains(e.target) && !e.target.closest('.row-swatch')) {
+    colorPopoverEl.classList.remove('open');
+  }
+});
+
+/* ---- sign-line rows ---- */
+let signRows = [];
+let signRowId = 0;
+
+function addSignRow(label, value, zeros, color, dots) {
+  const id = 's' + (signRowId++);
+  signRows.push({ id, label: label ?? '', value: value ?? '', zeros: zeros ?? '', color: color ?? null, dots: { ...(dots || {}) } });
+  renderSignRows();
+}
+
+/* ---- MathLive fields ---- */
+const openFileBtn = document.getElementById('openFileBtn'), saveFileBtn = document.getElementById('saveFileBtn');
+const WORK_KEY = 'signscheme:work', standsAlone = window.parent === window;
+let ownWorkReady = false;
+const mlReady = customElements.whenDefined('math-field');
+
+function cfgMF(mf) {
+  mf.mathVirtualKeyboardPolicy = 'manual';
+  mf.defaultMode = 'math';
+  mf.smartSuperscript = false;
+  // On EU keyboards '<' / '>' is the physical key [IntlBackslash], which MathLive binds to "switch to LaTeX mode": drop that binding.
+  try { mf.keybindings = mf.keybindings.filter(k => !(k.key === '[IntlBackslash]' && k.command?.[0] === 'switchMode')); } catch (err) {}
+  mf.inlineShortcuts = { ...mf.inlineShortcuts, RR: '\\mathbb{R}', '<=': '\\leqslant', '>=': '\\geqslant' };   // RR -> blackboard R
+  if (mf._cfgDone) return;
+  mf._cfgDone = true;
+  mf.addEventListener('keydown', (e) => {
+    if (e.key === '\\' && mf.mode !== 'latex' && !e.ctrlKey && !e.metaKey) {   // backslash -> LaTeX mode
+      e.preventDefault(); e.stopPropagation();
+      mf.executeCommand(['switchMode', 'latex']);
+      mf.executeCommand(['typedText', '\\']);
+    } else if (e.key === '"') {                       // " toggles text mode
+      e.preventDefault(); e.stopPropagation();
+      mf.mode = mf.mode === 'text' ? 'math' : 'text';
+    } else if (e.key === ' ') {                // space: visible gap in math mode
+      e.preventDefault(); e.stopPropagation();
+      if (mf.mode === 'latex') {
+        const sink = mf.shadowRoot?.activeElement || mf;
+        sink.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true, composed: true, cancelable: true }));
+      } else if (mf.mode === 'text') mf.executeCommand(['typedText', ' ']);
+      else mf.insert('\\;');
+    } else if (e.key === 'Enter' && mf.mode !== 'latex') {
+      e.preventDefault(); e.stopPropagation();
+      runConfirm();
+    }
+  }, true);
+}
+
+function makeMF(cls, placeholder, value, onChange) {
+  const mf = document.createElement('math-field');
+  mf.className = cls;
+  mf.setAttribute('placeholder', placeholder);
+  mlReady.then(() => {
+    if (!mf.isConnected) return;   // row was re-rendered before MathLive was ready
+    cfgMF(mf);
+    mf.value = value || '';
+    mf.addEventListener('input', () => onChange(mf.value));
+  });
+  return mf;
+}
+
+function renderSignRows() {
+  signRowsEl.innerHTML = '';
+  signRows.forEach((row, i) => {
+    const el = document.createElement('div');
+    el.className = 'sign-row';
+
+    const num = document.createElement('span');
+    num.className = 'sign-row-num';
+    num.textContent = optPlain.checked ? `Factor ${i + 1}:` : `Facteur ${i + 1} :`;
+
+    const labelInput = makeMF('sign-label-input', '\\text{expression}', row.label, v => row.label = v);
+    const condInput  = makeMF('sign-cond-input',  '\\text{positive for}', row.value, v => row.value = v);
+    const zerosInput = makeMF('sign-zeros-input', '\\text{zeros}', row.zeros, v => row.zeros = v);
+
+    const rmBtn = document.createElement('button');
+    rmBtn.className = 'btn-danger icon-btn'; rmBtn.textContent = '✕'; rmBtn.type = 'button';
+    rmBtn.onclick = () => { signRows = signRows.filter(r => r.id !== row.id); renderSignRows(); };
+
+    el.appendChild(num); el.appendChild(labelInput); el.appendChild(condInput); el.appendChild(zerosInput); el.appendChild(rmBtn);
+
+    if (i === signRows.length - 1) {
+      const addBtn = document.createElement('button');
+      addBtn.className = 'btn-secondary icon-btn'; addBtn.textContent = '+'; addBtn.type = 'button';
+      addBtn.onclick = () => addSignRow('', '', '');
+      el.appendChild(addBtn);
+    }
+
+    signRowsEl.appendChild(el);
+  });
+}
+
+const importBtn = document.getElementById('importBtn');
+
+const IMPORT_MARKER_RE = /\\(?:Longrightarrow|Leftrightarrow|Rightarrow|longrightarrow|rightarrow|implies|iff|to)(?![a-zA-Z])|⟹|⟺|⇒|⇔|<=>|=>|->|→/;
+
+function normalizeImportLine(line) {
+  return line
+    .replace(/\\geq?(?:slant)?(?![a-zA-Z])/g, '>=')
+    .replace(/\\leq?(?:slant)?(?![a-zA-Z])/g, '<=')
+    .replace(/\\neq?(?![a-zA-Z])/g, '!=')
+    .replace(/\\lt(?![a-zA-Z])/g, '<')
+    .replace(/\\gt(?![a-zA-Z])/g, '>')
+    .replace(/\\(?:lor|vee)(?![a-zA-Z])|∨/g, ' or ')
+    .replace(/\\(?:land|wedge)(?![a-zA-Z])|∧/g, ' and ')
+    .replace(/(?:\\forall(?![a-zA-Z])|∀)\s*x\s*(?:\\in|∈)[^]*$/, ' R ')
+    .replace(/(?:\\forall(?![a-zA-Z])|∀)\s*x(?![a-zA-Z0-9])/g, ' R ')
+    .replace(/\\sqrt\{([^{}]*)\}/g, 'sqrt($1)')
+    .replace(/\\[dt]?frac\{([^{}]*)\}\{([^{}]*)\}/g, '$1/$2')
+    .replace(/\^\{([^{}]*)\}/g, '^$1')
+    .replace(/\\pi(?![a-zA-Z])/g, 'pi')
+    .replace(/\\(?:left|right)(?![a-zA-Z])/g, '')
+    .replace(/\\(?:quad|qquad)(?![a-zA-Z])/g, ' ')
+    .replace(/\\[,;:!\s]/g, ' ')
+    .replace(/^\s*(?:[•*-]|\d+[.)])\s+/, '')
+    .trim();
+}
+
+function extractImportLines(rawText) {
+  let lines;
+  if (/<[a-z][\s\S]*>/i.test(rawText)) {
+    const body = new DOMParser().parseFromString(rawText, 'text/html').body;
+    lines = [];
+    let buf = '';
+    const flush = () => { if (buf.trim()) lines.push(buf); buf = ''; };
+    const walk = (node) => {
+      for (const child of node.childNodes) {
+        if (child.nodeType === Node.TEXT_NODE) { buf += child.textContent; continue; }
+        if (child.nodeType !== Node.ELEMENT_NODE) continue;
+        if (child.hasAttribute('data-latex')) { buf += child.getAttribute('data-latex'); continue; }
+        const tag = child.tagName;
+        if (tag === 'BR') { flush(); }
+        else if (tag === 'DIV' || tag === 'P' || tag === 'LI') { flush(); walk(child); flush(); }
+        else walk(child);
+      }
+    };
+    walk(body);
+    flush();
+  } else {
+    lines = rawText.split(/\r?\n/);
+  }
+  return lines.map(normalizeImportLine).filter(Boolean);
+}
+
+function splitImportLine(line) {
+  const parts = line.split(IMPORT_MARKER_RE);
+  if (parts.length < 2) return null;
+  return {
+    premise: parts[0].trim(),
+    conclusion: parts[parts.length - 1].trim(),
+  };
+}
+
+function extractImportLabel(premise) {
+  return premise
+    .replace(/^[^:]{1,30}:\s*/, '')
+    .replace(/\s*(?:>=|<=|!=|≥|≤|≠|>|<)\s*0\s*$/, '')
+    .trim();
+}
+
+function parseImportLine(line) {
+  const split = splitImportLine(line);
+  const conclusion = split ? split.conclusion : line;
+  const { rawIntervals, punctures } = parseSignCondition(conclusion);
+  if (rawIntervals.length === 0 && punctures.length === 0) throw new Error('Condition vide');
+  return { label: split ? extractImportLabel(split.premise) : '', value: conclusion };
+}
+
+function parseImportBlock(rawText) {
+  const rows = [];
+  const skipped = [];
+  extractImportLines(rawText).forEach(line => {
+    try { rows.push(parseImportLine(line)); }
+    catch (e) { skipped.push(line); }
+  });
+  return { rows, skipped };
+}
+
+async function getClipboardRawText() {
+  if (navigator.clipboard && navigator.clipboard.read) {
+    try {
+      const items = await navigator.clipboard.read();
+      for (const item of items) {
+        if (item.types.includes('text/html')) {
+          const blob = await item.getType('text/html');
+          const html = await blob.text();
+          if (html && html.trim()) return html;
+        }
+      }
+      for (const item of items) {
+        if (item.types.includes('text/plain')) {
+          const blob = await item.getType('text/plain');
+          const text = await blob.text();
+          if (text && text.trim()) return text;
+        }
+      }
+    } catch (e) { /* permission denied or unsupported; fall back below */ }
+  }
+  if (navigator.clipboard && navigator.clipboard.readText) {
+    try { return await navigator.clipboard.readText(); }
+    catch (e) { /* ignore, handled below */ }
+  }
+  return null;
+}
+
+const importCaptureEl = document.getElementById('importCapture');
+const importBtnDefaultLabel = 'Import';
+
+function captureViaNativePaste() {
+  return new Promise(resolve => {
+    let settled = false;
+    const finish = (result) => {
+      if (settled) return;
+      settled = true;
+      importCaptureEl.removeEventListener('paste', onPaste);
+      document.removeEventListener('mousedown', onOutsideClick, true);
+      window.removeEventListener('blur', onBlur);
+      clearTimeout(timeoutId);
+      importBtn.textContent = importBtnDefaultLabel;
+      resolve(result);
+    };
+    const onPaste = (e) => {
+      const html = e.clipboardData?.getData('text/html');
+      const text = e.clipboardData?.getData('text/plain');
+      e.preventDefault();
+      finish(html && html.trim() ? html : (text || ''));
+    };
+    const onOutsideClick = (e) => {
+      if (e.target === importBtn || e.target === importCaptureEl) return;
+      finish(null);
+    };
+    const onBlur = () => { /* keep waiting; focus loss can happen when granting permission prompts */ };
+    const timeoutId = setTimeout(() => finish(null), 20000);
+
+    importBtn.textContent = optPlain.checked ? 'Press Ctrl+V…' : 'Appuyez sur Ctrl+V…';
+    importCaptureEl.value = '';
+    importCaptureEl.focus();
+    importCaptureEl.addEventListener('paste', onPaste);
+    window.addEventListener('blur', onBlur);
+    setTimeout(() => document.addEventListener('mousedown', onOutsideClick, true), 50);
+  });
+}
+
+function processImportRaw(raw) {
+  if (!raw || !raw.trim()) return;
+  const { rows, skipped } = parseImportBlock(raw);
+  rows.forEach(r => {
+    const empty = signRows.find(sr => !sr.label.trim() && !sr.value.trim() && !sr.zeros.trim());
+    if (empty) { empty.label = texifyLabel(r.label); empty.value = plainToLatex(r.value); }
+    else addSignRow(texifyLabel(r.label), plainToLatex(r.value), '');
+  });
+  if (rows.length) {
+    renderSignRows();
+    runConfirm();
+  }
+  if (skipped.length) {
+    showError((optPlain.checked ? 'Skipped lines:\n' : 'Lignes ignorées :\n') + skipped.join('\n'));
+  }
+}
+
+async function doImport() {
+  let raw = await getClipboardRawText();
+  if (raw === null) {
+    raw = await captureViaNativePaste();
+  }
+  if (raw === null) return; // cancelled, timed out, or blocked with no fallback taken
+  processImportRaw(raw);
+}
+
+// Ctrl+V / Cmd+V works immediately, anywhere outside an editable field,
+// without needing to click Import first — native paste events always carry
+// clipboardData regardless of Clipboard API permissions.
+document.addEventListener('paste', (e) => {
+  const target = e.target;
+  const isEditable = target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'MATH-FIELD' || target.closest?.('math-field') || target.isContentEditable);
+  if (isEditable) return;
+  const html = e.clipboardData?.getData('text/html');
+  const text = e.clipboardData?.getData('text/plain');
+  const raw = (html && html.trim()) ? html : (text || '');
+  if (!raw.trim()) return;
+  e.preventDefault();
+  processImportRaw(raw);
+});
+
+importBtn.onclick = doImport;
+
+/* =========================================================
+   STATE SAVE / RESTORE  (persisted via the host's embed block)
+   ========================================================= */
+function currentState() {
+  return {
+    domainValue: domainInput.value,
+    opts: getOpts(),
+    signRows: signRows.map(r => ({ label: r.label, value: r.value, zeros: r.zeros, color: r.color, dots: r.dots })),
+    zoneOverrides: zoneOverrides.map(o => ({
+      lo: o.lo === -Infinity ? 'neg-inf' : o.lo,
+      hi: o.hi === Infinity ? 'pos-inf' : o.hi,
+      width: o.width,
+    })),
+    leftMarginExtra,
+  };
+}
+
+function saveState() {
+  const state = currentState();
+  window.parent?.postMessage({ type: 'embed-save', state }, '*');
+  if (ownWorkReady) try { localStorage.setItem(WORK_KEY, JSON.stringify(state)); } catch {}
+}
+
+function openOwnWork() {
+  try { restoreState(JSON.parse(localStorage.getItem(WORK_KEY))); } catch {}
+}
+
+function saveWorkFile() {
+  const work = { suite: 1, app: 'signscheme', title: 'Tableau de signes', data: currentState() };
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(work, null, 2)], { type: 'application/json' }));
+  a.download = 'signscheme.json';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+}
+
+async function readWorkFile(file) {
+  let work = null;
+  try { work = JSON.parse(await file.text()); } catch {}
+  if (work?.app !== 'signscheme' || !Array.isArray(work.data?.signRows)) {
+    const en = optPlain.checked;
+    const owner = work?.suite && work.app !== 'signscheme' ? work.title || work.app : '';
+    showError(owner
+      ? (en ? `Not opened: this file belongs to ${owner}.` : `Non ouvert : ce fichier appartient à ${owner}.`)
+      : (en ? 'Not opened: this is not a sign table file.' : "Non ouvert : ce n'est pas un fichier de tableau de signes."));
+    return;
+  }
+  restoreState(work.data);
+  saveState();
+}
+
+openFileBtn.addEventListener('click', () => {
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.accept = '.json,application/json';
+  input.onchange = () => { if (input.files[0]) readWorkFile(input.files[0]); };
+  input.click();
+});
+saveFileBtn.addEventListener('click', saveWorkFile);
+document.addEventListener('keydown', e => {
+  if (standsAlone && (e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 's') { e.preventDefault(); saveWorkFile(); }
+});
+
+function restoreState(state) {
+  if (!state || typeof state !== 'object') return;
+  try {
+    if (typeof state.domainValue === 'string') domainInput.value = legacyLatex(state.domainValue, plainToLatex);
+    if (state.opts) {
+      optDots.checked = !!state.opts.showDots;
+      optArrows.checked = !!state.opts.showArrows;
+      optArches.checked = !!state.opts.showArches && !optArrows.checked;
+      optPlain.checked = !!state.opts.plain;
+    }
+    if (Array.isArray(state.zoneOverrides)) {
+      zoneOverrides = state.zoneOverrides.map(o => ({
+        lo: o.lo === 'neg-inf' ? -Infinity : o.lo,
+        hi: o.hi === 'pos-inf' ? Infinity : o.hi,
+        width: o.width,
+      }));
+    }
+    if (typeof state.leftMarginExtra === 'number') leftMarginExtra = state.leftMarginExtra;
+    if (Array.isArray(state.signRows) && state.signRows.length) {
+      signRows = [];
+      state.signRows.forEach(r => addSignRow(legacyLatex(r.label), legacyLatex(r.value, plainToLatex), legacyLatex(r.zeros), r.color, r.dots));
+    }
+    applyLanguage();
+    runConfirm();
+  } catch (e) { /* malformed saved state — ignore and keep default seed */ }
+}
+
+window.addEventListener('message', (e) => {
+  if (e.source !== window.parent) return;
+  if (e.data?.type === 'embed-save-request') window.parent.postMessage({ type: 'embed-save', state: currentState(), asked: true }, '*');
+  if (e.data?.type === 'embed-init') mlReady.then(() => restoreState(e.data.state));
+});
+
+const legendCogBtn = document.getElementById('legendCogBtn');
+const legendPopover = document.getElementById('legendPopover');
+legendCogBtn.addEventListener('click', (e) => {
+  e.stopPropagation();
+  legendPopover.classList.toggle('open');
+});
+const resetZonesBtn = document.getElementById('resetZonesBtn');
+resetZonesBtn.addEventListener('click', () => {
+  zoneOverrides = [];
+  legendPopover.classList.remove('open');
+  rerenderLast();
+  saveState();
+});
+document.addEventListener('click', (e) => {
+  if (!legendPopover.classList.contains('open')) return;
+  if (e.target === legendCogBtn || legendPopover.contains(e.target)) return;
+  legendPopover.classList.remove('open');
+});
+
+const fullscreenBtn = document.getElementById('fullscreenBtn');
+const panelEl = document.querySelector('.panel');
+
+function setFullscreen(isFull) {
+  boardFrameEl.classList.toggle('fullscreen', isFull);
+  panelEl.classList.toggle('board-fullscreen-host', isFull);
+  fullscreenBtn.title = isFull ? (optPlain.checked ? 'Exit full screen' : 'Quitter le plein écran') : (optPlain.checked ? 'Full screen' : 'Plein écran');
+  rerenderLast();
+}
+
+fullscreenBtn.addEventListener('click', (e) => {
+  e.stopPropagation();
+  setFullscreen(!boardFrameEl.classList.contains('fullscreen'));
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && boardFrameEl.classList.contains('fullscreen')) {
+    setFullscreen(false);
+  }
+});
+
+
+/* =========================================================
+   HELP POPUP
+   ========================================================= */
+const HELP = {
+  en: {
+    title: 'Guide',
+    body: `
+<h3>The fields</h3>
+<ul>
+  <li><b>Domain</b> – where f is defined. Excluded points are drawn as a red dashed line, excluded ranges are hatched.</li>
+  <li><b>Factor rows</b> – three fields each: <b>label</b> (any math, shown on the row), <b>positive for</b> (condition), <b>zeros</b> (optional).</li>
+  <li>A <b>solid</b> line means the factor is positive, <b>dashed</b> means negative. The last row is the product of the signs.</li>
+</ul>
+<h3>Condition ("positive for")</h3>
+<table>
+  <tr><td><code>x&gt;2</code> <code>x&gt;=2</code> <code>x&lt;3</code> <code>x&lt;=3</code></td><td>half-lines (also typed as ≥ ≤)</td></tr>
+  <tr><td><code>-1&lt;x&lt;4</code></td><td>interval (also <code>-1&lt;=x&lt;4</code>…)</td></tr>
+  <tr><td><code>x!=2</code></td><td>x ≠ 2 (a puncture)</td></tr>
+  <tr><td><code>R</code> / <code>RR</code> (ℝ)</td><td>all real numbers (same as ∀x)</td></tr>
+  <tr><td><i>empty</i> / <code>&#92;emptyset</code> / <code>&#92;varnothing</code> / <code>&#92;nexists x</code></td><td>never positive (dashed everywhere)</td></tr>
+  <tr><td><code>(0,1)</code> <code>[0,1]</code> <code>]0,1[</code> <code>(1,+&#92;infty)</code></td><td>interval notation; join pieces with <code>&#92;cup</code> (∪), e.g. <code>(0,1)&#92;cup(1,+&#92;infty)</code> – also works in the domain</td></tr>
+  <tr><td><code>A or B</code></td><td>union, e.g. <code>x&lt;-1 or x&gt;2</code></td></tr>
+  <tr><td><code>A and B</code></td><td>intersection, e.g. <code>x&gt;0 and x&lt;5</code></td></tr>
+  <tr><td><code>x!=2 or x!=3</code></td><td>R without {2, 3} – several punctures are joined with <b>or</b></td></tr>
+  <tr><td><code>R minus {2,3}</code></td><td>same thing; also <code>&#92;mathbb{R}&#92;setminus&#92;{2,3&#92;}</code></td></tr>
+</table>
+<h3>Domain</h3>
+<table>
+  <tr><td><code>x!=1</code></td><td>excludes the point 1</td></tr>
+  <tr><td><code>x!=1 and x!=2</code> or <code>x!=1, x!=2</code></td><td>excludes several points – joined with <b>and</b> (the opposite of conditions)</td></tr>
+  <tr><td><code>R minus {1,2}</code></td><td>same thing</td></tr>
+  <tr><td><code>x&gt;0</code> <code>-2&lt;x&lt;5</code></td><td>describes where f <i>is</i> defined; the rest is excluded</td></tr>
+  <tr><td><code>A or B</code></td><td>union of defined parts</td></tr>
+</table>
+<h3>Numbers</h3>
+<ul>
+  <li>Integers, decimals (<code>1.5</code>), fractions (type <code>1/2</code> or use the fraction template), square roots, <code>π</code> (<code>pi</code>), <code>e</code>, <code>ln</code>, <code>log</code>, simple powers like <code>e^2</code>, <code>2^-1</code>.</li>
+  <li>Axis labels show exact forms when typed that way (<code>√2</code>, <code>π/2</code>, <code>1/3</code>).</li>
+</ul>
+<h3>Zeros</h3>
+<ul>
+  <li>Comma-separated values where the factor vanishes, e.g. <code>-1, 2</code>. Leave empty to use the condition's endpoints.</li>
+  <li>Breakpoints are the zeros plus every endpoint of every condition.</li>
+</ul>
+<h3>Dots (⚙ → points)</h3>
+<ul>
+  <li>A dot appears at each breakpoint of a row. All dots start <b>empty</b>; <b>click a dot</b> to make it full, click again to empty it.</li>
+</ul>
+<h3>Options (⚙)</h3>
+<ul>
+  <li><b>points</b> – show dots. <b>f'</b> – monotonicity arrows. <b>f''</b> – convexity arches (f' and f'' are exclusive).</li>
+  <li><b>plain</b> – white background, English labels; click a row's colour square to change its colour.</li>
+  <li><b>Reset intervals</b> – restores automatic spacing. ⛶ – full screen (Esc to leave).</li>
+  <li>Drag the vertical guides (and the arrow ends) to resize the spacing.</li>
+</ul>
+<h3>Typing</h3>
+<ul>
+  <li><code>&gt;=</code> <code>&lt;=</code> <code>!=</code> turn into ≥ ≤ ≠. <b>Space</b> inserts a gap (needed around <code>or</code> / <code>and</code>). <code>"</code> toggles text mode. <b>Enter</b> confirms.</li>
+</ul>
+<h3>Import</h3>
+<ul>
+  <li>Copy lines such as <code>x+1 ≥ 0 ⟹ x ≥ -1</code> (LaTeX with <code>&#92;Longrightarrow</code> or <code>=&gt;</code> works too) and press <b>Import</b>, or just <b>Ctrl+V</b> outside the fields. Each line becomes a row; unreadable lines are listed as skipped.</li>
+</ul>`
+  },
+  fr: {
+    title: 'Guide',
+    body: `
+<h3>Les champs</h3>
+<ul>
+  <li><b>Domaine</b> – où f est définie. Les points exclus sont tracés en pointillés rouges, les intervalles exclus sont hachurés.</li>
+  <li><b>Lignes de facteurs</b> – trois champs : <b>expression</b> (libellé, tout type de math), <b>positif pour</b> (condition), <b>zéros</b> (optionnel).</li>
+  <li>Trait <b>plein</b> = facteur positif, <b>pointillé</b> = négatif. La dernière ligne est le produit des signes.</li>
+</ul>
+<h3>Condition (« positif pour »)</h3>
+<table>
+  <tr><td><code>x&gt;2</code> <code>x&gt;=2</code> <code>x&lt;3</code> <code>x&lt;=3</code></td><td>demi-droites (≥ ≤ acceptés)</td></tr>
+  <tr><td><code>-1&lt;x&lt;4</code></td><td>intervalle (aussi <code>-1&lt;=x&lt;4</code>…)</td></tr>
+  <tr><td><code>x!=2</code></td><td>x ≠ 2 (point retiré)</td></tr>
+  <tr><td><code>R</code> / <code>RR</code> (ℝ)</td><td>tous les réels (équivaut à ∀x)</td></tr>
+  <tr><td><i>vide</i> / <code>&#92;emptyset</code> / <code>&#92;varnothing</code> / <code>&#92;nexists x</code></td><td>jamais positif (pointillé partout)</td></tr>
+  <tr><td><code>(0,1)</code> <code>[0,1]</code> <code>]0,1[</code> <code>(1,+&#92;infty)</code></td><td>notation d'intervalle ; relier avec <code>&#92;cup</code> (∪), ex. <code>(0,1)&#92;cup(1,+&#92;infty)</code> – valable aussi dans le domaine</td></tr>
+  <tr><td><code>A ou B</code> / <code>A or B</code></td><td>union, ex. <code>x&lt;-1 or x&gt;2</code></td></tr>
+  <tr><td><code>A et B</code> / <code>A and B</code></td><td>intersection, ex. <code>x&gt;0 and x&lt;5</code></td></tr>
+  <tr><td><code>x!=2 or x!=3</code></td><td>R privé de {2, 3} – plusieurs points retirés se joignent avec <b>or</b></td></tr>
+  <tr><td><code>R minus {2,3}</code></td><td>équivalent ; aussi <code>&#92;mathbb{R}&#92;setminus&#92;{2,3&#92;}</code></td></tr>
+</table>
+<h3>Domaine</h3>
+<table>
+  <tr><td><code>x!=1</code></td><td>exclut le point 1</td></tr>
+  <tr><td><code>x!=1 and x!=2</code> ou <code>x!=1, x!=2</code></td><td>exclut plusieurs points – joints avec <b>and</b> (l'inverse des conditions)</td></tr>
+  <tr><td><code>R minus {1,2}</code></td><td>équivalent</td></tr>
+  <tr><td><code>x&gt;0</code> <code>-2&lt;x&lt;5</code></td><td>décrit où f <i>est</i> définie ; le reste est exclu</td></tr>
+  <tr><td><code>A or B</code></td><td>union des parties définies</td></tr>
+</table>
+<h3>Nombres</h3>
+<ul>
+  <li>Entiers, décimaux (<code>1.5</code>), fractions (<code>1/2</code> ou le gabarit fraction), racines carrées, <code>π</code> (<code>pi</code>), <code>e</code>, <code>ln</code>, <code>log</code>, puissances simples <code>e^2</code>, <code>2^-1</code>.</li>
+  <li>Les graduations affichent la forme exacte saisie (<code>√2</code>, <code>π/2</code>, <code>1/3</code>).</li>
+</ul>
+<h3>Zéros</h3>
+<ul>
+  <li>Valeurs séparées par des virgules où le facteur s'annule, ex. <code>-1, 2</code>. Vide = bornes de la condition.</li>
+  <li>Les points de la graduation sont les zéros et toutes les bornes de toutes les conditions.</li>
+</ul>
+<h3>Points (⚙ → points)</h3>
+<ul>
+  <li>Un point apparaît à chaque borne d'une ligne. Tous sont <b>vides</b> au départ ; <b>cliquer sur un point</b> le remplit, un nouveau clic le vide.</li>
+</ul>
+<h3>Options (⚙)</h3>
+<ul>
+  <li><b>points</b> – affiche les points. <b>f'</b> – flèches de monotonie. <b>f''</b> – arches de convexité (exclusifs).</li>
+  <li><b>plain</b> – fond blanc, libellés en anglais ; cliquer le carré de couleur d'une ligne change sa couleur.</li>
+  <li><b>Réinitialiser les intervalles</b> – espacement automatique. ⛶ – plein écran (Échap pour quitter).</li>
+  <li>Glisser les repères verticaux (et les extrémités des flèches) pour ajuster l'espacement.</li>
+</ul>
+<h3>Saisie</h3>
+<ul>
+  <li><code>&gt;=</code> <code>&lt;=</code> <code>!=</code> deviennent ≥ ≤ ≠. <b>Espace</b> insère un blanc (nécessaire autour de <code>or</code> / <code>and</code>). <code>"</code> bascule en mode texte. <b>Entrée</b> confirme.</li>
+</ul>
+<h3>Import</h3>
+<ul>
+  <li>Copier des lignes comme <code>x+1 ≥ 0 ⟹ x ≥ -1</code> (LaTeX avec <code>&#92;Longrightarrow</code> ou <code>=&gt;</code> accepté) puis <b>Import</b>, ou simplement <b>Ctrl+V</b> hors des champs. Chaque ligne devient une ligne de facteur ; les lignes illisibles sont signalées.</li>
+</ul>`
+  }
+};
+const helpOverlay = document.getElementById('helpOverlay');
+function openHelp() {
+  const h = HELP[optPlain.checked ? 'en' : 'fr'];
+  document.getElementById('helpTitle').textContent = optPlain.checked ? 'Guide' : 'Guide d’utilisation';
+  document.getElementById('helpBody').innerHTML = h.body;
+  helpOverlay.classList.add('open');
+}
+function closeHelp() { helpOverlay.classList.remove('open'); }
+document.getElementById('helpBtn').addEventListener('click', openHelp);
+document.getElementById('helpClose').addEventListener('click', closeHelp);
+helpOverlay.addEventListener('mousedown', (e) => { if (e.target === helpOverlay) closeHelp(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && helpOverlay.classList.contains('open')) { e.stopPropagation(); closeHelp(); } }, true);
+
+// seed with a single default sign-line row and run once
+addSignRow('', '', '');
+mlReady.then(() => {
+  cfgMF(domainInput);
+  runConfirm();
+  if (!standsAlone || /^#s=/.test(location.hash)) return;
+  openOwnWork();
+  ownWorkReady = true;
+});
+</script>
+<script>(() => {
+  if (window.parent !== window) return;
+  const code = () => /^#s=([\w-]+)/.exec(location.hash)?.[1] ?? null;
+  const note = text => {
+    const el = document.createElement('div');
+    el.textContent = text;
+    el.style.cssText = 'position:fixed;right:8px;bottom:6px;z-index:99999;padding:2px 8px;border-radius:6px;background:#ffffffe0;color:#444;font:12px system-ui,sans-serif;pointer-events:none';
+    document.body.append(el);
+    return el;
+  };
+  window.addEventListener('hashchange', () => { if (code()) location.reload(); });
+  window.addEventListener('load', async () => {
+    note('AI-made app');
+    if (!code()) return;
+    try {
+      const bytes = Uint8Array.from(atob(code().replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+      const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+      const saved = JSON.parse(await new Response(stream).text());
+      window.postMessage({ type: 'embed-init', state: saved.data }, '*');
+    } catch (e) {
+      console.error(e);
+      window.openOwnWork?.();
+      const el = note('The link could not be opened: it may be incomplete, or this browser may be too old.');
+      el.style.bottom = '32px';
+      setTimeout(() => el.remove(), 8000);
+    }
+  });
+})();
+</script>
+</body>
+</html>
