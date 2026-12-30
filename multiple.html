@@ -3964,6 +3964,55 @@ data-command='["setEnvironment","pmatrix"]'>
 })();
 </script>
 <script>(() => {
+  function read(latex, from, to, example) {
+    const [first, second] = to;
+    if (!latex.trim()) throw new Error(`type ${first} and ${second} as functions of ${from.join(' and ')}, for example ${example}`);
+    const list = SuiteFormula.components(latex.replace(new RegExp(`^\\s*${first}\\s*=`), '').replace(new RegExp(`([,;])\\s*${second}\\s*=`), '$1'), from);
+    if (list.length !== 2) throw new Error(`type ${first} and ${second}, separated by a comma`);
+    const at = {}, put = p => { from.forEach((name, k) => { at[name] = p[k]; }); return at; }, along = list.map(part => from.map(name => SuiteFormula.derivative(part.tree, name)));
+    return { place: p => { put(p); return [list[0].f(at), list[1].f(at)]; }, slopes: p => { put(p); return along.map(row => row.map(d => d(at))); }, trees: list.map(part => part.tree) };
+  }
+
+  function reach({ place, slopes }, target, start) {
+    const gap = p => { const e = place(p).map((v, k) => v - target[k]); return { e, far: Math.hypot(...e) }; }, small = 1e-11 * (1 + Math.hypot(...target));
+    let p = [...start], now = gap(p);
+    for (let turn = 0; turn < 60 && now.far > small; turn++) {
+      const [[a, b], [c, d]] = slopes(p), det = a * d - b * c;
+      if (!(Math.abs(det) > 1e-12 * (Math.abs(a * d) + Math.abs(b * c)))) break;
+      const step = [(d * now.e[0] - b * now.e[1]) / det, (a * now.e[1] - c * now.e[0]) / det];
+      let share = 1, next = null;
+      for (; share > 1e-4; share /= 2) { const q = p.map((v, k) => v - share * step[k]), one = gap(q); if (one.far < now.far) { next = one; p = q; break; } }
+      if (!next) break;
+      now = next;
+    }
+    return now.far <= 1e-7 * (1 + Math.hypot(...target)) ? p : null;
+  }
+
+  function invert(map, target, start) {
+    const from = map.place(start);
+    let p = start;
+    for (const share of [0.25, 0.5, 0.75, 1]) { p = reach(map, from.map((v, k) => v + (target[k] - v) * share), p); if (!p) return reach(map, target, start); }
+    return p;
+  }
+
+  function find(map, target, start) {
+    const near = invert(map, target, start);
+    if (near) return near;
+    for (const far of [0.02, 0.2, 1, 2.5]) {
+      let best = null, least = Infinity;
+      for (let n = 0; n < 8; n++) {
+        const turn = (n + 0.37) * Math.PI / 4, p = reach(map, target, [start[0] + far * Math.cos(turn), start[1] + far * Math.sin(turn)]), long = p ? Math.hypot(p[0] - start[0], p[1] - start[1]) : Infinity;
+        if (long < least) { best = p; least = long; }
+      }
+      if (best) return best;
+    }
+    return null;
+  }
+
+  window.SuiteMap = { read, invert, find };
+})();
+</script>
+<script>(() => {
   const NODES = [0.991455371120812639206854697526329, 0.949107912342758524526189684047851, 0.864864423359769072789712788640926, 0.741531185599394439863864773280788, 0.586087235467691130294144991693013, 0.405845151377397166906606412076961, 0.207784955007898467600689403773245, 0];
   const WIDE = [0.022935322010529224963732008058970, 0.063092092629978553290700663189204, 0.104790010322250183839876322541518, 0.140653259715525918745189590510238, 0.169004726639267902826583426598550, 0.190350578064785409913256402421014, 0.204432940075298892414161999234649, 0.209482141084727828012999174891714];
   const NARROW = [0, 0.129484966168869693270611432679082, 0, 0.279705391489276667901467771423780, 0, 0.381830050505118944950369775488975, 0, 0.417959183673469387755102040816327];
@@ -7445,14 +7494,7 @@ const boxOf = (points, start) => points.reduce(({ low, high }, p) => ({ low: low
 const pieceOf = region => ({ contains: region.contains, line: (axis, o) => SuiteRegion.slice(region.over(axis), o), quads: SuiteRegion.mesh(region.over(0), 46, 18), low: region.low, high: region.high });
 
 function readMap(latex, from, to, example) {
-  const [first, second] = to;
-  return named('change of variables', () => {
-    if (!latex.trim()) throw new Error(`type ${first} and ${second} as functions of ${from.join(' and ')}, for example ${example}`);
-    const list = SuiteFormula.components(latex.replace(new RegExp(`^\\s*${first}\\s*=`), '').replace(new RegExp(`([,;])\\s*${second}\\s*=`), '$1'), from);
-    if (list.length !== 2) throw new Error(`type ${first} and ${second}, separated by a comma`);
-    const at = {}, put = p => { from.forEach((name, k) => { at[name] = p[k]; }); return at; }, along = list.map(part => from.map(name => SuiteFormula.derivative(part.tree, name)));
-    return { place: p => { put(p); return [list[0].f(at), list[1].f(at)]; }, slopes: p => { put(p); return along.map(row => row.map(d => d(at))); }, jacobian: SuiteSymbolic.jacobian(list.map(part => part.tree), from) };
-  });
+  return named('change of variables', () => { const map = SuiteMap.read(latex, from, to, example); return { ...map, jacobian: SuiteSymbolic.jacobian(map.trees, from) }; });
 }
 
 function widen(limits, base, { low, high }, start, turns, wanted, measure, stretch) {
