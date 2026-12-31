@@ -8021,7 +8021,8 @@ function readBody() {
 const partNow = () => body?.parts.find(part => part.id && part.id === state.part) ?? null;
 const cornersNow = () => (body && state.part === 'corners' ? body.study.meetings.map(({ p }) => p) : null);
 const wallsHere = () => { const part = partNow(); return part ? part.walls : body.study.active(state.point3).slice(0, 3).map(({ wall }) => wall); };
-const borderHere = () => body.study.onBorder(state.point3, partNow());
+const specialHere = () => !!cornersNow() || body.study.meetings.some(({ p }) => Math.hypot(...p.map((v, k) => v - state.point3[k])) < 1e-3 * body.size);
+const borderHere = () => specialHere() || body.study.onBorder(state.point3, partNow());
 const cutSign = () => (state.axis === 1 ? 1 : -1) * (state.flip ? -1 : 1);
 function cutNow() {
   if (state.axis === null || !body || partNow() || cornersNow()) return null;
@@ -8212,7 +8213,7 @@ function drawBody(view) {
   for (const item of marks) if (!item.all) for (const p of item.many ? item.points : [item.p]) if (keeps(p)) dot(p, INKS.critical, item.many ? 4.5 : 8, 0.028);
   if (cornersNow() || hover === 'corners') for (const spot of body.study.meetings) if (keeps(spot.p)) dot(spot.p, kindOf(spot).ink, 9, 0.03);
   const g0 = slope(p0), fine = g0.every(Number.isFinite), active = borderHere() ? [] : wallsHere(), sheets = [];
-  const up = state.gradient && fine && Math.hypot(...g0) > 1e-6 * body.steep ? unit(g0) : null, normals = state.normals ? active.map(wall => unit(body.study.slopeOf(wall, p0))) : [], along = up ? normals.findIndex(n => SuiteSurface.dot(n, up) > 0.999) : -1, reach = size * 0.17, drawn = [];
+  const up = state.gradient && fine && !specialHere() && Math.hypot(...g0) > 1e-6 * body.steep ? unit(g0) : null, normals = state.normals ? active.map(wall => unit(body.study.slopeOf(wall, p0))) : [], along = up ? normals.findIndex(n => SuiteSurface.dot(n, up) > 0.999) : -1, reach = size * 0.17, drawn = [];
   const point = (from, end, ink, ghost) => { drawn.push([from, end]); arrow(from, end, ink, ghost); };
   let rise = up ? Math.max(size * 0.09, arrowLength(g0)) : 0;
   if (along >= 0) rise = rise < reach ? Math.min(rise, size * 0.1) : Math.max(rise, size * 0.25);
@@ -8360,10 +8361,10 @@ function showBody(line, word) {
   if (isNaN(v)) { word('f is not defined here'); return; }
   line(`f=${num(v, 4)}`);
   const fine = g.every(Number.isFinite), active = wallsHere(), border = borderHere();
-  if (state.gradient && fine) line(`\\nabla f=${list(g, 1e-7 * body.steep)}`);
+  if (state.gradient && fine && !specialHere()) line(`\\nabla f=${list(g, 1e-7 * body.steep)}`);
   if (state.normals && !border) active.forEach((wall, k) => { const n = study.slopeOf(wall, p); if (n.every(Number.isFinite)) line(`\\nabla g${active.length > 1 ? '_' + (k + 1) : ''}=${list(n, 1e-7 * Math.hypot(...n))}`, 'Gradient of a constraint that holds with = here'); });
   if (!fine && state.gradient) word('not differentiable here');
-  if (border && (state.normals || state.critical)) word(`${partNow()?.kind === 'face' ? 'edge of this face' : 'corner'}: not found by Lagrange here, check it by hand`);
+  if (border && (state.normals || state.critical)) word(`${specialHere() ? 'corner or singularity' : partNow()?.kind === 'face' ? 'edge of this face' : 'corner'}: not found by Lagrange here, check it by hand`);
   const rest = fine && !border && active.length < 3 ? study.rest(active, p) : null;
   if ((state.normals || state.critical) && rest && Math.hypot(...rest.slice(0, 3)) < 2e-6) word(active.length === 0 ? '∇f = 0 here' : Math.hypot(...g) < 1e-9 * body.steep ? '∇f = 0 here' : active.length === 1 ? '∇f is parallel to ∇g' : '∇f is a combination of ∇g₁ and ∇g₂');
   const walls = partNow() ? active : study.active(p).map(({ wall }) => wall), full = study.rank(walls, p);

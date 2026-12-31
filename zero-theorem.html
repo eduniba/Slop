@@ -3485,7 +3485,7 @@ data-command='["setEnvironment","pmatrix"]'>
   const NAMED = new Set(['operatorname', 'mathrm', 'text', 'mathit', 'mathop', 'textrm']);
 
   function tokenize(latex, vars, more = {}) {
-    const s = latex.replace(/\{,\}/g, '.');
+    const s = latex.replace(/\{,\}/g, '.').replace(/[\^_]\s*\{\s*\}/g, '');
     const names = [...Object.keys(FUNCS), ...Object.keys(more), ...Object.keys(CONSTS), ...vars, 'if'].sort((a, b) => b.length - a.length);
     const out = [];
     let i = 0;
