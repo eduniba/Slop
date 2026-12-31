@@ -4235,7 +4235,55 @@ data-command='["setEnvironment","pmatrix"]'>
     };
   }
 
-  window.SuitePlot = { create, layer, runs, splits, mark, drawMarks, zeros };
+  function arrows({ g, w, h, X, Y, x, y, scale, scaleY, color }, count, direction) {
+    const gap = w / count, size = gap * 0.34, head = Math.min(6, size * 0.6);
+    const from = X(0) % gap - gap, top = Y(0) % gap - gap;
+    g.strokeStyle = color('--text3');
+    g.globalAlpha = 0.65;
+    g.lineWidth = 1.2;
+    g.lineCap = 'round';
+    g.beginPath();
+    for (let px = from + gap / 2; px < w + gap; px += gap) for (let py = top + gap / 2; py < h + gap; py += gap) {
+      const way = direction(x(px), y(py));
+      if (!way) continue;
+      const over = way[0] * scale, up = way[1] * scaleY, long = Math.hypot(over, up);
+      if (!(long > 0 && long < Infinity)) continue;
+      const c = over / long, d = -up / long, ex = px + c * size, ey = py + d * size, at = Math.atan2(d, c);
+      g.moveTo(px - c * size, py - d * size);
+      g.lineTo(ex, ey);
+      for (const side of [-0.5, 0.5]) { g.moveTo(ex, ey); g.lineTo(ex - head * Math.cos(at + side), ey - head * Math.sin(at + side)); }
+    }
+    g.stroke();
+    g.globalAlpha = 1;
+  }
+
+  function contour({ g, w, h, x, y }, f, ink) {
+    const CELL = 7, cols = Math.ceil(w / CELL) + 1, rows = Math.ceil(h / CELL) + 1, off = 0.313;
+    const value = (px, py) => f(x(px), y(py)), at = (i, j) => [(i - off) * CELL, (j - off) * CELL];
+    const grid = Array.from({ length: cols + 1 }, (_, i) => Array.from({ length: rows + 1 }, (_, j) => value(...at(i, j))));
+    const crossing = (i, j, k, l) => {
+      let p = at(i, j), q = at(k, l), a = grid[i][j], b = grid[k][l];
+      if (isNaN(a) || isNaN(b) || (a >= 0) === (b >= 0)) return null;
+      const limit = Math.min(Math.abs(a), Math.abs(b));
+      for (let n = 0; n < 24; n++) {
+        const m = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], v = value(...m);
+        if (isNaN(v)) return null;
+        if ((v >= 0) === (a >= 0)) { p = m; a = v; } else { q = m; b = v; }
+      }
+      return Math.min(Math.abs(a), Math.abs(b)) <= limit * 0.5 + 1e-9 && Math.max(Math.abs(a), Math.abs(b)) < limit + 1e-3 ? p : null;
+    };
+    g.strokeStyle = ink;
+    g.lineWidth = 2;
+    g.setLineDash([]);
+    g.beginPath();
+    for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) {
+      const cuts = [crossing(i, j, i + 1, j), crossing(i + 1, j, i + 1, j + 1), crossing(i, j + 1, i + 1, j + 1), crossing(i, j, i, j + 1)].filter(Boolean);
+      for (let k = 0; k + 1 < cuts.length; k += 2) { g.moveTo(...cuts[k]); g.lineTo(...cuts[k + 1]); }
+    }
+    g.stroke();
+  }
+
+  window.SuitePlot = { create, layer, runs, splits, mark, drawMarks, zeros, arrows, contour };
 })();
 </script>
 <script>(() => {
@@ -4763,26 +4811,6 @@ function solutionOf(p, reach) {
   return solved.get(key);
 }
 
-function drawArrows({ g, w, h, X, Y, x, y, color }) {
-  const gap = w / state.density, size = gap * 0.34, head = Math.min(6, size * 0.6);
-  const from = X(0) % gap - gap, top = Y(0) % gap - gap;
-  g.strokeStyle = color('--text3');
-  g.globalAlpha = 0.65;
-  g.lineWidth = 1.2;
-  g.lineCap = 'round';
-  g.beginPath();
-  for (let px = from + gap / 2; px < w + gap; px += gap) for (let py = top + gap / 2; py < h + gap; py += gap) {
-    const s = slope(x(px), y(py));
-    if (isNaN(s)) continue;
-    const turn = Math.atan(s), c = Math.cos(turn), d = -Math.sin(turn), ex = px + c * size, ey = py + d * size, at = Math.atan2(d, c);
-    g.moveTo(px - c * size, py - d * size);
-    g.lineTo(ex, ey);
-    for (const side of [-0.5, 0.5]) { g.moveTo(ex, ey); g.lineTo(ex - head * Math.cos(at + side), ey - head * Math.sin(at + side)); }
-  }
-  g.stroke();
-  g.globalAlpha = 1;
-}
-
 function constants({ w, h, x, y }) {
   const xs = Array.from({ length: 13 }, (_, i) => x(w * (i + 0.37) / 13.2)), low = y(h), high = y(0);
   const base = xs.find(v => Array.from({ length: 9 }, (_, i) => slope(v, low + (high - low) * (i + 0.41) / 9.3)).some(s => !isNaN(s)));
@@ -4791,32 +4819,6 @@ function constants({ w, h, x, y }) {
     const near = 1e-4 * (1 + Math.abs(c)), sides = v => [Math.sign(slope(v, c - near)), Math.sign(slope(v, c + near))].join(), seen = new Set(xs.map(sides));
     return { c, kind: seen.size > 1 ? 'neither' : seen.has('1,-1') ? 'stable' : seen.has('-1,1') ? 'unstable' : 'neither' };
   });
-}
-
-function drawIso({ g, w, h, X, Y, x, y, color }) {
-  const CELL = 7, cols = Math.ceil(w / CELL) + 1, rows = Math.ceil(h / CELL) + 1, off = 0.313;
-  const value = (px, py) => slope(x(px), y(py)) - state.iso, at = (i, j) => [(i - off) * CELL, (j - off) * CELL];
-  const grid = Array.from({ length: cols + 1 }, (_, i) => Array.from({ length: rows + 1 }, (_, j) => value(...at(i, j))));
-  const crossing = (i, j, k, l) => {
-    let p = at(i, j), q = at(k, l), a = grid[i][j], b = grid[k][l];
-    if (isNaN(a) || isNaN(b) || (a >= 0) === (b >= 0)) return null;
-    const limit = Math.min(Math.abs(a), Math.abs(b));
-    for (let n = 0; n < 24; n++) {
-      const m = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], v = value(...m);
-      if (isNaN(v)) return null;
-      if ((v >= 0) === (a >= 0)) { p = m; a = v; } else { q = m; b = v; }
-    }
-    return Math.min(Math.abs(a), Math.abs(b)) <= limit * 0.5 + 1e-9 && Math.max(Math.abs(a), Math.abs(b)) < limit + 1e-3 ? p : null;
-  };
-  g.strokeStyle = color('--accent2');
-  g.lineWidth = 2;
-  g.setLineDash([]);
-  g.beginPath();
-  for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) {
-    const cuts = [crossing(i, j, i + 1, j), crossing(i + 1, j, i + 1, j + 1), crossing(i, j + 1, i + 1, j + 1), crossing(i, j, i, j + 1)].filter(Boolean);
-    for (let k = 0; k + 1 < cuts.length; k += 2) { g.moveTo(...cuts[k]); g.lineTo(...cuts[k + 1]); }
-  }
-  g.stroke();
 }
 
 function drawCurve({ g, w, h, X, Y, color }, { points, ends }, ink, chosen) {
@@ -4838,8 +4840,8 @@ function drawCurve({ g, w, h, X, Y, color }, { points, ends }, ink, chosen) {
 function draw(view) {
   if (fn) {
     const { g, w, X, Y, color } = view, reach = reachOf(view);
-    if (state.showField) drawArrows(view);
-    if (state.showIso) drawIso(view);
+    if (state.showField) SuitePlot.arrows(view, state.density, (x, y) => { const s = slope(x, y); return isNaN(s) ? null : [1, s]; });
+    if (state.showIso) SuitePlot.contour(view, (x, y) => slope(x, y) - state.iso, view.color('--accent2'));
     const flat = state.showConstants ? constants(view) : [];
     for (const { c, kind } of flat) {
       g.strokeStyle = color({ stable: '--green', unstable: '--danger', neither: '--text2' }[kind]);
