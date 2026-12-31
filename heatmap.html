@@ -6806,7 +6806,7 @@ data-command='["setEnvironment","pmatrix"]'>
       return kept.length;
     }
     const corners = found.filter(({ p }) => holds(p)).map(corner => { const list = active(corner.p).map(({ wall }) => wall); return { ...corner, count: list.length, singular: rank(list, corner.p) < list.length }; }).filter(corner => corner.singular || corner.count > 2);
-    const singular = (part = null) => corners.filter(({ p, side, singular }) => !side && (part ? part.walls.length && rank(part.walls, p) < part.walls.length && part.spots.some(q => far(p, q) < 1.6 * cell) && part.walls.every(wall => active(p).some(one => one.wall === wall)) : singular)).map(({ p }) => ({ p, v: f(p) }));
+    const meetings = corners.filter(({ p, side }) => !side && !isNaN(f(p))).map(({ p, count, singular }) => ({ p, singular, corner: count > 2 || parts.some(part => part.kind === 'edge' && part.spots.some(q => far(p, q) < 1.6 * cell)) }));
 
     const inside = { kind: 'inside', name: 'inside', walls: [], indexes: [], spots: inner };
     const spots = [...corners.map(({ p }) => ({ p, walls: null, kind: 'corner' })), ...[...parts, inside].flatMap(part => part.spots.map(p => ({ p, walls: part.walls, kind: part.kind, part })))].map(s => ({ ...s, v: f(s.p) })).filter(s => !isNaN(s.v));
@@ -6856,21 +6856,28 @@ data-command='["setEnvironment","pmatrix"]'>
       return null;
     }
 
+    function onBorder(p, part = null) {
+      const list = active(p), others = list.filter(({ index }) => !part?.indexes.includes(index));
+      if (part?.kind === 'inside') return list.length > 0;
+      if (part?.kind === 'face') return others.some(({ index }) => parts.some(edge => edge.kind === 'edge' && edge.indexes.includes(index) && edge.indexes.includes(part.indexes[0]) && edge.spots.some(q => far(p, q) < 1.6 * cell)));
+      return others.length > 0 && corners.some(corner => corner.count > 2 && far(corner.p, p) < 1e-3 * size);
+    }
+
     const onPart = (part, p) => holds(p) && (!part.polygons && !part.paths || part.spots.some(q => far(p, q) < 1.6 * cell));
 
     const neat = item => {
       const p = item.p.map(v => Math.round(v / size * 500) * size / 500 + 0);
-      return far(p, item.p) < 2e-3 * size && holds(p) && Math.hypot(...(rest(item.part.walls, p) ?? [1])) < 1e-9 ? { ...item, p, v: f(p) } : item;
+      return far(p, item.p) < 2e-3 * size && holds(p) && !onBorder(p, item.part) && Math.hypot(...(rest(item.part.walls, p) ?? [1])) < 1e-9 ? { ...item, p, v: f(p) } : item;
     };
 
     function criticalOn(part) {
       if (part.critical) return part.critical;
       const good = part.spots.map(p => ({ p, r: rest(part.walls, p) })).filter(s => s.r).map(({ p, r }) => ({ p, merit: Math.hypot(r[0], r[1], r[2]) }));
-      if (good.length && good.filter(s => s.merit < 1e-9).length > 0.95 * good.length) return part.critical = [{ all: true, points: [], p: good[0].p, v: f(good[0].p), part }];
+      if (good.length && good.filter(s => s.merit < 1e-9).length > 0.95 * good.length) { const { p } = good.find(s => !onBorder(s.p, part)) ?? good[0]; return part.critical = [{ all: true, points: [], p, v: f(p), part }]; }
       const found = [], loose = [];
       for (const { p } of thin(good.sort((a, b) => a.merit - b.merit), (part.kind === 'edge' ? 1.2 : 2.4) * cell)) {
         const end = settle(part.walls, p);
-        if (end && onPart(part, end.p)) (end.thin ? loose : found).push({ p: end.p.map(v => (Math.abs(v) < 1e-9 * size ? 0 : v)), v: f(end.p), part });
+        if (end && onPart(part, end.p) && !onBorder(end.p, part)) (end.thin ? loose : found).push({ p: end.p.map(v => (Math.abs(v) < 1e-9 * size ? 0 : v)), v: f(end.p), part });
       }
       const spread = Math.max(...spots.map(s => s.v).filter(Number.isFinite)) - Math.min(...spots.map(s => s.v).filter(Number.isFinite)) || 1, out = thin(found, 1e-5 * size), values = [];
       for (const item of loose) { const same = values.find(group => Math.abs(group[0].v - item.v) < 1e-6 * spread); if (same) same.push(item); else values.push([item]); }
@@ -6884,7 +6891,7 @@ data-command='["setEnvironment","pmatrix"]'>
 
     function critical(chosen = null) {
       if (chosen) return criticalOn(chosen);
-      const out = corners.filter(c => !c.side && !c.singular && !isNaN(f(c.p))).map(({ p }) => ({ p, v: f(p), part: { kind: 'corner', name: 'corner' } }));
+      const out = [];
       for (const part of [...parts.filter(p => p.kind === 'edge' && !p.side), ...parts.filter(p => p.kind === 'face' && !p.side), inside]) for (const item of criticalOn(part)) if (item.all || item.many || out.every(other => other.all || other.many || far(other.p, item.p) > 1e-4 * size)) out.push(item);
       return out.sort((a, b) => b.v - a.v);
     }
@@ -6927,7 +6934,7 @@ data-command='["setEnvironment","pmatrix"]'>
       return { v, points: thin(equal, 0.01 * size).map(s => s.p.map(x => (Math.abs(x) < 1e-8 * size ? 0 : x))) };
     }
 
-    return { rank, slopeOf, singular, parts, corners, inside, spots, steep, holds, rest, climb, critical, extremes, active };
+    return { rank, slopeOf, parts, corners, meetings, inside, spots, steep, holds, rest, climb, critical, extremes, active, onBorder };
   }
 
   window.SuiteFrontier = { study, AROUND, middleOf };
@@ -7375,10 +7382,9 @@ body[data-kind="three"] #level { width: 110px; }
         <label class="only-two" title="The plane z = k"><input type="checkbox" id="plane"><span>plane <span data-tex="z=k"></span></span></label>
         <label class="only-two" title="On the map, the level curve k is drawn outside D too"><input type="checkbox" id="beyond"><span>curve <span data-tex="k"></span> outside <span data-tex="D"></span> too</span></label>
         <label title="Where f is highest and lowest, and the sides it touches there: the active constraints"><input type="checkbox" id="extremes"><i class="swatch" data-ink="max"></i><i class="swatch" data-ink="min"></i>max and min</label>
-        <label class="only-three" title="Where the gradient of f is a combination of the gradients of the constraints, on each face and edge. Inside: where it is zero"><input type="checkbox" id="critical"><i class="swatch" data-ink="critical"></i>∇f depends on ∇g</label>
-        <label class="only-three" title="Where the gradients of the active constraints are dependent: their Jacobian has rank lower than the number of constraints. Lagrange can miss a max or min here"><input type="checkbox" id="singular"><i class="swatch" data-ink="singular"></i>singular points</label>
+        <label class="only-three" title="Where the gradient of f is a combination of the gradients of the constraints, on each face and edge, without their borders: check those by hand. Inside: where it is zero"><input type="checkbox" id="critical"><i class="swatch" data-ink="critical"></i>∇f depends on ∇g</label>
         <label><input type="checkbox" id="gradient"><i class="swatch" data-ink="gradient"></i>gradient</label>
-        <label class="only-three" title="The gradients of the constraints that hold with = at the point, all drawn with the same length. On a single face or edge: only its own"><input type="checkbox" id="normals"><i class="swatch" data-ink="alongX"></i><i class="swatch" data-ink="alongY"></i><i class="swatch" data-ink="third"></i>constraints ∇g</label>
+        <label class="only-three" title="The gradients of the constraints that hold with = at the point, all drawn with the same length. On a single face or edge: only its own. With two constraints, also the plane they span: Lagrange holds where the gradient of f lies in it. Not drawn on the border of a face or edge"><input type="checkbox" id="normals"><i class="swatch" data-ink="alongX"></i><i class="swatch" data-ink="alongY"></i><i class="swatch" data-ink="third"></i>constraints ∇g</label>
         <label class="only-two" title="Slices with y fixed and with x fixed: their slopes are the partial derivatives"><input type="checkbox" id="slices"><i class="swatch" data-ink="alongX"></i><i class="swatch" data-ink="alongY"></i>partial derivatives</label>
         <div class="row only-two"><label title="Slope in the direction u"><input type="checkbox" id="direction"><i class="swatch" data-ink="direction"></i>direction</label><input type="range" id="angle" min="0" max="360" step="1" aria-label="Angle of the direction" title="Angle of u"></div>
         <label class="only-two"><input type="checkbox" id="tangent">tangent plane</label>
@@ -7398,14 +7404,14 @@ body[data-kind="three"] #level { width: 110px; }
     <button id="reset" title="Back to the starting positions and zoom">Reset view</button>
   </div>
 </div>
-<p class="muted help full-only only-three">Click a face or an edge to see only that one; click outside to go back. Drag the point to move it, drag elsewhere to turn, Shift+drag to slide, wheel to zoom. Type the solid as inequalities: <i>x²+y²+z²≤4, z≥0</i>.</p>
+<p class="muted help full-only only-three">Click a face or an edge to see only that one, or <i>corners/singularities</i> for all the points where edges meet or the constraint gradients are dependent; click outside to go back. Drag the point to move it, drag elsewhere to turn, Shift+drag to slide, wheel to zoom. Type the solid as inequalities: <i>x²+y²+z²≤4, z≥0</i>.</p>
 <p class="muted help full-only only-two">Drag the point on the map or on the surface, or click the map to put it there. Leave <i>D</i> empty for the whole square, or type inequalities: <i>x²+y²≤4, y≥0</i>. Drag a graph to move or turn it, Shift+drag to slide the surface, wheel to zoom.</p>
 
 <script>
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 const { css, hex, mix } = SuiteSpace, { dot, cross, unit, plus, short, texNumber, LIGHT } = SuiteSurface;
-const INITIAL = { f: 'x^{2}-y^{2}', region: '', size: 3, show: 'both', point: [1, 0.5], k: 0, follow: true, angle: 30, values: '', sharp: 0, white: false, family: true, plane: true, gradient: true, slices: false, direction: false, tangent: false, floor: true, opacity: 1, line: true, beyond: false, extremes: false, kind: 'two', f3: 'xy+z', solid: 'x^{2}+y^{2}+z^{2}\\leqslant4,z\\geqslant0', point3: [1, -1, Math.SQRT2], k3: 0, follow3: true, axis: null, cutAt: 0.5, flip: false, part: null, normals: true, critical: false, singular: false };
-const FIELDS = ['f', 'region', 'values', 'f3', 'solid'], CHECKS = ['line', 'beyond', 'extremes', 'normals', 'critical', 'singular', 'white', 'family', 'plane', 'gradient', 'slices', 'direction', 'tangent', 'floor'];
+const INITIAL = { f: 'x^{2}-y^{2}', region: '', size: 3, show: 'both', point: [1, 0.5], k: 0, follow: true, angle: 30, values: '', sharp: 0, white: false, family: true, plane: true, gradient: true, slices: false, direction: false, tangent: false, floor: true, opacity: 1, line: true, beyond: false, extremes: false, kind: 'two', f3: 'xy+z', solid: 'x^{2}+y^{2}+z^{2}\\leqslant4,z\\geqslant0', point3: [1, -1, Math.SQRT2], k3: 0, follow3: true, axis: null, cutAt: 0.5, flip: false, part: null, normals: true, critical: false };
+const FIELDS = ['f', 'region', 'values', 'f3', 'solid'], CHECKS = ['line', 'beyond', 'extremes', 'normals', 'critical', 'white', 'family', 'plane', 'gradient', 'slices', 'direction', 'tangent', 'floor'];
 const EXAMPLES = [
   ['Saddle x² − y²', 'x^{2}-y^{2}', '', 3, [1, 0.5]],
   ['Bowl x² + y²', 'x^{2}+y^{2}', '', 2, [1, 0.5]],
@@ -7430,7 +7436,7 @@ const EXAMPLES3 = [
   ['Distance² from (2, 1, 0) on an ellipsoid', '(x-2)^{2}+(y-1)^{2}+z^{2}', '\\frac{x^{2}}{4}+y^{2}+z^{2}\\leqslant1'],
 ];
 const COLD = [28, 92, 232], HOT = [228, 44, 38], WHITE = [250, 250, 250];
-const INKS = { gradient: '#ffd21f', alongX: '#5cf2ff', alongY: '#7dff5a', direction: '#ffffff', third: '#ff7a1a', max: '#8f0d12', min: '#0a2a8c', critical: '#c77dff', singular: '#111418' };
+const INKS = { gradient: '#ffd21f', alongX: '#5cf2ff', alongY: '#7dff5a', direction: '#ffffff', third: '#ff7a1a', plane: '#4fd6a8', corner: '#ffa51f', max: '#8f0d12', min: '#0a2a8c', critical: '#c77dff', singular: '#111418' };
 const PIXELS = 320, CELLS = 150, MESH = 46, HALO = '#151a22';
 
 let state = structuredClone(INITIAL), model = null, body = null, hover = null, message = '', timer = 0, legend = null, picture = null, layer = null;
@@ -8001,17 +8007,19 @@ function readBody() {
   const peaks = new Map(), peak = (sign, part = null) => { const key = sign + (part?.id ?? ''); if (!peaks.has(key)) peaks.set(key, study.extremes(sign, part)); return peaks.get(key); };
   const range = spanOf(study.spots, p => (study.holds(p) ? f(p) : NaN), solid.cell, LEANING, (sign, top) => { const { p, v } = Number.isFinite(top.v) ? study.climb(top.p, top.walls, sign, true) : top; return { best: sign * v, at: p }; });
   body = { f, slope, solid, study, range, low, high, size, steep: study.steep, peak, parts: study.parts, meshes: new Map(), caps: null };
-  if (state.part && !partNow()) state.part = null;
+  if (state.part && !partNow() && !(state.part === 'corners' && study.meetings.length)) state.part = null;
   if (!state.follow3 && !(state.k3 >= range.low && state.k3 <= range.high)) state.k3 = tidy((range.low + range.high) / 2);
   settlePoint();
   showParts();
 }
 
 const partNow = () => body?.parts.find(part => part.id && part.id === state.part) ?? null;
+const cornersNow = () => (body && state.part === 'corners' ? body.study.meetings.map(({ p }) => p) : null);
 const wallsHere = () => { const part = partNow(); return part ? part.walls : body.study.active(state.point3).slice(0, 3).map(({ wall }) => wall); };
+const borderHere = () => body.study.onBorder(state.point3, partNow());
 const cutSign = () => (state.axis === 1 ? 1 : -1) * (state.flip ? -1 : 1);
 function cutNow() {
-  if (state.axis === null || !body || partNow()) return null;
+  if (state.axis === null || !body || partNow() || cornersNow()) return null;
   const { low, high, size } = body, axis = state.axis, raw = low[axis] + (high[axis] - low[axis]) * Math.max(0.0015, Math.min(0.9985, state.cutAt)), fine = 10 ** Math.floor(Math.log10(size / 200)), round = Number((Math.round(raw / fine) * fine).toPrecision(8));
   const at = round > low[axis] + 1e-4 * size && round < high[axis] - 1e-4 * size ? round : raw, sign = cutSign();
   const key = [axis, at, sign].join();
@@ -8129,6 +8137,7 @@ function placePoint(p, hit) {
 function settlePoint() {
   const { solid, study, size } = body, part = partNow(), cut = cutNow(), p = [...state.point3], far = (a, b) => Math.hypot(...a.map((v, k) => v - b[k]));
   const nearestOf = list => { let best = null, least = Infinity; for (const q of list) { const d = far(q, p); if (d < least && !isNaN(body.f(q))) { least = d; best = q; } } return best; };
+  if (cornersNow()) { state.inner = false; state.point3 = [...(nearestOf(cornersNow()) ?? p)]; return; }
   if (part) {
     const q = SuiteSolid.project(part.walls, p, solid.cell) ?? p;
     if (study.holds(q) && far(q, p) < 1e-3 * size && part.spots.some(s => far(s, q) < 1.6 * solid.cell)) return;
@@ -8159,14 +8168,20 @@ function steadyNow() {
 function bodyExtremes() {
   const { range } = body, part = partNow(), scale = 1e-9 * (Math.abs(range.low) + Math.abs(range.high));
   if (part && steadyNow() !== null) return [];
+  const list = cornersNow();
+  if (list) {
+    const values = list.map(body.f), ends = [Math.max(...values), Math.min(...values)];
+    if (list.length < 2 || ends[0] - ends[1] <= scale) return [];
+    return ends.map((v, k) => { const points = list.filter((_, i) => Math.abs(values[i] - v) <= scale); return { sign: k ? -1 : 1, name: k ? 'min' : 'max', v: Math.abs(v) < scale ? 0 : v, points, many: false }; });
+  }
   return [1, -1].map((sign, k) => {
     if (range.flat || range.cut[1 - k]) return null;
     const { v, points } = body.peak(sign, part);
     return { sign, name: sign > 0 ? 'max' : 'min', v, points, many: points.length > 12 };
   }).filter(Boolean).map(one => ({ ...one, v: Math.abs(one.v) < scale ? 0 : one.v }));
 }
-const singularNow = () => { if (!state.singular) return []; const key = state.part ?? ''; body.odd ??= new Map(); if (!body.odd.has(key)) body.odd.set(key, body.study.singular(partNow())); return body.odd.get(key); };
-const criticalNow = () => { if (!state.critical) return []; const key = state.part ?? ''; body.found ??= new Map(); if (!body.found.has(key)) body.found.set(key, body.study.critical(partNow())); return body.found.get(key); };
+const kindOf = ({ corner, singular }) => ({ ink: singular ? INKS.singular : INKS.corner, name: singular ? 'singular' : 'corner', title: [corner && 'Edges meet here', singular && 'The gradients of the constraints are dependent here'].filter(Boolean).join('. ') });
+const criticalNow = () => { if (!state.critical || cornersNow()) return []; const key = state.part ?? ''; body.found ??= new Map(); if (!body.found.has(key)) body.found.set(key, body.study.critical(partNow())); return body.found.get(key); };
 
 function drawBody(view) {
   if (!body) return;
@@ -8189,15 +8204,21 @@ function drawBody(view) {
   const p0 = state.point3, v0 = f(p0), marks = criticalNow(), dot = (p, ink, wide, above) => { const at = to(p); lineList.push({ points: [...at, ...at], ink: hex('#ffffff'), width: wide + 2.6, lift: size * above / view.deep, ghost: 0.25 }, { points: [...at, ...at], ink: hex(ink), width: wide, lift: size * (above + 0.006) / view.deep, ghost: 0.35 }); };
   const keeps = keepNow();
   for (const item of marks) if (!item.all) for (const p of item.many ? item.points : [item.p]) if (keeps(p)) dot(p, INKS.critical, item.many ? 4.5 : 8, 0.028);
-  for (const { p } of singularNow()) if (keeps(p)) dot(p, INKS.singular, 8, 0.032);
-  const g0 = slope(p0), fine = g0.every(Number.isFinite), active = wallsHere();
+  if (cornersNow() || hover === 'corners') for (const spot of body.study.meetings) if (keeps(spot.p)) dot(spot.p, kindOf(spot).ink, 9, 0.03);
+  const g0 = slope(p0), fine = g0.every(Number.isFinite), active = borderHere() ? [] : wallsHere(), sheets = [];
   if (state.normals) active.forEach((wall, k) => { const n = unit(body.study.slopeOf(wall, p0)); if (Math.hypot(...n)) arrow(p0, plus(p0, n, size * 0.17), [INKS.alongX, INKS.alongY, INKS.third][k], 0.4); });
+  if (state.normals && active.length === 2 && body.study.rank(active, p0) === 2) {
+    const [a, b] = active.map(wall => unit(body.study.slopeOf(wall, p0))), n = unit(cross(a, b)), across = cross(n, a), half = size * 0.24, side = SuiteSurface.dot(n, plus(view.eye, p0, -1)) < 0 ? -1 : 1, wall = n.map(v => v * side);
+    const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([s, t]) => to(plus(plus(p0, a, s * half), across, t * half)));
+    sheets.push({ corners, wall: [...wall, -SuiteSurface.dot(wall, to(p0))], ink: hex(INKS.plane), alpha: 0.2 });
+    lineList.push({ points: corners.flatMap((q, k) => [...q, ...corners[(k + 1) % 4]]), ink: hex(INKS.plane), width: 1.2, lift: 0 });
+  }
   if (state.gradient && fine && Math.hypot(...g0) > 1e-9 * body.steep) arrow(p0, plus(p0, unit(g0), arrowLength(g0)), INKS.gradient, 0.45);
   const steps = state.family && !range.flat ? SuiteSpace.niceStep(tall, 12) : 0, meshes = [];
   if (!chosenEdge) meshes.push({ surface: meshNow(), opacity: state.opacity, marked: true, walls: cut ? [[0, 1, 2].map(k => (k === cut.axis ? cut.sign : 0)).concat(-cut.sign * (cut.at - low[cut.axis]) / size)] : [] });
   if (cap) meshes.push({ surface: cap.surface, plain: true, marked: true });
   bodyScene.render(view, {
-    matrix: view.matrix(low, unitOf), meshes, ramp: rampOf().table, sky: dark ? [20, 24, 32] : [255, 255, 255], pale: dark ? 0 : 0.16, dim: 0.36, light: unit(LIGHT), lines: lineList,
+    matrix: view.matrix(low, unitOf), meshes, ramp: rampOf().table, sky: dark ? [20, 24, 32] : [255, 255, 255], pale: dark ? 0 : 0.16, dim: 0.36, light: unit(LIGHT), lines: lineList, sheets,
     marks: range.flat ? null : { level: state.line ? (state.k3 - range.low) / tall : -10, start: (Math.ceil(range.low / (steps || 1)) * (steps || 1) - range.low) / tall, gap: steps / tall, thick: 1, faint: state.white ? [0.08, 0.1, 0.14, 0.42] : [1, 1, 1, 0.5] },
   });
   const extremes = extremesNow();
@@ -8215,6 +8236,7 @@ const bodySpace = SuiteSpace.create({ canvas: $('#bodySpace'), draw: drawBody, o
     const at = view.P(state.point3);
     if (!(Math.hypot(at[0] - px, at[1] - py) < 15)) return null;
     return (_, a, b) => {
+      if (cornersNow()) { const { P } = bodySpace.view(), p = cornersNow().map(p => ({ p, far: Math.hypot(P(p)[0] - a, P(p)[1] - b) })).reduce((m, n) => (n.far < m.far ? n : m)).p; if (p.some((v, k) => v !== state.point3[k])) update({ point3: [...p] }); return; }
       const part = partNow();
       if (part?.kind === 'edge') { const hit = edgeAt(bodySpace.view().P, a, b, [], 60); if (hit) placePoint(hit.p, part); return; }
       const { P } = bodySpace.view(), hit = pickFrom(shownFaces(P), P, a, b, keepNow());
@@ -8244,6 +8266,8 @@ function showParts() {
     box.append(word);
     list.forEach((part, k) => add(k + 1, part.id, `Only ${part.name.toLowerCase()}`));
   }
+  const many = body.study.meetings.length;
+  if (many) add(many === 1 ? '1 corner/singularity' : `${many} corners/singularities`, 'corners', 'All together: the points where edges meet, and the singular points, where the gradients of the active constraints are dependent (their Jacobian has rank lower than the number of constraints). Lagrange does not find them: compare f there by hand');
 }
 function setHover(id) {
   if (hover === id) return;
@@ -8259,7 +8283,7 @@ $('#bodySpace').addEventListener('pointerup', e => {
   touched = null;
   if (!from || !body || Math.hypot(e.clientX - from[0], e.clientY - from[1]) > 3) return;
   const x = e.clientX - box.left, y = e.clientY - box.top, { P } = bodySpace.view(), keeps = keepNow();
-  const mark = [...singularNow().map(item => item.p), ...criticalNow().filter(item => !item.all).flatMap(item => (item.many ? item.points : [item.p])), ...bodyExtremesShown()].filter(keeps).map(p => ({ p, far: Math.hypot(P(p)[0] - x, P(p)[1] - y) })).filter(m => m.far < 9).sort((a, b) => a.far - b.far)[0];
+  const mark = [...(cornersNow() ?? []), ...criticalNow().filter(item => !item.all).flatMap(item => (item.many ? item.points : [item.p])), ...bodyExtremesShown()].filter(keeps).map(p => ({ p, far: Math.hypot(P(p)[0] - x, P(p)[1] - y) })).filter(m => m.far < 9).sort((a, b) => a.far - b.far)[0];
   if (mark) { goTo(mark.p); return; }
   const hit = hitAt(x, y);
   if (!hit) { if (state.part) choose(null); return; }
@@ -8292,16 +8316,16 @@ function showPoints() {
   if (!current() || message) return;
   const extremes = extremesNow(), size = current().size, same = (a, b) => Math.hypot(...a.map((v, k) => v - b[k])) < 3e-3 * size, taken = [];
   const add = (tag, ink, text, p, v, place, title) => rows.push({ tag, ink, text, p, v, place, title });
-  const marks = solidOn() ? [...singularNow().map(item => ({ ...item, odd: true, part: { name: 'singular' } })), ...criticalNow()] : [];
+  const marks = solidOn() ? criticalNow() : [], spots = solidOn() && cornersNow() ? body.study.meetings : [];
   for (const { name, v, points, many, sides } of extremes) {
     if (many) { add(name, INKS[name], 'many points', points[0], v, '', 'f has this value at infinitely many points'); continue; }
-    for (const p of points) { const item = marks.find(m => !m.all && !m.many && same(m.p, p)); if (item) taken.push(item); add(name, INKS[name], at(p), p, v, item?.part.name ?? (sides ? '' : ''), name === 'max' ? 'Highest value' : 'Lowest value'); }
+    for (const p of points) { const item = marks.find(m => !m.all && !m.many && same(m.p, p)); if (item) taken.push(item); add(name, INKS[name], at(p), p, v, item?.part.name ?? (spots.length ? kindOf(spots.find(spot => same(spot.p, p))).name : ''), name === 'max' ? 'Highest value' : 'Lowest value'); }
   }
-  for (const item of marks) if (!taken.includes(item)) add('', item.odd ? INKS.singular : INKS.critical, item.all ? 'every point' : item.many ? 'a line of points' : at(item.p), item.p, item.v, item.part.name, item.odd ? 'The gradients of the constraints are dependent here' : '∇f is a combination of the gradients of the constraints here');
+  for (const spot of spots) if (!extremes.some(one => one.points.some(q => same(spot.p, q)))) { const { ink, name, title } = kindOf(spot); add('', ink, at(spot.p), spot.p, body.f(spot.p), name, title); }
+  for (const item of marks) if (!taken.includes(item)) add('', INKS.critical, item.all ? 'every point' : item.many ? 'a line of points' : at(item.p), item.p, item.v, item.part.name, '∇f is a combination of the gradients of the constraints here');
   rows.sort((a, b) => b.v - a.v || (b.tag === 'max') - (a.tag === 'max') || (a.tag === 'min') - (b.tag === 'min'));
   if (solidOn() && state.extremes && steadyNow() !== null) rows.push({ note: `f = ${num(steadyNow())} everywhere here` });
-  if (solidOn() && state.critical && !criticalNow().length) rows.push({ note: '∇f never depends on ∇g here' });
-  if (solidOn() && state.singular && !singularNow().length) rows.push({ note: 'no singular points here' });
+  if (solidOn() && state.critical && !cornersNow() && !criticalNow().length) rows.push({ note: 'Lagrange finds no points here' });
   for (const row of rows.slice(0, 60)) {
     const b = document.createElement('button'), dot = document.createElement('span'), value = document.createElement('b'), place = document.createElement('i');
     dot.style.color = row.ink; dot.textContent = row.tag || '●'; dot.style.fontWeight = row.tag ? 700 : 400;
@@ -8324,11 +8348,12 @@ function showBody(line, word) {
   line(`(x,y,z)=${list(p, 1e-7 * body.size)}`);
   if (isNaN(v)) { word('f is not defined here'); return; }
   line(`f=${num(v, 4)}`);
-  const fine = g.every(Number.isFinite), active = wallsHere();
+  const fine = g.every(Number.isFinite), active = wallsHere(), border = borderHere();
   if (state.gradient && fine) line(`\\nabla f=${list(g, 1e-7 * body.steep)}`);
-  if (state.normals) active.forEach((wall, k) => { const n = study.slopeOf(wall, p); if (n.every(Number.isFinite)) line(`\\nabla g${active.length > 1 ? '_' + (k + 1) : ''}=${list(n, 1e-7 * Math.hypot(...n))}`, 'Gradient of a constraint that holds with = here'); });
+  if (state.normals && !border) active.forEach((wall, k) => { const n = study.slopeOf(wall, p); if (n.every(Number.isFinite)) line(`\\nabla g${active.length > 1 ? '_' + (k + 1) : ''}=${list(n, 1e-7 * Math.hypot(...n))}`, 'Gradient of a constraint that holds with = here'); });
   if (!fine && state.gradient) word('not differentiable here');
-  const rest = fine && active.length < 3 ? study.rest(active, p) : null;
+  if (border && (state.normals || state.critical)) word(`${partNow()?.kind === 'face' ? 'edge of this face' : 'corner'}: not found by Lagrange here, check it by hand`);
+  const rest = fine && !border && active.length < 3 ? study.rest(active, p) : null;
   if ((state.normals || state.critical) && rest && Math.hypot(...rest.slice(0, 3)) < 2e-6) word(active.length === 0 ? '∇f = 0 here' : Math.hypot(...g) < 1e-9 * body.steep ? '∇f = 0 here' : active.length === 1 ? '∇f is parallel to ∇g' : '∇f is a combination of ∇g₁ and ∇g₂');
   const walls = partNow() ? active : study.active(p).map(({ wall }) => wall), full = study.rank(walls, p);
   if (full < walls.length) word(`singular point: rank J = ${full} < ${walls.length}`);
@@ -8441,7 +8466,7 @@ function setState(saved) {
   const text = v => typeof v === 'string', flag = v => typeof v === 'boolean', between = (a, b) => v => Number.isFinite(v) && v >= a && v <= b;
   state = {
     f: pick('f', text), f3: pick('f3', text), solid: pick('solid', text), kind: pick('kind', v => ['two', 'three'].includes(v)), point3: [...pick('point3', v => Array.isArray(v) && v.length === 3 && v.every(Number.isFinite))], k3: pick('k3', Number.isFinite), follow3: pick('follow3', flag),
-    axis: pick('axis', v => [null, 0, 1, 2].includes(v)), cutAt: pick('cutAt', between(0, 1)), flip: pick('flip', flag), part: pick('part', v => v === null || /^[fe]\d+$/.test(v)), inner: saved?.inner === true, region: pick('region', text), values: pick('values', text), size: pick('size', between(0.1, 100)), show: pick('show', v => ['map', 'both', 'surface'].includes(v)),
+    axis: pick('axis', v => [null, 0, 1, 2].includes(v)), cutAt: pick('cutAt', between(0, 1)), flip: pick('flip', flag), part: pick('part', v => v === null || /^([fe]\d+|corners)$/.test(v)), inner: saved?.inner === true, region: pick('region', text), values: pick('values', text), size: pick('size', between(0.1, 100)), show: pick('show', v => ['map', 'both', 'surface'].includes(v)),
     point: [...pick('point', v => Array.isArray(v) && v.length === 2 && v.every(Number.isFinite))], k: pick('k', Number.isFinite), angle: pick('angle', between(0, 360)), sharp: pick('sharp', between(0, 1)), opacity: pick('opacity', between(0.2, 1)),
     follow: pick('follow', flag), ...Object.fromEntries(CHECKS.map(key => [key, pick(key, flag)])), line: flag(saved?.line) ? saved.line : pick('plane', flag),
   };
