@@ -3509,7 +3509,7 @@ data-command='["setEnvironment","pmatrix"]'>
   const NAMED = new Set(['operatorname', 'mathrm', 'text', 'mathit', 'mathop', 'textrm']);
 
   function tokenize(latex, vars, more = {}) {
-    const s = latex.replace(/\{,\}/g, '.');
+    const s = latex.replace(/\{,\}/g, '.').replace(/[\^_]\s*\{\s*\}/g, '');
     const names = [...Object.keys(FUNCS), ...Object.keys(more), ...Object.keys(CONSTS), ...vars, 'if'].sort((a, b) => b.length - a.length);
     const out = [];
     let i = 0;
@@ -6922,8 +6922,11 @@ data-command='["setEnvironment","pmatrix"]'>
       return { p, v: sign * best };
     }
 
+    const beside = (part, p) => part.spots.some(q => far(p, q) < 1.6 * cell);
+    const borders = face => face.borders ??= parts.filter(edge => edge.kind === 'edge' && edge.indexes.includes(face.indexes[0]) && edge.spots.every(p => beside(face, p)));
+
     function extremes(sign, chosen = null) {
-      const pool = chosen ? [...spots.filter(s => s.part === chosen), ...corners.filter(c => chosen.spots.some(q => far(q, c.p) < 1e-5 * size)).map(({ p }) => ({ p, walls: null, kind: 'corner', v: f(p) })), ...(chosen.kind === 'face' ? spots.filter(s => s.kind === 'edge' && s.part.indexes.includes(chosen.indexes[0]) && chosen.spots.some(q => far(q, s.p) < 1e-5 * size)) : [])] : spots;
+      const pool = chosen ? [...spots.filter(s => s.part === chosen), ...corners.filter(c => beside(chosen, c.p) && chosen.walls.every(wall => active(c.p).some(one => one.wall === wall))).map(({ p }) => ({ p, walls: null, kind: 'corner', v: f(p) })), ...(chosen.kind === 'face' ? spots.filter(s => s.kind === 'edge' && borders(chosen).includes(s.part)) : [])] : spots;
       const values = pool.map(s => s.v).filter(Number.isFinite), top = sign * Math.max(...values.map(v => sign * v)), wide = Math.max(...values) - Math.min(...values), out = [];
       for (const kind of ['corner', 'edge', 'face', 'inside']) {
         const close = pool.filter(s => s.kind === kind && sign * (top - s.v) <= 0.08 * wide).sort((a, b) => sign * (b.v - a.v));
@@ -6934,7 +6937,7 @@ data-command='["setEnvironment","pmatrix"]'>
       return { v, points: thin(equal, 0.01 * size).map(s => s.p.map(x => (Math.abs(x) < 1e-8 * size ? 0 : x))) };
     }
 
-    return { rank, slopeOf, parts, corners, meetings, inside, spots, steep, holds, rest, climb, critical, extremes, active, onBorder };
+    return { rank, slopeOf, parts, corners, meetings, inside, spots, steep, holds, rest, climb, critical, extremes, active, onBorder, borders };
   }
 
   window.SuiteFrontier = { study, AROUND, middleOf };
@@ -7291,10 +7294,10 @@ body[data-kind="two"] .only-three, body[data-kind="three"] .only-two { display: 
 #points { overflow: hidden auto; font-size: 12.5px; margin-right: -18px; }
 #sizeBox[hidden] { display: none; }
 #points:empty { display: none; }
-#points button { display: flex; gap: 6px; width: 100%; min-height: 0; padding: 0 4px; border: 0; background: none; font-size: inherit; line-height: 19px; text-align: left; white-space: nowrap; font-variant-numeric: tabular-nums; }
+#points button { display: flex; gap: 4px; width: 100%; min-height: 0; padding: 0 2px; border: 0; background: none; font-size: inherit; line-height: 19px; text-align: left; white-space: nowrap; font-variant-numeric: tabular-nums; }
 #points button:hover { background: var(--accent-soft); }
-#points button:disabled { opacity: 1; color: var(--text2); }
-#points b { min-width: 2.6em; }
+#points button:disabled { opacity: 1; color: var(--text2); white-space: normal; line-height: 1.3; padding-right: 20px; }
+#points b { min-width: 2.6em; flex-shrink: 0; }
 #points i { margin-left: auto; font-style: normal; color: var(--text3); }
 #parts { position: absolute; z-index: 1; left: 8px; top: 8px; right: 210px; display: flex; flex-wrap: wrap; align-items: center; gap: 3px; font-size: 12.5px; color: var(--text2); }
 #parts button { min-height: 0; min-width: 21px; padding: 1px 6px; font-size: 12px; line-height: 17px; background: var(--surface); }
@@ -7856,7 +7859,8 @@ function wholeCurve({ x, y, w, h }) {
   return model.wide.curve;
 }
 
-function markExtremes(g, extremes, place, w, h, hidden = () => false) {
+function markExtremes(g, extremes, place, w, h, hidden = () => false, avoid = []) {
+  const steps = avoid.flatMap(([p, q]) => Array.from({ length: 13 }, (_, k) => p.map((v, a) => v + (q[a] - v) * k / 12)));
   for (const { name, v, points, many } of extremes) points.forEach((p, k) => {
     const [x, y] = place(p);
     g.globalAlpha = hidden(p) ? 0.35 : 1;
@@ -7864,7 +7868,8 @@ function markExtremes(g, extremes, place, w, h, hidden = () => false) {
     if (!(many && k)) {
       const text = `${name} ${short(v, 4)}`;
       g.font = '600 12px system-ui, sans-serif';
-      const wide = g.measureText(text).width + 10, a = Math.max(2, Math.min(w - wide - 2, x + (x + wide + 12 > w ? -wide - 9 : 9))), b = Math.max(2, Math.min(h - 20, y - 24));
+      const wide = g.measureText(text).width + 10, right = x + wide + 12 > w ? -wide - 9 : 9, left = -wide - right, hits = ([a, b]) => steps.filter(([s, t]) => s > a - 7 && s < a + wide + 7 && t > b - 7 && t < b + 25).length;
+      const [a, b] = [[right, -24], [left, -24], [right, 7], [left, 7]].map(([s, t]) => [Math.max(2, Math.min(w - wide - 2, x + s)), Math.max(2, Math.min(h - 20, y + t))]).reduce((best, spot) => (hits(spot) < hits(best) ? spot : best));
       g.fillStyle = INKS[name]; g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 1.4;
       g.beginPath(); g.roundRect(a, b, wide, 18, 5); g.fill(); g.stroke();
       g.fillStyle = '#fff'; g.textAlign = 'left'; g.textBaseline = 'middle';
@@ -8086,9 +8091,7 @@ function meshNow() {
   return body.meshes.get(key);
 }
 const edgesNow = () => body.parts.filter(part => part.kind === 'edge');
-function bordersOf(face) {
-  return face.borders ??= edgesNow().filter(edge => edge.indexes.includes(face.indexes[0]) && face.spots.some(q => Math.hypot(...q.map((v, k) => v - edge.spots[0][k])) < 1e-5 * body.size));
-}
+const bordersOf = face => body.study.borders(face);
 const segmentsOf = edge => edge.segments ??= edge.paths.flatMap(path => path.slice(1).map((p, k) => [path[k], p]));
 function keepSegments(segments, cut) {
   if (!cut) return segments;
@@ -8165,6 +8168,8 @@ function steadyNow() {
   return part.steady.v;
 }
 
+const atLimit = p => body.study.active(p).some(({ wall }) => wall.side);
+const endlessNow = () => (!state.extremes || !body.solid.cut || body.range.flat || cornersNow() || (partNow() && steadyNow() !== null) ? [] : [1, -1].filter((sign, k) => !body.range.cut[1 - k] && body.peak(sign, partNow()).points.every(atLimit)));
 function bodyExtremes() {
   const { range } = body, part = partNow(), scale = 1e-9 * (Math.abs(range.low) + Math.abs(range.high));
   if (part && steadyNow() !== null) return [];
@@ -8176,7 +8181,8 @@ function bodyExtremes() {
   }
   return [1, -1].map((sign, k) => {
     if (range.flat || range.cut[1 - k]) return null;
-    const { v, points } = body.peak(sign, part);
+    const { v, points: all } = body.peak(sign, part), points = all.filter(p => !atLimit(p));
+    if (!points.length) return null;
     return { sign, name: sign > 0 ? 'max' : 'min', v, points, many: points.length > 12 };
   }).filter(Boolean).map(one => ({ ...one, v: Math.abs(one.v) < scale ? 0 : one.v }));
 }
@@ -8206,14 +8212,18 @@ function drawBody(view) {
   for (const item of marks) if (!item.all) for (const p of item.many ? item.points : [item.p]) if (keeps(p)) dot(p, INKS.critical, item.many ? 4.5 : 8, 0.028);
   if (cornersNow() || hover === 'corners') for (const spot of body.study.meetings) if (keeps(spot.p)) dot(spot.p, kindOf(spot).ink, 9, 0.03);
   const g0 = slope(p0), fine = g0.every(Number.isFinite), active = borderHere() ? [] : wallsHere(), sheets = [];
-  if (state.normals) active.forEach((wall, k) => { const n = unit(body.study.slopeOf(wall, p0)); if (Math.hypot(...n)) arrow(p0, plus(p0, n, size * 0.17), [INKS.alongX, INKS.alongY, INKS.third][k], 0.4); });
+  const up = state.gradient && fine && Math.hypot(...g0) > 1e-6 * body.steep ? unit(g0) : null, normals = state.normals ? active.map(wall => unit(body.study.slopeOf(wall, p0))) : [], along = up ? normals.findIndex(n => SuiteSurface.dot(n, up) > 0.999) : -1, reach = size * 0.17, drawn = [];
+  const point = (from, end, ink, ghost) => { drawn.push([from, end]); arrow(from, end, ink, ghost); };
+  let rise = up ? Math.max(size * 0.09, arrowLength(g0)) : 0;
+  if (along >= 0) rise = rise < reach ? Math.min(rise, size * 0.1) : Math.max(rise, size * 0.25);
+  normals.forEach((n, k) => { if (Math.hypot(...n)) point(k === along && rise < reach ? plus(p0, n, rise) : p0, plus(p0, n, reach), [INKS.alongX, INKS.alongY, INKS.third][k], 0.4); });
   if (state.normals && active.length === 2 && body.study.rank(active, p0) === 2) {
     const [a, b] = active.map(wall => unit(body.study.slopeOf(wall, p0))), n = unit(cross(a, b)), across = cross(n, a), half = size * 0.24, side = SuiteSurface.dot(n, plus(view.eye, p0, -1)) < 0 ? -1 : 1, wall = n.map(v => v * side);
     const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([s, t]) => to(plus(plus(p0, a, s * half), across, t * half)));
     sheets.push({ corners, wall: [...wall, -SuiteSurface.dot(wall, to(p0))], ink: hex(INKS.plane), alpha: 0.2 });
     lineList.push({ points: corners.flatMap((q, k) => [...q, ...corners[(k + 1) % 4]]), ink: hex(INKS.plane), width: 1.2, lift: 0 });
   }
-  if (state.gradient && fine && Math.hypot(...g0) > 1e-9 * body.steep) arrow(p0, plus(p0, unit(g0), arrowLength(g0)), INKS.gradient, 0.45);
+  if (up) point(along >= 0 && rise > reach ? plus(p0, up, reach) : p0, plus(p0, up, rise), INKS.gradient, 0.45);
   const steps = state.family && !range.flat ? SuiteSpace.niceStep(tall, 12) : 0, meshes = [];
   if (!chosenEdge) meshes.push({ surface: meshNow(), opacity: state.opacity, marked: true, walls: cut ? [[0, 1, 2].map(k => (k === cut.axis ? cut.sign : 0)).concat(-cut.sign * (cut.at - low[cut.axis]) / size)] : [] });
   if (cap) meshes.push({ surface: cap.surface, plain: true, marked: true });
@@ -8223,7 +8233,7 @@ function drawBody(view) {
   });
   const extremes = extremesNow();
   after(() => {
-    if (extremes.length) { const faces = shownFaces(P); markExtremes(g, extremes.map(one => ({ ...one, points: one.points.filter(keeps) })), P, view.w, view.h, p => behind(faces, P, p, size, keeps)); }
+    if (extremes.length) { const faces = shownFaces(P); markExtremes(g, extremes.map(one => ({ ...one, points: one.points.filter(keeps) })), P, view.w, view.h, p => behind(faces, P, p, size, keeps), drawn.map(pair => pair.map(P))); }
     if (!isNaN(v0)) dotOn(g, ...P(p0));
   });
 }
@@ -8325,6 +8335,7 @@ function showPoints() {
   for (const item of marks) if (!taken.includes(item)) add('', INKS.critical, item.all ? 'every point' : item.many ? 'a line of points' : at(item.p), item.p, item.v, item.part.name, '∇f is a combination of the gradients of the constraints here');
   rows.sort((a, b) => b.v - a.v || (b.tag === 'max') - (a.tag === 'max') || (a.tag === 'min') - (b.tag === 'min'));
   if (solidOn() && state.extremes && steadyNow() !== null) rows.push({ note: `f = ${num(steadyNow())} everywhere here` });
+  if (solidOn()) for (const sign of endlessNow()) rows.push({ note: sign > 0 ? 'no max found: the highest value is where the drawing stops' : 'no min found: the lowest value is where the drawing stops' });
   if (solidOn() && state.critical && !cornersNow() && !criticalNow().length) rows.push({ note: 'Lagrange finds no points here' });
   for (const row of rows.slice(0, 60)) {
     const b = document.createElement('button'), dot = document.createElement('span'), value = document.createElement('b'), place = document.createElement('i');
