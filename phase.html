@@ -4789,20 +4789,23 @@ data-command='["setEnvironment","pmatrix"]'>
   function read(sources) {
     const parts = sources.map(latex => SuiteFormula.compile(latex, VARS)), trees = parts.map(part => part.tree);
     const slopes = trees.map(tree => ['x', 'y'].map(name => SuiteFormula.derivative(tree, name)));
-    return { trees, usesAlpha: trees.some(tree => uses(tree, 'alpha')), at: alpha => systemAt(parts, slopes, alpha) };
+    return { trees, usesAlpha: trees.some(tree => uses(tree, 'alpha')), at: alpha => systemAt(parts, slopes, alpha), matrix: alpha => matrixAt(slopes, alpha) };
   }
+
+  const PROBE = [0.317, -0.731];
+  const matrixAt = (slopes, alpha, [x, y] = PROBE) => slopes.map(row => row.map(slope => slope({ x, y, alpha })));
 
   function systemAt(parts, slopes, alpha) {
     const rate = ([x, y]) => {
       const v = { x, y, alpha }, a = parts[0].f(v), b = parts[1].f(v);
       return isNaN(a) || isNaN(b) ? null : [a, b];
     };
-    const jacobian = ([x, y]) => slopes.map(row => row.map(slope => slope({ x, y, alpha })));
+    const jacobian = p => matrixAt(slopes, alpha, p);
     return { rate, jacobian, linear: linearOf(rate, jacobian) };
   }
 
   function linearOf(rate, jacobian) {
-    const J = jacobian([0.317, -0.731]), base = rate([0.317, -0.731]);
+    const J = jacobian(PROBE), base = rate(PROBE);
     if (!base || !J.flat().every(Number.isFinite)) return null;
     const size = Math.max(1, ...J.flat().map(Math.abs)), shift = base.map((v, i) => v - J[i][0] * 0.317 + J[i][1] * 0.731);
     for (let k = 0; k < 16; k++) {
@@ -4993,8 +4996,9 @@ data-command='["setEnvironment","pmatrix"]'>
     const tests = [0.137, 0.371, 0.629, 0.883].map(k => low + (high - low) * k);
     if (!model.usesAlpha || tests.some(alpha => !model.at(alpha).linear)) return null;
     const about = alpha => { const { linear } = model.at(alpha); return linear && classify(linear.J); };
-    const FORMS = [([[a, b], [c, d]]) => a * d - b * c, ([[a], [, d]]) => a + d, ([[a, b], [c, d]]) => (a - d) ** 2 + 4 * b * c], borders = [];
-    for (const form of FORMS) for (const alpha of SuitePlot.zeros(alpha => { const { linear } = model.at(alpha); return linear ? form(linear.J) : NaN; }, low, high)) {
+    const FORMS = [([[a, b], [c, d]]) => a * d - b * c, ([[a], [, d]]) => a + d, ([[a, b], [c, d]]) => (a - d) ** 2 + 4 * b * c], borders = [], known = new Map();
+    const matrix = alpha => { if (!known.has(alpha)) known.set(alpha, model.matrix(alpha)); return known.get(alpha); };
+    for (const form of FORMS) for (const alpha of SuitePlot.zeros(alpha => form(matrix(alpha)), low, high)) {
       if (!borders.some(b => Math.abs(b - alpha) < 1e-6)) borders.push(alpha);
     }
     borders.sort((p, q) => p - q);
@@ -5469,7 +5473,7 @@ const EXAMPLES = [
   ['α − x², −y', '\\alpha-x^{2}', '-y', '1'],
 ];
 
-let state = structuredClone(INITIAL), model = null, system = null, version = 0, message = '', legend = null, timer = 0, born = 0, pressed = null, current = null, table = null, symbols = null, shownInfo = '';
+let state = structuredClone(INITIAL), model = null, system = null, version = 0, message = '', legend = null, timer = 0, born = 0, pressed = null, current = null, table = null, symbols = null, shownInfo = '', reading = 0, spent = 0;
 const solved = new Map(), locals = new Map(), background = SuitePlot.layer();
 let rests = { key: '', value: null };
 
@@ -5813,7 +5817,7 @@ const clock = SuitePlot.create({
   canvases: [$('#time')], draw: drawTime,
   home: (w, h) => { const view = plot.view(); return { x: 4, y: 0, scale: w / 14, scaleY: h * 0.46 / Math.max(1e-3, Math.abs(view.y(0)), Math.abs(view.y(view.h)), 0.6 * Math.abs(view.x(0)), 0.6 * Math.abs(view.x(view.w))) }; },
 });
-const plot = SuitePlot.create({ canvases: [$('#plot')], scale: 70, units: 7, draw: view => { draw(view); clock.redraw(); }, grab });
+const plot = SuitePlot.create({ canvases: [$('#plot')], scale: 70, units: 7, draw: view => { const from = performance.now(); draw(view); if (reading) { spent = reading + performance.now() - from; reading = 0; } clock.redraw(); }, grab });
 
 const legendOpen = () => legend ?? Suite.view === 'full';
 function showLegend() {
@@ -5891,11 +5895,13 @@ const FIELDS = [['#formulaX', 'fx'], ['#formulaY', 'fy'], ['#alpha', 'alpha']], 
 function readAll() {
   clearTimeout(timer);
   timer = 0;
+  const from = performance.now();
   for (const [id, key] of FIELDS) if (waiting.has(id)) state[key] = $(id).value;
   if (waiting.has('#formulaX') || waiting.has('#formulaY')) readSystem();
   else if (waiting.has('#alpha')) readAlpha();
   waiting.clear();
   showControls();
+  reading = performance.now() - from;
   plot.redraw();
 }
 for (const [id, key] of FIELDS) {
@@ -5906,7 +5912,7 @@ for (const [id, key] of FIELDS) {
     state[key] = field.value;
     waiting.add(id);
     clearTimeout(timer);
-    timer = setTimeout(readAll, 250);
+    timer = setTimeout(readAll, Math.min(900, Math.max(250, 8 * spent)));
   });
   field.addEventListener('change', () => { if (timer) readAll(); });
 }
