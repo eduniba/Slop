@@ -554,7 +554,7 @@ input[type=range]{width:80px;accent-color:var(--accent)}
         <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 13V3h4.5l1.5 2h7v8z"/></svg>
       </button>
       <button class="tbtn" id="saveFileBtn" onclick="saveWorkFile()" title="Save to file">
-        <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v8M4.5 7 8 10.5 11.5 7M2.5 13.5h11"/></svg>
+        <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3a1 1 0 0 1 1-1h8.5L14 4.5V13a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1z"/><path d="M5 2v3.5h5.5V2M4.5 14V9h7v5"/></svg>
       </button>
       <button class="tbtn" onclick="clearAll()" title="Clear">Clear</button>
       <div class="tbtn-sep"></div>
@@ -8879,11 +8879,30 @@ function cloneRowsForSave(){
   })).map(r=>({ ...r, confirmedExpr:r.confirmedExpr ?? '' }));
 }
 
+function gliderPositions(){
+  const found = {};
+  rows.forEach(r=>{
+    if(getKind(r.expr)!=='glider') return;
+    const pt = registry[r.label]?.jsxObjs?.[0];
+    const pos = pt ? {x:pt.X(), y:pt.Y()} : _preservedGliderPos[r.label];
+    if(pos && isFinite(pos.x) && isFinite(pos.y)) found[r.label] = {x:+pos.x.toPrecision(10), y:+pos.y.toPrecision(10)};
+  });
+  return found;
+}
+
+function restoreGliderPositions(saved){
+  for(const label of Object.keys(_preservedGliderPos)) delete _preservedGliderPos[label];
+  for(const [label, pos] of Object.entries(saved || {}))
+    if(isFinite(pos?.x) && isFinite(pos?.y)) _preservedGliderPos[label] = {x:+pos.x, y:+pos.y};
+}
+
 function serializeEmbedState(){
+  const gliders = gliderPositions();
   return {
     v: 1,
     rows: cloneRowsForSave(),
     constants: constants.map(c=>({name:c.name, expr:c.expr, raw:c.raw})),
+    ...(Object.keys(gliders).length ? {gliders} : {}),
     bbox: board.getBoundingBox().map(v=>+v.toPrecision(10)),
     view: { grid:csState.gridMode, axes:csState.axes, labels:csState.labels, theme:csState.theme, aspect:csState.aspect, input:csState.inputMode },
   };
@@ -8910,6 +8929,7 @@ function restoreEmbedState(state){
   }
   if(Array.isArray(state.rows)){
     rowIdSeq = Math.max(rowIdSeq, ...state.rows.map(r=>+r.id||0), rowIdSeq);
+    restoreGliderPositions(state.gliders);
     restoreSnapshot(state.rows); // runAll(true) inside also (re-)registers constants
   }
   if(Array.isArray(state.bbox) && state.bbox.length===4){
