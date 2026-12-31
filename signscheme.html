@@ -225,6 +225,25 @@
   }
   .row-color-popover.open{display:grid;}
   .row-color-swatch{width:20px;height:20px;border-radius:4px;cursor:pointer;border:1px solid rgba(0,0,0,0.15);}
+  .icon-btn svg{flex:none;}
+  [data-view="compact"] .full-only{display:none !important;}
+  [data-view="compact"] .panel{padding:4px 8px;}
+  [data-view="compact"] :is(.domain-row, .sign-row){gap:4px;margin-bottom:0;}
+  [data-view="compact"] .domain-row{margin-bottom:4px;}
+  [data-view="compact"] .domain-inline-label{flex:none;font-size:12.5px;}
+  [data-view="compact"] :is(.domain-row, .sign-row) button{padding:1px 8px;font-size:13px;height:25px;}
+  [data-view="compact"] :is(.domain-row, .sign-row) .icon-btn{width:25px;padding:0;}
+  [data-view="compact"] math-field{font-size:15px;padding:0 5px;}
+  [data-view="compact"] #signRowsEl{display:flex;flex-wrap:wrap;gap:4px 14px;}
+  [data-view="compact"] .sign-row{flex:1 1 330px;max-width:460px;min-width:0;}
+  [data-view="compact"] .sign-row-num{display:none;}
+  [data-view="compact"] .sign-row .sign-label-input{flex:3 1 0;}
+  [data-view="compact"] .sign-row .sign-cond-input{flex:5 1 0;}
+  [data-view="compact"] .sign-row .sign-zeros-input{flex:2 1 0;}
+  [data-view="compact"] .error-box{margin-top:4px;padding:3px 8px;font-size:12.5px;}
+  [data-view="compact"] .board-frame{padding:3px;margin-top:4px;border-radius:9px;box-shadow:none;}
+  [data-view="compact"] .board{padding:2px 6px 3px;border-radius:6px;}
+  [data-view="compact"] .board-frame.fullscreen{margin-top:0;}
 </style>
 </head>
 <body>
@@ -238,7 +257,8 @@
       <button class="btn-secondary icon-btn" id="saveFileBtn" type="button" aria-label="Enregistrer dans un fichier" title="Enregistrer dans un fichier"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3a1 1 0 0 1 1-1h8.5L14 4.5V13a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1z"/><path d="M5 2v3.5h5.5V2M4.5 14V9h7v5"/></svg></button>
       <textarea id="importCapture" aria-hidden="true" tabindex="-1" style="position:fixed;top:-9999px;left:-9999px;width:1px;height:1px;opacity:0;padding:0;border:none;"></textarea>
       <button class="btn-primary" id="confirmBtn">Confirmer</button>
-      <button class="btn-secondary icon-btn" id="helpBtn" type="button" aria-label="Aide" title="Aide / Help">?</button>
+      <button class="btn-secondary icon-btn full-only" id="helpBtn" type="button" aria-label="Aide" title="Aide / Help">?</button>
+      <button class="btn-secondary icon-btn" id="viewBtn" type="button"></button>
     </div>
 
     <div id="signRowsEl"></div>
@@ -1152,8 +1172,38 @@ function rerenderLast() {
 optDots.onchange = rerenderLast;
 optArrows.onchange = () => { if (optArrows.checked) optArches.checked = false; rerenderLast(); };
 optArches.onchange = () => { if (optArches.checked) optArrows.checked = false; rerenderLast(); };
+const VIEW_ICONS = {
+  compact: '<path d="M6.5 2v4.5H2M9.5 14V9.5H14M6.5 6.5 2 2M9.5 9.5 14 14"/>',
+  full: '<path d="M2 6V2h4M14 10v4h-4M2 2l4.5 4.5M14 14 9.5 9.5"/>',
+};
+const viewBtn = document.getElementById('viewBtn');
+let view = window.parent === window ? 'full' : 'compact';
+
+function applyView() {
+  const next = view === 'compact' ? 'full' : 'compact', en = optPlain.checked;
+  document.documentElement.dataset.view = view;
+  viewBtn.innerHTML = `<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${VIEW_ICONS[next]}</svg>`;
+  viewBtn.title = next === 'full' ? (en ? 'Full view' : 'Vue complète') : (en ? 'Compact view' : 'Vue compacte');
+  viewBtn.setAttribute('aria-label', viewBtn.title);
+}
+applyView();
+
+function restoreView(state) {
+  if (state?.view !== 'compact' && state?.view !== 'full') return;
+  view = state.view;
+  applyView();
+}
+
+viewBtn.addEventListener('click', () => {
+  view = view === 'compact' ? 'full' : 'compact';
+  applyView();
+  rerenderLast();
+  saveState();
+});
+
 function applyLanguage() {
   const en = optPlain.checked;
+  applyView();
   const domainLabel = document.querySelector('.domain-inline-label');
   if (domainLabel) domainLabel.textContent = en ? 'Domain:' : 'Domaine :';
   confirmBtn.textContent = en ? 'Confirm' : 'Confirmer';
@@ -1556,6 +1606,7 @@ importBtn.onclick = doImport;
    ========================================================= */
 function currentState() {
   return {
+    view,
     domainValue: domainInput.value,
     opts: getOpts(),
     signRows: signRows.map(r => ({ label: r.label, value: r.value, zeros: r.zeros, color: r.color, dots: r.dots })),
@@ -1575,7 +1626,11 @@ function saveState() {
 }
 
 function openOwnWork() {
-  try { restoreState(JSON.parse(localStorage.getItem(WORK_KEY))); } catch {}
+  try {
+    const saved = JSON.parse(localStorage.getItem(WORK_KEY));
+    restoreView(saved);
+    restoreState(saved);
+  } catch {}
 }
 
 function saveWorkFile() {
@@ -1644,7 +1699,10 @@ function restoreState(state) {
 window.addEventListener('message', (e) => {
   if (e.source !== window.parent) return;
   if (e.data?.type === 'embed-save-request') window.parent.postMessage({ type: 'embed-save', state: currentState(), asked: true }, '*');
-  if (e.data?.type === 'embed-init') mlReady.then(() => restoreState(e.data.state));
+  if (e.data?.type === 'embed-init') mlReady.then(() => {
+    if (!standsAlone) restoreView(e.data.state);
+    restoreState(e.data.state);
+  });
 });
 
 const legendCogBtn = document.getElementById('legendCogBtn');
@@ -1740,6 +1798,7 @@ const HELP = {
   <li><b>points</b> – show dots. <b>f'</b> – monotonicity arrows. <b>f''</b> – convexity arches (f' and f'' are exclusive).</li>
   <li><b>plain</b> – white background, English labels; click a row's colour square to change its colour.</li>
   <li><b>Reset intervals</b> – restores automatic spacing. ⛶ – full screen (Esc to leave).</li>
+  <li>The last button at the top right switches between the full view and the <b>compact</b> one, used inside a page.</li>
   <li>Drag the vertical guides (and the arrow ends) to resize the spacing.</li>
 </ul>
 <h3>Typing</h3>
@@ -1800,6 +1859,7 @@ const HELP = {
   <li><b>points</b> – affiche les points. <b>f'</b> – flèches de monotonie. <b>f''</b> – arches de convexité (exclusifs).</li>
   <li><b>plain</b> – fond blanc, libellés en anglais ; cliquer le carré de couleur d'une ligne change sa couleur.</li>
   <li><b>Réinitialiser les intervalles</b> – espacement automatique. ⛶ – plein écran (Échap pour quitter).</li>
+  <li>Le dernier bouton en haut à droite passe de la vue complète à la vue <b>compacte</b>, utilisée dans une page.</li>
   <li>Glisser les repères verticaux (et les extrémités des flèches) pour ajuster l'espacement.</li>
 </ul>
 <h3>Saisie</h3>
