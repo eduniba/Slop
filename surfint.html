@@ -4695,13 +4695,33 @@ data-command='["setEnvironment","pmatrix"]'>
     return box;
   }
 
+  function shrink(walls, start) {
+    let box = start;
+    for (let turn = 0; turn < 14; turn++) {
+      const next = touched(walls, box.low, box.high);
+      if (!next) return null;
+      const small = next.low.some((v, a) => next.high[a] - v < 0.97 * (box.high[a] - box.low[a]));
+      box = next;
+      if (!small) break;
+    }
+    return box.low.every((v, a) => v > start.low[a] && box.high[a] < start.high[a]) ? box : null;
+  }
+
   function findBox(walls, limit) {
+    const around = size => ({ low: [-1.03 * size, -1.05 * size, -1.02 * size], high: [0.98 * size, 0.96 * size, 0.97 * size] });
     for (const size of [1.6, 4.3, 12, 40, 130]) {
-      const found = touched(walls, [-1.03 * size, -1.05 * size, -1.02 * size], [0.98 * size, 0.96 * size, 0.97 * size]);
+      const { low, high } = around(size), found = touched(walls, low, high);
       if (!found || found.edge) continue;
       const box = tighten(walls, found);
       if (box) return { ...box, cut: false };
     }
+    let known = null;
+    for (const size of [1.6, 4.3, 12, 40, 130]) {
+      const found = shrink(walls, around(size));
+      if (known && found && known.low.every((v, a) => { const slack = 0.1 * (known.high[a] - v); return found.low[a] > v - slack && found.high[a] < known.high[a] + slack; })) break;
+      known = found;
+    }
+    if (known) return { ...touched(walls, known.low, known.high, 40) ?? known, cut: false };
     const box = tighten(walls, { low: [-limit, -limit, -limit], high: [limit, limit, limit] });
     if (!box) return null;
     return { ...box, cut: true };
@@ -4922,8 +4942,15 @@ data-command='["setEnvironment","pmatrix"]'>
     return list;
   }
 
-  function clip(polygon, wall, other, index, all, reach, knots) {
-    const { pts, tags } = polygon, zero = pts.map(p => knots.some(knot => knot.p === p && knot.on.has(index))), values = pts.map((p, k) => zero[k] ? 0 : other.value(p)), scale = 1e-12 * Math.max(1e-300, ...values.map(Math.abs));
+  function beside(wall, other, p, pts, reach) {
+    const v = other.value(p);
+    if (Math.abs(v) < 1e6) return v;
+    const n = wall.equal ? null : unit(wall.slope(p)), aside = plus(p, plus(middleOf(pts), p, -1), 1e-3), near = other.value(n ? plus(aside, n, -1e-4 * reach) : aside);
+    return Number.isNaN(near) || Math.abs(v) < 100 * Math.abs(near) ? v : near;
+  }
+
+  function clip(polygon, wall, other, index, all, reach, knots, poles) {
+    const { pts, tags } = polygon, zero = pts.map(p => knots.some(knot => knot.p === p && knot.on.has(index))), values = pts.map((p, k) => zero[k] ? 0 : beside(wall, other, p, pts, reach)), scale = 1e-12 * Math.max(1e-300, ...values.map(Math.abs).filter(Number.isFinite));
     const inside = values.map(v => v <= scale);
     if (inside.every(Boolean)) return polygon;
     if (!inside.some(Boolean)) return null;
@@ -4935,14 +4962,16 @@ data-command='["setEnvironment","pmatrix"]'>
       if (zero[k]) { outTags[outTags.length - 1] = index; return; }
       if (zero[m]) return;
       let [a, b, u, v] = [p, q, values[k], values[m]], c = p;
-      for (let turn = 0; turn < 3; turn++) {
-        const share = u / (u - v);
+      const first = Math.abs(u - v), pole = () => !(Math.abs(u - v) <= first);
+      for (let turn = 0; turn < 3 || (turn < 60 && pole()); turn++) {
+        const share = turn < 3 ? u / (u - v) : 0.5;
         c = plus(a, plus(b, a, -1), Number.isFinite(share) ? Math.max(0, Math.min(1, share)) : 0.5);
         const w = other.value(c);
         if ((w <= 0) === (u <= 0)) { a = c; u = w; } else { b = c; v = w; }
         if (u === v) break;
       }
-      const exact = project(tag >= 0 && tag !== index ? [wall, other, all[tag]] : [wall, other], c, reach) ?? c;
+      if (pole()) poles.add(index);
+      const exact = pole() ? c : project(tag >= 0 && tag !== index ? [wall, other, all[tag]] : [wall, other], c, reach) ?? c;
       if (inside[k]) { outPts.push(exact); outTags.push(index); } else { outPts.push(exact); outTags.push(tag); }
     });
     return outPts.length > 2 ? { pts: outPts, tags: outTags } : null;
@@ -4961,12 +4990,17 @@ data-command='["setEnvironment","pmatrix"]'>
       if (!same) nets.push({ wall, index, polygons, reach, cell });
     });
     if (!nets.length) return [];
-    const knots = findKnots(nets, all), faces = [];
+    const knots = findKnots(nets, all), faces = [], poles = new Set();
     for (const item of nets) {
       const { wall, index, reach } = item, kept = [];
       for (const pts of sharpen(item, knots)) {
-        let polygon = { pts, tags: pts.map(() => -1) };
-        for (let k = 0; k < all.length && polygon; k++) if (k !== index) polygon = clip(polygon, wall, all[k], k, all, reach, knots);
+        let polygon, found;
+        do {
+          found = poles.size;
+          polygon = { pts, tags: pts.map(() => -1) };
+          const order = [...all.keys()].filter(k => k !== index).sort((a, b) => poles.has(a) - poles.has(b));
+          for (const k of order) if (polygon) polygon = clip(polygon, wall, all[k], k, all, reach, knots, poles);
+        } while (poles.size > found);
         if (polygon) kept.push(polygon);
       }
       if (kept.length) faces.push({ wall, index, polygons: kept, reach, all, tips: knots.filter(knot => knot.own.has(index)).map(knot => knot.p), knots: knots.filter(knot => knot.on.has(index)).map(knot => knot.p) });
@@ -5266,8 +5300,14 @@ data-command='["setEnvironment","pmatrix"]'>
     if (!u.fixed && !v.fixed) throw new Error('one of the two ranges must have numbers as ends');
     const vFirst = !u.fixed, [outer, inner] = vFirst ? [v, u] : [u, v], names = vFirst ? ['v', 'u'] : ['u', 'v'];
     const a = outer.low({}), b = outer.high({});
+    const endsAt = o => { const at = { [names[0]]: o }; return [inner.low(at), inner.high(at)]; };
     const place = (p, q) => {
-      const o = p <= 0 ? a : p >= 1 ? b : a + (b - a) * p, at = { [names[0]]: o }, low = inner.low(at), high = inner.high(at);
+      const o = p <= 0 ? a : p >= 1 ? b : a + (b - a) * p;
+      let [low, high] = endsAt(o);
+      if ((p <= 0 || p >= 1) && !Number.isFinite(high - low)) {
+        const [from, to] = endsAt(o + (p <= 0 ? 1e-13 : -1e-13) * (b - a));
+        if (Math.abs(to - from) < 1e-5 * Math.abs(b - a)) low = high = (from + to) / 2;
+      }
       const i = q <= 0 ? low : q >= 1 ? high : low + (high - low) * q;
       return { u: vFirst ? i : o, v: vFirst ? o : i, wide: (b - a) * (high - low) };
     };

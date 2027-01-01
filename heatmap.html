@@ -4262,7 +4262,55 @@ data-command='["setEnvironment","pmatrix"]'>
     };
   }
 
-  window.SuitePlot = { create, layer, runs, splits, mark, drawMarks, zeros };
+  function arrows({ g, w, h, X, Y, x, y, scale, scaleY, color }, count, direction) {
+    const gap = w / count, size = gap * 0.34, head = Math.min(6, size * 0.6);
+    const from = X(0) % gap - gap, top = Y(0) % gap - gap;
+    g.strokeStyle = color('--text3');
+    g.globalAlpha = 0.65;
+    g.lineWidth = 1.2;
+    g.lineCap = 'round';
+    g.beginPath();
+    for (let px = from + gap / 2; px < w + gap; px += gap) for (let py = top + gap / 2; py < h + gap; py += gap) {
+      const way = direction(x(px), y(py));
+      if (!way) continue;
+      const over = way[0] * scale, up = way[1] * scaleY, long = Math.hypot(over, up);
+      if (!(long > 0 && long < Infinity)) continue;
+      const c = over / long, d = -up / long, ex = px + c * size, ey = py + d * size, at = Math.atan2(d, c);
+      g.moveTo(px - c * size, py - d * size);
+      g.lineTo(ex, ey);
+      for (const side of [-0.5, 0.5]) { g.moveTo(ex, ey); g.lineTo(ex - head * Math.cos(at + side), ey - head * Math.sin(at + side)); }
+    }
+    g.stroke();
+    g.globalAlpha = 1;
+  }
+
+  function contour({ g, w, h, x, y }, f, ink) {
+    const CELL = 7, cols = Math.ceil(w / CELL) + 1, rows = Math.ceil(h / CELL) + 1, off = 0.313;
+    const value = (px, py) => f(x(px), y(py)), at = (i, j) => [(i - off) * CELL, (j - off) * CELL];
+    const grid = Array.from({ length: cols + 1 }, (_, i) => Array.from({ length: rows + 1 }, (_, j) => value(...at(i, j))));
+    const crossing = (i, j, k, l) => {
+      let p = at(i, j), q = at(k, l), a = grid[i][j], b = grid[k][l];
+      if (isNaN(a) || isNaN(b) || (a >= 0) === (b >= 0)) return null;
+      const limit = Math.min(Math.abs(a), Math.abs(b));
+      for (let n = 0; n < 24; n++) {
+        const m = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], v = value(...m);
+        if (isNaN(v)) return null;
+        if ((v >= 0) === (a >= 0)) { p = m; a = v; } else { q = m; b = v; }
+      }
+      return Math.min(Math.abs(a), Math.abs(b)) <= limit * 0.5 + 1e-9 && Math.max(Math.abs(a), Math.abs(b)) < limit + 1e-3 ? p : null;
+    };
+    g.strokeStyle = ink;
+    g.lineWidth = 2;
+    g.setLineDash([]);
+    g.beginPath();
+    for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) {
+      const cuts = [crossing(i, j, i + 1, j), crossing(i + 1, j, i + 1, j + 1), crossing(i, j + 1, i + 1, j + 1), crossing(i, j, i, j + 1)].filter(Boolean);
+      for (let k = 0; k + 1 < cuts.length; k += 2) { g.moveTo(...cuts[k]); g.lineTo(...cuts[k + 1]); }
+    }
+    g.stroke();
+  }
+
+  window.SuitePlot = { create, layer, runs, splits, mark, drawMarks, zeros, arrows, contour };
 })();
 </script>
 <script>(() => {
@@ -5624,8 +5672,14 @@ data-command='["setEnvironment","pmatrix"]'>
     if (!u.fixed && !v.fixed) throw new Error('one of the two ranges must have numbers as ends');
     const vFirst = !u.fixed, [outer, inner] = vFirst ? [v, u] : [u, v], names = vFirst ? ['v', 'u'] : ['u', 'v'];
     const a = outer.low({}), b = outer.high({});
+    const endsAt = o => { const at = { [names[0]]: o }; return [inner.low(at), inner.high(at)]; };
     const place = (p, q) => {
-      const o = p <= 0 ? a : p >= 1 ? b : a + (b - a) * p, at = { [names[0]]: o }, low = inner.low(at), high = inner.high(at);
+      const o = p <= 0 ? a : p >= 1 ? b : a + (b - a) * p;
+      let [low, high] = endsAt(o);
+      if ((p <= 0 || p >= 1) && !Number.isFinite(high - low)) {
+        const [from, to] = endsAt(o + (p <= 0 ? 1e-13 : -1e-13) * (b - a));
+        if (Math.abs(to - from) < 1e-5 * Math.abs(b - a)) low = high = (from + to) / 2;
+      }
       const i = q <= 0 ? low : q >= 1 ? high : low + (high - low) * q;
       return { u: vFirst ? i : o, v: vFirst ? o : i, wide: (b - a) * (high - low) };
     };
@@ -5839,13 +5893,33 @@ data-command='["setEnvironment","pmatrix"]'>
     return box;
   }
 
+  function shrink(walls, start) {
+    let box = start;
+    for (let turn = 0; turn < 14; turn++) {
+      const next = touched(walls, box.low, box.high);
+      if (!next) return null;
+      const small = next.low.some((v, a) => next.high[a] - v < 0.97 * (box.high[a] - box.low[a]));
+      box = next;
+      if (!small) break;
+    }
+    return box.low.every((v, a) => v > start.low[a] && box.high[a] < start.high[a]) ? box : null;
+  }
+
   function findBox(walls, limit) {
+    const around = size => ({ low: [-1.03 * size, -1.05 * size, -1.02 * size], high: [0.98 * size, 0.96 * size, 0.97 * size] });
     for (const size of [1.6, 4.3, 12, 40, 130]) {
-      const found = touched(walls, [-1.03 * size, -1.05 * size, -1.02 * size], [0.98 * size, 0.96 * size, 0.97 * size]);
+      const { low, high } = around(size), found = touched(walls, low, high);
       if (!found || found.edge) continue;
       const box = tighten(walls, found);
       if (box) return { ...box, cut: false };
     }
+    let known = null;
+    for (const size of [1.6, 4.3, 12, 40, 130]) {
+      const found = shrink(walls, around(size));
+      if (known && found && known.low.every((v, a) => { const slack = 0.1 * (known.high[a] - v); return found.low[a] > v - slack && found.high[a] < known.high[a] + slack; })) break;
+      known = found;
+    }
+    if (known) return { ...touched(walls, known.low, known.high, 40) ?? known, cut: false };
     const box = tighten(walls, { low: [-limit, -limit, -limit], high: [limit, limit, limit] });
     if (!box) return null;
     return { ...box, cut: true };
@@ -6066,8 +6140,15 @@ data-command='["setEnvironment","pmatrix"]'>
     return list;
   }
 
-  function clip(polygon, wall, other, index, all, reach, knots) {
-    const { pts, tags } = polygon, zero = pts.map(p => knots.some(knot => knot.p === p && knot.on.has(index))), values = pts.map((p, k) => zero[k] ? 0 : other.value(p)), scale = 1e-12 * Math.max(1e-300, ...values.map(Math.abs));
+  function beside(wall, other, p, pts, reach) {
+    const v = other.value(p);
+    if (Math.abs(v) < 1e6) return v;
+    const n = wall.equal ? null : unit(wall.slope(p)), aside = plus(p, plus(middleOf(pts), p, -1), 1e-3), near = other.value(n ? plus(aside, n, -1e-4 * reach) : aside);
+    return Number.isNaN(near) || Math.abs(v) < 100 * Math.abs(near) ? v : near;
+  }
+
+  function clip(polygon, wall, other, index, all, reach, knots, poles) {
+    const { pts, tags } = polygon, zero = pts.map(p => knots.some(knot => knot.p === p && knot.on.has(index))), values = pts.map((p, k) => zero[k] ? 0 : beside(wall, other, p, pts, reach)), scale = 1e-12 * Math.max(1e-300, ...values.map(Math.abs).filter(Number.isFinite));
     const inside = values.map(v => v <= scale);
     if (inside.every(Boolean)) return polygon;
     if (!inside.some(Boolean)) return null;
@@ -6079,14 +6160,16 @@ data-command='["setEnvironment","pmatrix"]'>
       if (zero[k]) { outTags[outTags.length - 1] = index; return; }
       if (zero[m]) return;
       let [a, b, u, v] = [p, q, values[k], values[m]], c = p;
-      for (let turn = 0; turn < 3; turn++) {
-        const share = u / (u - v);
+      const first = Math.abs(u - v), pole = () => !(Math.abs(u - v) <= first);
+      for (let turn = 0; turn < 3 || (turn < 60 && pole()); turn++) {
+        const share = turn < 3 ? u / (u - v) : 0.5;
         c = plus(a, plus(b, a, -1), Number.isFinite(share) ? Math.max(0, Math.min(1, share)) : 0.5);
         const w = other.value(c);
         if ((w <= 0) === (u <= 0)) { a = c; u = w; } else { b = c; v = w; }
         if (u === v) break;
       }
-      const exact = project(tag >= 0 && tag !== index ? [wall, other, all[tag]] : [wall, other], c, reach) ?? c;
+      if (pole()) poles.add(index);
+      const exact = pole() ? c : project(tag >= 0 && tag !== index ? [wall, other, all[tag]] : [wall, other], c, reach) ?? c;
       if (inside[k]) { outPts.push(exact); outTags.push(index); } else { outPts.push(exact); outTags.push(tag); }
     });
     return outPts.length > 2 ? { pts: outPts, tags: outTags } : null;
@@ -6105,12 +6188,17 @@ data-command='["setEnvironment","pmatrix"]'>
       if (!same) nets.push({ wall, index, polygons, reach, cell });
     });
     if (!nets.length) return [];
-    const knots = findKnots(nets, all), faces = [];
+    const knots = findKnots(nets, all), faces = [], poles = new Set();
     for (const item of nets) {
       const { wall, index, reach } = item, kept = [];
       for (const pts of sharpen(item, knots)) {
-        let polygon = { pts, tags: pts.map(() => -1) };
-        for (let k = 0; k < all.length && polygon; k++) if (k !== index) polygon = clip(polygon, wall, all[k], k, all, reach, knots);
+        let polygon, found;
+        do {
+          found = poles.size;
+          polygon = { pts, tags: pts.map(() => -1) };
+          const order = [...all.keys()].filter(k => k !== index).sort((a, b) => poles.has(a) - poles.has(b));
+          for (const k of order) if (polygon) polygon = clip(polygon, wall, all[k], k, all, reach, knots, poles);
+        } while (poles.size > found);
         if (polygon) kept.push(polygon);
       }
       if (kept.length) faces.push({ wall, index, polygons: kept, reach, all, tips: knots.filter(knot => knot.own.has(index)).map(knot => knot.p), knots: knots.filter(knot => knot.on.has(index)).map(knot => knot.p) });
@@ -7469,14 +7557,15 @@ function readArea() {
 
 function build(walls) {
   const L = state.size;
-  if (!walls.length) return { low: [-L, -L], high: [L, L], contains: ([x, y]) => Math.abs(x) <= L && Math.abs(y) <= L, paths: [[[-L, -L], [L, -L], [L, L], [-L, L]]], sides: [[-L, -L], [L, -L], [L, L], [-L, L]].map((p, k, all) => { const q = all[(k + 1) % 4], r = t => p.map((v, i) => v + (q[i] - v) * t); return { r, pts: [p, q] }; }), quads: squares(-L, L) };
+  if (!walls.length) return { low: [-L, -L], high: [L, L], atLimit: () => false, contains: ([x, y]) => Math.abs(x) <= L && Math.abs(y) <= L, paths: [[[-L, -L], [L, -L], [L, L], [-L, L]]], sides: [[-L, -L], [L, -L], [L, L], [-L, L]].map((p, k, all) => { const q = all[(k + 1) % 4], r = t => p.map((v, i) => v + (q[i] - v) * t); return { r, pts: [p, q] }; }), quads: squares(-L, L) };
   const sides = [], region = SuiteRegion.build([...walls, ...SuiteRegion.read(`-${L}\\le x\\le${L},-${L}\\le y\\le${L}`)], L), paths = [];
   for (const piece of SuiteRegion.border(region)) {
     const pts = Array.from({ length: 121 }, (_, k) => piece.r(k / 120));
     sides.push({ r: piece.r, pts: [...pts] });
     if (piece.first) paths.push(pts); else paths.at(-1).push(...pts.slice(1));
   }
-  return { low: region.low, high: region.high, contains: region.contains, paths, sides, quads: SuiteRegion.mesh(region.over(0), MESH).map(quad => quad.pts) };
+  const beyond = p => walls.every(wall => wall.value(p) <= 0), atLimit = p => [0, 1].some(k => Math.abs(p[k]) > L * (1 - 1e-7) && RING.some(way => way[k] * p[k] > 0.1 * L && beyond(p.map((v, i) => v + 1e-5 * L * way[i]))));
+  return { low: region.low, high: region.high, atLimit, contains: region.contains, paths, sides, quads: SuiteRegion.mesh(region.over(0), MESH).map(quad => quad.pts) };
 }
 
 function squares(low, high) {
@@ -7635,6 +7724,7 @@ function touching(sides, points, size, least) {
 
 function findExtremes() {
   const { f, area, size, range } = model, wide = range.high - range.low, cell = size / MESH;
+  model.endless = [];
   return [1, -1].map((sign, k) => {
     if (range.flat || range.cut[1 - k]) return null;
     const top = sign > 0 ? range.high : range.low, found = [], value = p => { const v = sign * f(...p); return isNaN(v) ? -Infinity : v; }, near = v => sign * top - v < 0.02 * wide;
@@ -7653,7 +7743,9 @@ function findExtremes() {
     if (!found.length) return null;
     const most = Math.max(...found.map(s => s.v)), points = [];
     for (const s of found) if (most - s.v <= 1e-7 * wide && points.every(p => Math.hypot(p[0] - s.p[0], p[1] - s.p[1]) > 0.012 * size)) points.push(s.p.map(v => (Math.abs(v) < 1e-7 * size ? 0 : v)));
-    return { sign, name: sign > 0 ? 'max' : 'min', v: Math.abs(most) < 1e-9 * (Math.abs(range.low) + Math.abs(range.high)) ? 0 : sign * most, points, many: points.length > 12, sides: touching(area.sides, points, size, points.length > 12 ? 3 : 1) };
+    const real = points.filter(p => !area.atLimit(p));
+    if (!real.length) { model.endless.push(sign); return null; }
+    return { sign, name: sign > 0 ? 'max' : 'min', v: Math.abs(most) < 1e-9 * (Math.abs(range.low) + Math.abs(range.high)) ? 0 : sign * most, points: real, many: real.length > 12, sides: touching(area.sides, real, size, real.length > 12 ? 3 : 1) };
   }).filter(Boolean);
 }
 const extremesNow = () => (state.extremes ? (solidOn() ? bodyExtremes() : (model.extremes ??= findExtremes())) : []);
@@ -8170,7 +8262,7 @@ function steadyNow() {
 }
 
 const atLimit = p => body.study.active(p).some(({ wall }) => wall.side);
-const endlessNow = () => (!state.extremes || !body.solid.cut || body.range.flat || cornersNow() || (partNow() && steadyNow() !== null) ? [] : [1, -1].filter((sign, k) => !body.range.cut[1 - k] && body.peak(sign, partNow()).points.every(atLimit)));
+const endlessNow = () => (!solidOn() ? (state.extremes ? model.endless ?? [] : []) : !state.extremes || !body.solid.cut || body.range.flat || cornersNow() || (partNow() && steadyNow() !== null) ? [] : [1, -1].filter((sign, k) => !body.range.cut[1 - k] && body.peak(sign, partNow()).points.every(atLimit)));
 function bodyExtremes() {
   const { range } = body, part = partNow(), scale = 1e-9 * (Math.abs(range.low) + Math.abs(range.high));
   if (part && steadyNow() !== null) return [];
@@ -8336,7 +8428,7 @@ function showPoints() {
   for (const item of marks) if (!taken.includes(item)) add('', INKS.critical, item.all ? 'every point' : item.many ? 'a line of points' : at(item.p), item.p, item.v, item.part.name, '∇f is a combination of the gradients of the constraints here');
   rows.sort((a, b) => b.v - a.v || (b.tag === 'max') - (a.tag === 'max') || (a.tag === 'min') - (b.tag === 'min'));
   if (solidOn() && state.extremes && steadyNow() !== null) rows.push({ note: `f = ${num(steadyNow())} everywhere here` });
-  if (solidOn()) for (const sign of endlessNow()) rows.push({ note: sign > 0 ? 'no max found: the highest value is where the drawing stops' : 'no min found: the lowest value is where the drawing stops' });
+  for (const sign of endlessNow()) rows.push({ note: sign > 0 ? 'no max found: the highest value is where the drawing stops' : 'no min found: the lowest value is where the drawing stops' });
   if (solidOn() && state.critical && !cornersNow() && !criticalNow().length) rows.push({ note: 'Lagrange finds no points here' });
   for (const row of rows.slice(0, 60)) {
     const b = document.createElement('button'), dot = document.createElement('span'), value = document.createElement('b'), place = document.createElement('i');
