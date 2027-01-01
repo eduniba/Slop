@@ -3785,6 +3785,16 @@ data-command='["setEnvironment","pmatrix"]'>
 [hidden] { display: none !important; }
 .suite-fields .field { flex: 0 1 270px; }
 .suite-fields .short { flex: 0 1 130px; }
+@media (min-width: 800px) {
+  [data-view="full"] .suite-fields { flex-wrap: nowrap; column-gap: 10px; }
+  [data-view="full"] .suite-fields > * { flex-shrink: 0; }
+  [data-view="full"] .suite-fields .field { flex: 1 1 auto; min-width: 0; max-width: 270px; }
+  [data-view="full"] .suite-fields .short { max-width: 130px; }
+}
+@media (max-width: 1000px) {
+  [data-view="full"] .suite-fields math-field { font-size: 17px; }
+  [data-tab="long"] .full-only { display: none; }
+}
 main { max-width: 900px; margin: 0 auto; }
 .err { color: var(--danger); font-size: 13.5px; }
 .err:empty { display: none; }
@@ -3794,7 +3804,6 @@ main { max-width: 900px; margin: 0 auto; }
 .nav input { width: 190px; padding: 0; accent-color: var(--accent); }
 .scheme, .step, .result { transition: opacity .15s; }
 .stale .card { opacity: .4; }
-.hint { color: var(--text2); font-size: 13.5px; margin-bottom: 10px; }
 .card { font-size: 16px; line-height: 1.5; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; margin-bottom: 12px; overflow-x: auto; }
 .long { display: flex; align-items: stretch; width: fit-content; }
 .long .katex-display { margin: 0; text-align: left; }
@@ -3847,6 +3856,7 @@ main { max-width: 900px; margin: 0 auto; }
 </head>
 <body>
 <header class="suite-bar suite-fields">
+  <h1 hidden>Polynomial division</h1>
   <span class="seg" role="group" aria-label="Method"><button data-tab="long">Long<span class="full-only"> division</span></button><button data-tab="ruf">Ruffini</button></span>
   <label class="field"><span data-tex="p(x)="></span><math-field id="p"></math-field></label>
   <label class="field" data-on="long"><span data-tex="q(x)="></span><math-field id="q"></math-field></label>
@@ -3857,7 +3867,6 @@ main { max-width: 900px; margin: 0 auto; }
 <section id="tab-long" data-on="long">
   <div id="err" class="err side" role="status"></div>
   <div class="nav side"><button id="prev" title="Previous step" aria-label="Previous step">←<span class="full-only"> Previous</span></button><input type="range" id="at" min="0" step="1" aria-label="Step"><span id="count" class="count"></span><button id="next" title="Next step" aria-label="Next step"><span class="full-only">Next </span>→</button></div>
-  <div class="hint full-only">Type <code>^</code> for exponents, <code>/</code> for fractions (press → to leave the denominator); products such as <i>(x−1)(x+2)²</i> are expanded. The arrow keys ← → also move between the steps, and Start goes back to the first one.</div>
   <div class="card scheme"><div class="long">
     <div class="lleft" id="work"></div>
     <div class="lright"><div class="divisor" id="divisor"></div><div class="qwrap nobrace" id="quot"><div id="quotx"></div><div class="brace"></div><div class="banchor"><div class="blab">quotient</div></div></div>
@@ -3869,7 +3878,6 @@ main { max-width: 900px; margin: 0 auto; }
 <section id="tab-ruf" data-on="ruf">
   <div id="rerr" class="err side" role="status"></div>
   <div class="nav side"><button id="rprev" title="Previous step" aria-label="Previous step">←<span class="full-only"> Previous</span></button><input type="range" id="rat" min="0" step="1" aria-label="Step"><span id="rcount" class="count"></span><button id="rnext" title="Next step" aria-label="Next step"><span class="full-only">Next </span>→</button></div>
-  <div class="hint full-only">For <i>x + 3</i> enter <i>a = −3</i>. When <i>q(x)</i> is of the form <i>x − a</i>, <i>a</i> is taken from there. Missing powers are filled with 0 automatically.</div>
   <div class="card scheme"><div><div class="rgrid" id="rwork"></div></div></div>
   <div class="card side step"><div class="lab" id="rlab"></div><div class="fits" id="rcapx"></div></div>
   <div class="card side result" id="rres"><div class="lab full-only">Result</div><div class="fits" id="rresx"></div></div>
