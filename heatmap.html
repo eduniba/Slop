@@ -4345,12 +4345,12 @@ data-command='["setEnvironment","pmatrix"]'>
   });
   const FINE = gauss(20), SHORT = gauss(5);
 
-  function read(latex, names = ['x', 'y']) {
+  function read(latex, names = ['x', 'y'], equations = false) {
     const parts = SuiteFormula.conditionParts(latex, names), walls = [];
     const known = new Set();
     const wall = (value, slopes) => {
       const at = {}, put = p => { at[names[0]] = p[0]; at[names[1]] = p[1]; return at; };
-      return { value: p => value(put(p)), slope: p => { put(p); return slopes.map(d => d(at)); } };
+      return { equal: false, value: p => value(put(p)), slope: p => { put(p); return slopes.map(d => d(at)); } };
     };
     const hidden = [];
     const domains = tree => {
@@ -4365,9 +4365,10 @@ data-command='["setEnvironment","pmatrix"]'>
       const comparisons = SuiteFormula.conditions(part);
       if (!comparisons.length) throw new Error(`write inequalities, for example ${names[0]}²+${names[1]}² ≤ 4`);
       for (const { left, op, right } of comparisons) {
-        if (op === '!=' || op === '==') throw new Error(`"${op === '==' ? '=' : '≠'}" does not work here: use ≤ or ≥`);
+        if (op === '!=' || (op === '==' && !equations)) throw new Error(`"${op === '==' ? '=' : '≠'}" does not work here: use ≤ or ≥`);
         const [a, b] = op[0] === '>' ? [right, left] : [left, right], slopes = names.map(name => [SuiteFormula.derivative(a, name), SuiteFormula.derivative(b, name)]);
         walls.push(wall(at => Number(a.f(at)) - Number(b.f(at)), slopes.map(([d, e]) => at => d(at) - e(at))));
+        walls.at(-1).equal = op === '==';
         domains(a);
         domains(b);
       }
@@ -5844,7 +5845,7 @@ data-command='["setEnvironment","pmatrix"]'>
   const plus = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
   const norm = a => Math.hypot(a[0], a[1], a[2]);
 
-  function read(latex) {
+  function read(latex, most = 1) {
     const parts = SuiteFormula.conditionParts(latex, NAMES), walls = [], hidden = [];
     const wall = (value, slopes, equal = false) => {
       const at = { x: 0, y: 0, z: 0 }, put = p => { at.x = p[0]; at.y = p[1]; at.z = p[2]; return at; };
@@ -5870,7 +5871,7 @@ data-command='["setEnvironment","pmatrix"]'>
       }
       for (const inside of insides) hidden.push(wall(at => -inside.f(at) - 1e-9, slopesOf(inside).map(d => at => -d(at))));
     }
-    if (walls.filter(wall => wall.equal).length > 1) throw new Error('only one equation can be used');
+    if (walls.filter(wall => wall.equal).length > most) throw new Error(`only ${most > 1 ? 'two equations' : 'one equation'} can be used`);
     return [...walls, ...hidden];
   }
 
@@ -6479,12 +6480,15 @@ data-command='["setEnvironment","pmatrix"]'>
     return null;
   }
 
-  function prepare(walls, limit, { box: given = null, N = 24, extra = [] } = {}) {
+  function prepare(walls, limit, { box: given = null, N = 24, extra = [], frame = null } = {}) {
     if (walls.some(wall => wall.equal)) throw new Error('an equation gives a surface, without volume: use ≤ or ≥');
-    let box = given ?? SuiteSolid.findBox(walls, limit), all = walls;
+    let box = frame ?? given ?? SuiteSolid.findBox(walls, limit), all = walls;
     if (!box) throw new Error('no points satisfy these conditions');
     const cut = box.cut;
-    if (cut) {
+    if (frame) {
+      all = [...walls, ...[0, 1, 2].flatMap(k => [-1, 1].map(sign => ({ side: true, value: p => sign * p[k] - (sign > 0 ? frame.high[k] : -frame.low[k]), slope: () => unitOf(k).map(v => v * sign) })))];
+      box = { ...box, cut: false };
+    } else if (cut) {
       all = [...walls, ...[0, 1, 2].flatMap(k => [-1, 1].map(sign => ({ side: true, value: p => sign * p[k] - limit, slope: () => unitOf(k).map(v => v * sign) })))];
       box = { ...box, cut: false };
     }
@@ -6885,8 +6889,17 @@ data-command='["setEnvironment","pmatrix"]'>
     return { parts, corners: thin(corners.sort((a, b) => a.side - b.side), 1e-4 * size), cell };
   }
 
-  function study(solid, f, slope) {
-    const { walls, size, cell, low, high } = solid, { parts, corners: found } = split(solid), inner = [], n = 13;
+  function only({ parts, corners }, { walls, size }, main) {
+    const on = p => main.every(k => Math.abs(walls[k].value(p)) <= 1e-6 * size * norm(walls[k].slope(p)) + 1e-13), kind = main.length > 1 ? 'edge' : 'face';
+    const kept = parts.filter(part => main.every(k => part.indexes.includes(k))), same = kept.filter(part => part.kind === kind), rest = kept.filter(part => part.kind !== kind);
+    if (!same.length) throw new Error('no points satisfy these conditions');
+    const whole = { ...same[0], side: false, id: undefined, name: '', spots: same.flatMap(part => part.spots), ...(kind === 'face' ? { polygons: same.flatMap(part => part.polygons) } : { paths: same.flatMap(part => part.paths), length: same.reduce((sum, part) => sum + part.length, 0) }) };
+    rest.filter(part => part.id).forEach((part, k) => { part.id = `e${k + 1}`; part.name = `Edge ${k + 1}`; });
+    return { parts: [whole, ...rest], corners: corners.filter(({ p }) => on(p)) };
+  }
+
+  function study(solid, f, slope, main = []) {
+    const { walls, size, cell, low, high } = solid, { parts, corners: found } = main.length ? only(split(solid), solid, main) : split(solid), inner = [], n = main.length ? 0 : 13;
     const holds = p => walls.every(wall => { const v = wall.value(p); return v <= 0 || v <= 2e-8 * size * norm(wall.slope(p)) + 1e-14; });
     for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) for (let k = 0; k < n; k++) { const p = [i, j, k].map((v, a) => low[a] + (high[a] - low[a]) * (v + 0.5) / n); if (solid.contains(p)) inner.push(p); }
     const active = p => walls.map((wall, index) => ({ wall, index })).filter(({ wall }) => Math.abs(wall.value(p)) <= 1e-6 * size * norm(wall.slope(p)) + 1e-13);
@@ -7387,9 +7400,19 @@ body { display: flex; flex-direction: column; height: 100vh; }
 #examples, #examples3 { width: 116px; }
 [data-view="full"] .suite-plot { min-height: 440px; }
 .suite-plot { display: flex; }
-.side { flex: none; width: 244px; }
-body[data-kind="two"] .only-three, body[data-kind="three"] .only-two { display: none !important; }
+.side { flex: none; width: 0; }
+body[data-kind="two"] .only-three, body[data-kind="three"] .only-two, [data-tied="false"] .only-tied, [data-surface="true"] .cut, [data-curve="true"] .not-curve { display: none !important; }
+.side > * { z-index: 2; }
 .half { position: relative; flex: 1; min-width: 0; border-left: 1px solid var(--border); }
+.side .error { position: absolute; left: 8px; top: 44px; width: max-content; max-width: 226px; padding: 2px 8px; background: var(--surface); border-radius: var(--radius); }
+.side .error:empty { display: none; }
+.side:has(#result.folded) ~ .half #parts { left: 84px; }
+[data-show="both"] .flat { flex: 0 0 calc(var(--split, 0.5) * 100%); }
+.half:is(.flat, .only-three), [data-show="surface"] .solid { border-left: 0; }
+#divider { position: absolute; z-index: 1; left: -6px; top: 0; bottom: 0; width: 11px; cursor: col-resize; touch-action: none; }
+#divider::after { content: ""; position: absolute; left: 4px; top: 50%; width: 4px; height: 38px; margin-top: -19px; border-radius: 2px; background: var(--border2); }
+#divider:is(:hover, :focus-visible, .held)::after { background: var(--accent); }
+[data-show="surface"] #divider { display: none; }
 .suite-plot[data-show="map"] .solid, .suite-plot[data-show="surface"] .flat { display: none; }
 #map { cursor: crosshair; }
 #result { display: grid; gap: 3px; white-space: nowrap; max-width: 226px; }
@@ -7402,7 +7425,7 @@ body[data-kind="two"] .only-three, body[data-kind="three"] .only-two { display: 
 #points button:disabled { opacity: 1; color: var(--text2); white-space: normal; line-height: 1.3; padding-right: 20px; }
 #points b { min-width: 2.6em; flex-shrink: 0; }
 #points i { margin-left: auto; font-style: normal; color: var(--text3); }
-#parts { position: absolute; z-index: 1; left: 8px; top: 8px; right: 210px; display: flex; flex-wrap: wrap; align-items: center; gap: 3px; font-size: 12.5px; color: var(--text2); }
+#parts { position: absolute; z-index: 1; left: 252px; top: 8px; right: 210px; display: flex; flex-wrap: wrap; align-items: center; gap: 3px; font-size: 12.5px; color: var(--text2); }
 #parts button { min-height: 0; min-width: 21px; padding: 1px 6px; font-size: 12px; line-height: 17px; background: var(--surface); }
 #parts button.on { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
 #parts button.near { border-color: var(--accent); }
@@ -7421,12 +7444,12 @@ body[data-kind="three"] #level { width: 110px; }
 .suite-legend { z-index: 2; }
 .suite-legend-body { max-width: 219px; }
 .suite-legend #ramp { flex: 1; min-width: 60px; height: 10px; border-radius: 3px; }
-.suite-legend .values math-field { width: 118px; font-size: 15px; padding: 0 4px; }
 .suite-legend .swatch { width: 15px; height: 4px; border-radius: 2px; box-shadow: 0 0 0 1px var(--border2); }
 .suite-legend input[type="range"] { width: 82px; }
 .corner { z-index: 1; gap: 12px; }
 .corner label { display: inline-flex; align-items: center; gap: 7px; font-size: 13.5px; white-space: nowrap; padding: 1px 7px; background: var(--surface); border-radius: var(--radius); }
 .corner input { accent-color: var(--accent); margin: 0; padding: 0; }
+#levelValue { width: 5.4em; height: 26px; padding: 0 5px; font: inherit; font-variant-numeric: tabular-nums; }
 .corner output { min-width: 3.4em; font-variant-numeric: tabular-nums; }
 #level { width: 190px; }
 #readout { bottom: auto; top: 8px; right: 8px; }
@@ -7436,7 +7459,6 @@ body[data-kind="three"] #level { width: 110px; }
 [data-view="compact"] .suite-fields .function { flex: 1.5 1 120px; }
 [data-view="compact"] .suite-fields .region { flex: 1 1 90px; }
 [data-view="compact"] .suite-fields #size { width: 48px; height: 28px; font-size: 14px; padding: 0 0 0 5px; }
-[data-view="compact"] .side { width: 150px; }
 [data-view="compact"] #result { max-width: 142px; gap: 0; }
 [data-view="compact"] #result .words { font-size: 12px; line-height: 15px; }
 [data-view="compact"] .suite-legend.open .suite-legend-body { max-width: none; grid-template-columns: auto auto; gap: 2px 16px; }
@@ -7445,7 +7467,7 @@ body[data-kind="three"] #level { width: 110px; }
 [data-view="compact"] #level { width: 120px; }
 [data-view="compact"] .suite-fields .function3 { flex: 1 1 100px; }
 [data-view="compact"] .suite-fields .body3 { flex: 1.8 1 150px; }
-[data-view="compact"] #parts { left: 4px; top: 4px; right: 176px; gap: 2px; font-size: 11px; max-height: 42px; overflow: auto; }
+[data-view="compact"] #parts { left: 160px; top: 4px; right: 176px; gap: 2px; font-size: 11px; max-height: 42px; overflow: auto; }
 [data-view="compact"] #parts button { min-width: 17px; padding: 0 4px; font-size: 11px; line-height: 16px; }
 [data-view="compact"] #parts span { margin-left: 3px; }
 [data-view="compact"] .cut { gap: 4px; padding: 0 3px; font-size: 12.5px; }
@@ -7453,6 +7475,7 @@ body[data-kind="three"] #level { width: 110px; }
 [data-view="compact"] .cut .word { display: none; }
 [data-view="compact"] .cut input { width: 62px; }
 [data-view="compact"][data-kind="three"] #level, [data-view="compact"] [data-kind="three"] #level { width: 62px; }
+[data-view="compact"] #levelValue { width: 4.4em; height: 20px; padding: 0 3px; }
 [data-view="compact"] .cut output { min-width: 2.2em; }
 [data-view="compact"] #points { font-size: 11px; margin-right: -14px; }
 [data-view="compact"] #points button { line-height: 15px; padding: 0 1px; gap: 4px; }
@@ -7465,9 +7488,9 @@ body[data-kind="three"] #level { width: 110px; }
 <header class="suite-bar suite-fields">
   <span class="seg kind" role="group" aria-label="How many variables"><button data-kind="two">f(x,y)</button><button data-kind="three">f(x,y,z)</button></span>
   <label class="field function3 only-three" title="A function of x, y and z"><span data-tex="f="></span><math-field id="f3"></math-field></label>
-  <label class="field body3 only-three" title="Inequalities in x, y and z, separated by commas"><span data-tex="S\!:"></span><math-field id="solid"></math-field></label>
+  <label class="field body3 only-three" title="Optional: inequalities in x, y and z, separated by commas. With one equation, a surface; with two, a curve"><span data-tex="S\!:"></span><span class="auto" id="solidBox"><math-field id="solid"></math-field><span>everywhere</span></span></label>
   <label class="field function only-two" title="A function of x and y"><span data-tex="f(x,y)="></span><math-field id="f"></math-field></label>
-  <label class="field region only-two" title="Optional: inequalities in x and y, separated by commas"><span data-tex="D\!:"></span><span class="auto" id="regionBox"><math-field id="region"></math-field><span>everywhere</span></span></label>
+  <label class="field region only-two" title="Optional: inequalities in x and y, separated by commas. With an equation, f is studied on that curve"><span data-tex="D\!:"></span><span class="auto" id="regionBox"><math-field id="region"></math-field><span>everywhere</span></span></label>
   <label id="sizeBox" title="x and y go from minus this number to this number"><span><span id="sizeName" class="full-only">x, y:</span> ±</span> <input type="number" class="stepper" id="size" min="0.1" max="100" step="1"></label>
   <span class="seg only-two" role="group" aria-label="What to show"><button data-show="map">Map</button><button data-show="both">Both</button><button data-show="surface">Surface</button></span>
   <select id="examples" class="full-only only-two" aria-label="Examples"><option value="">Examples</option></select>
@@ -7482,42 +7505,38 @@ body[data-kind="three"] #level { width: 110px; }
         <div class="row" title="Cold: low values. Hot: high values"><span id="lowest"></span><span id="ramp"></span><span id="highest"></span></div>
         <label title="Higher: the colors change faster around the middle">sharpness <input type="range" id="sharp" min="0" max="1" step="0.02"></label>
         <label><input type="checkbox" id="white">white in the middle</label>
-        <label title="Level curves at regular steps"><input type="checkbox" id="family">level curves</label>
-        <label class="values only-two" title="Your own levels, separated by commas"><span data-tex="k="></span><math-field id="values"></math-field></label>
-        <label title="The level curve f = k"><input type="checkbox" id="line"><span>curve <span data-tex="f=k"></span></span></label>
-        <label class="only-two" title="The plane z = k"><input type="checkbox" id="plane"><span>plane <span data-tex="z=k"></span></span></label>
+        <label class="not-curve" title="Level curves at regular steps"><input type="checkbox" id="family">level curves</label>
+        <label class="not-curve" title="The level curve f = k"><input type="checkbox" id="line"><span>curve <span data-tex="f=k"></span></span></label>
+        <label class="only-two not-curve" title="The plane z = k"><input type="checkbox" id="plane"><span>plane <span data-tex="z=k"></span></span></label>
         <label class="only-two" title="On the map, the level curve k is drawn outside D too"><input type="checkbox" id="beyond"><span>curve <span data-tex="k"></span> outside <span data-tex="D"></span> too</span></label>
         <label title="Where f is highest and lowest, and the sides it touches there: the active constraints"><input type="checkbox" id="extremes"><i class="swatch" data-ink="max"></i><i class="swatch" data-ink="min"></i>max and min</label>
-        <label class="only-three" title="Where the gradient of f is a combination of the gradients of the constraints, on each face and edge, without their borders: check those by hand. Inside: where it is zero"><input type="checkbox" id="critical"><i class="swatch" data-ink="critical"></i>∇f depends on ∇g</label>
+        <label><input type="checkbox" id="critical"><i class="swatch" data-ink="critical"></i><span id="criticalName"></span></label>
         <label><input type="checkbox" id="gradient"><i class="swatch" data-ink="gradient"></i>gradient</label>
-        <label class="only-three" title="The gradients of the constraints that hold with = at the point, all drawn with the same length. On a single face or edge: only its own. With two constraints, also the plane they span: Lagrange holds where the gradient of f lies in it. Not drawn on the border of a face or edge"><input type="checkbox" id="normals"><i class="swatch" data-ink="alongX"></i><i class="swatch" data-ink="alongY"></i><i class="swatch" data-ink="third"></i>constraints ∇g</label>
-        <label class="only-two" title="Slices with y fixed and with x fixed: their slopes are the partial derivatives"><input type="checkbox" id="slices"><i class="swatch" data-ink="alongX"></i><i class="swatch" data-ink="alongY"></i>partial derivatives</label>
-        <div class="row only-two"><label title="Slope in the direction u"><input type="checkbox" id="direction"><i class="swatch" data-ink="direction"></i>direction</label><input type="range" id="angle" min="0" max="360" step="1" aria-label="Angle of the direction" title="Angle of u"></div>
-        <label class="only-two"><input type="checkbox" id="tangent">tangent plane</label>
-        <label class="only-two" title="The heatmap under the surface"><input type="checkbox" id="floor">map under the surface</label>
-        <label>opacity <input type="range" id="opacity" min="0.2" max="1" step="0.05"></label>
+        <label class="only-tied" title="The gradients of the constraints that hold with = at the point, all drawn with the same length. On a single face or edge: only its own. With two constraints, also the plane they span: Lagrange holds where the gradient of f lies in it. Not drawn on the border of a face or edge"><input type="checkbox" id="normals"><i class="swatch" data-ink="alongX"></i><i class="swatch" data-ink="alongY"></i><i class="swatch" data-ink="third"></i>constraints ∇g</label>
+        <label class="only-two" title="The heatmap under the graph"><input type="checkbox" id="floor"><span id="floorName"></span></label>
+        <label class="not-curve">opacity <input type="range" id="opacity" min="0.2" max="1" step="0.05"></label>
       </div>
       <button id="legend" aria-controls="legendBody">Legend</button>
     </div>
   </div>
   <div class="half flat only-two"><canvas id="map"></canvas></div>
-  <div class="half solid only-two"><canvas id="space"></canvas><span class="seg views" role="group" aria-label="Point of view"><button data-side="corner">Corner</button><button data-side="front">Front</button><button data-side="side">Side</button><button data-side="top">Top</button></span></div>
+  <div class="half solid only-two"><canvas id="space"></canvas><div id="divider" role="separator" aria-orientation="vertical" aria-label="Division between the two views" tabindex="0" title="Drag to give more room to one view, double click for equal parts"></div><span class="seg views" role="group" aria-label="Point of view"><button data-side="corner">Corner</button><button data-side="front">Front</button><button data-side="side">Side</button><button data-side="top">Top</button></span></div>
   <div class="half only-three"><canvas id="bodySpace"></canvas><div id="parts"></div><span class="seg views" role="group" aria-label="Point of view"><button data-side="corner">Corner</button><button data-side="front">Front</button><button data-side="side">Side</button><button data-side="top">Top</button></span></div>
   <div class="corner">
     <span class="cut only-three" title="Cuts the solid and shows f inside"><span class="word">section</span><span class="seg" role="group" aria-label="Section"><button data-axis="">off</button><button data-axis="0">x</button><button data-axis="1">y</button><button data-axis="2">z</button></span><input type="range" id="cutAt" min="0" max="1" step="0.002" aria-label="Where to cut"><output id="cutValue"></output><button id="flip" title="Keep the other half">⇄</button></span>
-    <label title="The level k"><span data-tex="k"></span><input type="range" id="level" min="0" max="1" step="0.001" aria-label="k"><output id="levelValue"></output></label>
+    <label title="The level k"><span data-tex="k"></span><input type="range" id="level" min="0" max="1" step="0.001" aria-label="k"><input type="text" id="levelValue" autocomplete="off" spellcheck="false" aria-label="Value of k" title="Type a value: 0.5, 1/64"></label>
     <label title="k follows the point: the level curve passes through it"><input type="checkbox" id="follow">through the point</label>
     <button id="reset" title="Back to the starting positions and zoom">Reset view</button>
   </div>
 </div>
-<p class="muted help full-only only-three">Click a face or an edge to see only that one, or <i>corners/singularities</i> for all the points where edges meet or the constraint gradients are dependent; click outside to go back. Drag the point to move it, drag elsewhere to turn, Shift+drag to slide, wheel to zoom. Type the solid as inequalities: <i>x²+y²+z²≤4, z≥0</i>.</p>
-<p class="muted help full-only only-two">Drag the point on the map or on the surface, or click the map to put it there. Leave <i>D</i> empty for the whole square, or type inequalities: <i>x²+y²≤4, y≥0</i>. Drag a graph to move or turn it, Shift+drag to slide the surface, wheel to zoom.</p>
+<p class="muted help full-only only-three">Click a face or an edge to see only that one, or <i>corners/singularities</i> for all the points where edges meet or the constraint gradients are dependent; click outside to go back. Drag the point to move it, drag elsewhere to turn, Shift+drag to slide, wheel to zoom. Leave <i>S</i> empty for the whole space, drawn as a cube up to ±: the section shows what is inside. Or type inequalities: <i>x²+y²+z²≤4, z≥0</i>. With one <i>=</i> it is a surface, with two a curve: <i>x²+y²=2, y+z=1</i>.</p>
+<p class="muted help full-only only-two">Drag the point on the map or on the surface, or click the map to put it there. Leave <i>D</i> empty for the whole plane, drawn up to ±, or type inequalities: <i>x²+y²≤4, y≥0</i>, or a constraint to see only that curve: <i>x²+y²=4</i>. Drag a graph to move or turn it, Shift+drag to slide the surface, wheel to zoom.</p>
 
 <script>
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 const { css, hex, mix } = SuiteSpace, { dot, cross, unit, plus, short, texNumber, LIGHT } = SuiteSurface;
-const INITIAL = { f: 'x^{2}-y^{2}', region: '', size: 3, show: 'both', point: [1, 0.5], k: 0, follow: true, angle: 30, values: '', sharp: 0, white: false, family: true, plane: true, gradient: true, slices: false, direction: false, tangent: false, floor: true, opacity: 1, line: true, beyond: false, extremes: false, kind: 'two', f3: 'xy+z', solid: 'x^{2}+y^{2}+z^{2}\\leqslant4,z\\geqslant0', point3: [1, -1, Math.SQRT2], k3: 0, follow3: true, axis: null, cutAt: 0.5, flip: false, part: null, normals: true, critical: false };
-const FIELDS = ['f', 'region', 'values', 'f3', 'solid'], CHECKS = ['line', 'beyond', 'extremes', 'normals', 'critical', 'white', 'family', 'plane', 'gradient', 'slices', 'direction', 'tangent', 'floor'];
+const INITIAL = { f: 'x^{2}-y^{2}', region: '', size: 3, show: 'both', point: [1, 0.5], k: 0, follow: true, sharp: 0, white: false, family: true, plane: true, gradient: true, floor: true, opacity: 1, line: true, beyond: false, extremes: false, kind: 'two', f3: 'xy+z', solid: 'x^{2}+y^{2}+z^{2}\\leqslant4,z\\geqslant0', point3: [1, -1, Math.SQRT2], k3: 0, follow3: true, axis: null, cutAt: 0.5, flip: false, part: null, normals: true, critical: false };
+const FIELDS = ['f', 'region', 'f3', 'solid'], CHECKS = ['line', 'beyond', 'extremes', 'normals', 'critical', 'white', 'family', 'plane', 'gradient', 'floor'];
 const EXAMPLES = [
   ['Saddle x² − y²', 'x^{2}-y^{2}', '', 3, [1, 0.5]],
   ['Bowl x² + y²', 'x^{2}+y^{2}', '', 2, [1, 0.5]],
@@ -7527,6 +7546,7 @@ const EXAMPLES = [
   ['x²y(1 − x − y) on a triangle', '20x^{2}y(1-x-y)', 'x\\geqslant0,y\\geqslant0,x+y\\leqslant1', 1, [0.35, 0.3]],
   ['Saddle on part of a disc', 'x^{2}-y^{2}', 'x^{2}+y^{2}\\leqslant4,x+y\\geqslant-1', 3, [1, 0.5]],
   ['Cone (no gradient at the tip)', '\\sqrt{x^{2}+y^{2}}', '', 2, [0, 0]],
+  ['Lagrange: x + 2y on a circle', 'x+2y', 'x^{2}+y^{2}=4', 3, [2, 0]],
   ['Half sphere', '\\sqrt{4-x^{2}-y^{2}}', '', 2, [1, 0.5]],
   ['max(sin x, cos y)', '\\max(\\sin(x),\\cos(y))', '', 5, [1, 1]],
 ];
@@ -7539,13 +7559,16 @@ const EXAMPLES3 = [
   ['Cylinder: a whole circle of points', 'x^{2}+y^{2}-z', 'x^{2}+y^{2}\\leqslant1,0\\leqslant z\\leqslant2'],
   ['Cone: the min is at a singular point', '\\frac{x}{2}+z', 'x^{2}+y^{2}\\leqslant z^{2},0\\leqslant z\\leqslant1'],
   ['Two cylinders: the max is on an edge', 'x+y+z', 'x^{2}+y^{2}\\leqslant1,x^{2}+z^{2}\\leqslant1'],
+  ['All space: one hot, one cold, use the section', '6xe^{-x^{2}-y^{2}-z^{2}}', ''],
+  ['Lagrange: xyz on a sphere', 'xyz', 'x^{2}+y^{2}+z^{2}=3'],
+  ['Lagrange with two constraints', 'x+2y+3z', 'x^{2}+y^{2}=2,y+z=1'],
   ['Distance² from (2, 1, 0) on an ellipsoid', '(x-2)^{2}+(y-1)^{2}+z^{2}', '\\frac{x^{2}}{4}+y^{2}+z^{2}\\leqslant1'],
 ];
 const COLD = [28, 92, 232], HOT = [228, 44, 38], WHITE = [250, 250, 250];
-const INKS = { gradient: '#ffd21f', alongX: '#5cf2ff', alongY: '#7dff5a', direction: '#ffffff', third: '#ff7a1a', plane: '#4fd6a8', corner: '#ffa51f', max: '#8f0d12', min: '#0a2a8c', critical: '#c77dff', singular: '#111418' };
+const INKS = { gradient: '#ffd21f', alongX: '#5cf2ff', alongY: '#7dff5a', third: '#ff7a1a', plane: '#4fd6a8', corner: '#ffa51f', max: '#8f0d12', min: '#0a2a8c', critical: '#c77dff', singular: '#111418' };
 const PIXELS = 320, CELLS = 150, MESH = 46, HALO = '#151a22';
 
-let state = structuredClone(INITIAL), model = null, body = null, hover = null, message = '', timer = 0, legend = null, picture = null, layer = null;
+let state = structuredClone(INITIAL), model = null, body = null, hover = null, message = '', timer = 0, legend = null, split = 0.5, picture = null, layer = null;
 
 const solidOn = () => state.kind === 'three', current = () => (solidOn() ? body : model), levelKey = () => (solidOn() ? 'k3' : 'k'), followKey = () => (solidOn() ? 'follow3' : 'follow');
 const capital = text => text[0].toUpperCase() + text.slice(1) + '.';
@@ -7565,14 +7588,86 @@ function domainOf() {
 }
 
 function readArea() {
-  const typed = state.region.trim() ? SuiteRegion.read(state.region) : [], domain = domainOf();
-  if (domain.length) try { return build([...typed, ...domain]); } catch { return build(typed); }
-  return build(typed);
+  const all = state.region.trim() ? SuiteRegion.read(state.region, ['x', 'y'], true) : [], typed = all.filter(wall => !wall.equal), rules = all.filter(wall => wall.equal), domain = domainOf();
+  if (rules.length > 1) throw new Error('only one equation can be used');
+  let area = null;
+  if (domain.length) try { area = build([...typed, ...domain]); } catch {}
+  area ??= build(typed);
+  return rules.length ? aroundTrack(area, trackOf(rules[0], area)) : area;
+}
+
+function aroundTrack(area, track) {
+  const L = state.size, ends = [Math.min, Math.max].map(pick => [0, 1].map(k => track.spots.reduce((best, p) => pick(best, p[k]), track.spots[0][k]))), side = Math.max(...ends[1].map((v, k) => v - ends[0][k]), 0.02 * L);
+  const [low, high] = [-1, 1].map((sign, i) => ends[i].map((v, k) => Math.max(-L, Math.min(L, v + sign * Math.max(0.12 * side, (0.5 * side - ends[1][k] + ends[0][k]) / 2)))));
+  return { ...area, low, high, track };
+}
+
+function solveLeast(rest, start, size) {
+  let p = start;
+  for (let turn = 0; turn < 300; turn++) {
+    const now = rest(p), h = 1e-5 * size;
+    if (!now.every(Number.isFinite)) return null;
+    const [a, b] = [0, 1].map(k => [1, -1].map(sign => rest(p.map((v, i) => (i === k ? v + sign * h : v))))).map(([one, two]) => one.map((v, i) => (v - two[i]) / 2 / 1e-5));
+    const sum = (u, v) => u.reduce((all, x, i) => all + x * v[i], 0), mean = (sum(a, a) + sum(b, b)) / 2 * 1e-11 + 1e-300, aa = sum(a, a) + mean, bb = sum(b, b) + mean, ab = sum(a, b), det = aa * bb - ab * ab, [s, t] = [sum(a, now), sum(b, now)];
+    let move = [(bb * s - ab * t) / det, (aa * t - ab * s) / det];
+    const long = Math.hypot(...move);
+    if (!Number.isFinite(long)) return Math.hypot(...now) < 1e-9 ? { p, thin: true } : null;
+    if (long > 0.06) move = move.map(v => v * 0.06 / long);
+    p = p.map((v, k) => v - size * move[k]);
+    if (Math.hypot(p[0] - start[0], p[1] - start[1]) > 0.25 * size) return null;
+    if (long < 1e-10 || (turn > 50 && long < 1e-6)) { const end = rest(p); return end.every(Number.isFinite) && Math.hypot(...end) < 1e-8 ? { p, thin: det / ((aa + bb) / 2) ** 2 < 1e-7 } : null; }
+  }
+  const end = rest(p);
+  return end.every(Number.isFinite) && Math.hypot(...end) < 1e-8 ? { p, thin: true } : null;
+}
+
+function trackOf(rule, area) {
+  const L = state.size, size = Math.max(area.high[0] - area.low[0], area.high[1] - area.low[1]), g = (x, y) => rule.value([x, y]), far = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]);
+  const inside = ([x, y]) => Math.abs(x) <= L * (1 + 1e-9) && Math.abs(y) <= L * (1 + 1e-9) && (area.contains([x, y]) || RING.some(way => area.contains([x + 1e-8 * size * way[0], y + 1e-8 * size * way[1]])));
+  const project = (start, reach = 0.05 * size) => {
+    let p = start;
+    for (let turn = 0; turn < 30; turn++) {
+      const v = rule.value(p), [a, b] = rule.slope(p), t = v / (a * a + b * b);
+      if (v === 0) return p;
+      if (!Number.isFinite(t)) return null;
+      p = [p[0] - a * t, p[1] - b * t];
+      if (far(p, start) > reach) return null;
+      if (Math.abs(t) * Math.hypot(a, b) < 1e-13 * size) return p;
+    }
+    return Math.abs(rule.value(p)) <= 1e-9 * size * Math.hypot(...rule.slope(p)) ? p : null;
+  };
+  const exact = p => project(p, 0.01 * size) ?? p, segments = [], ends = [];
+  const grid = lattice(g, area.low.map((v, k) => v - (0.0131 + 0.0017 * k) * size), area.high.map((v, k) => v + (0.0173 + 0.0011 * k) * size));
+  for (const pair of march(g, grid, 0)) {
+    const [p, q] = pair.map(exact), a = inside(p), b = inside(q);
+    if (a && b) { segments.push([p, q]); continue; }
+    if (!a && !b) continue;
+    let [good, bad] = a ? [p, q] : [q, p];
+    for (let turn = 0; turn < 45; turn++) { const m = exact([(good[0] + bad[0]) / 2, (good[1] + bad[1]) / 2]); if (inside(m)) good = m; else bad = m; }
+    segments.push(a ? [p, good] : [good, q]);
+    if (Math.max(...bad.map(Math.abs)) > L) ends.push(good);
+  }
+  if (!segments.length) throw new Error(`no points of this curve within ±${short(L, 3)}`);
+  const spots = segments.flatMap(([p, q]) => [p, exact([(p[0] + q[0]) / 2, (p[1] + q[1]) / 2])]), steeps = spots.map(p => Math.hypot(...rule.slope(p))).filter(Number.isFinite).sort((a, b) => a - b);
+  return { rule, segments, spots: [...spots, ...ends], ends, size, inside, project, steep: steeps[Math.floor(steeps.length / 2)] || 1, atLimit: p => ends.some(q => far(p, q) < 1e-5 * size) };
+}
+
+function onTrack(to) {
+  const { track } = model.area, { rule, size } = track, on = p => track.inside(p) && Math.abs(rule.value(p)) <= 1e-9 * size * Math.hypot(...rule.slope(p));
+  if (on(to)) return to;
+  let best = null, least = Infinity;
+  for (const [p, q] of track.segments) {
+    const way = [q[0] - p[0], q[1] - p[1]], t = Math.max(0, Math.min(1, ((to[0] - p[0]) * way[0] + (to[1] - p[1]) * way[1]) / (way[0] ** 2 + way[1] ** 2 || 1))), at = [p[0] + t * way[0], p[1] + t * way[1]], far = Math.hypot(at[0] - to[0], at[1] - to[1]);
+    if (far < least && !isNaN(model.f(...at))) { least = far; best = at; }
+  }
+  const p = best && track.project(best, 0.01 * track.size);
+  const round = p?.map(v => Number((v / size).toFixed(5)) * size + 0), neat = round && track.project(round, 1e-4 * size)?.map(v => (Math.abs(v) < 1e-9 * size ? 0 : v));
+  return neat && track.inside(neat) ? neat : p && track.inside(p) ? p : best;
 }
 
 function build(walls) {
   const L = state.size;
-  if (!walls.length) return { low: [-L, -L], high: [L, L], atLimit: () => false, contains: ([x, y]) => Math.abs(x) <= L && Math.abs(y) <= L, paths: [[[-L, -L], [L, -L], [L, L], [-L, L]]], sides: [[-L, -L], [L, -L], [L, L], [-L, L]].map((p, k, all) => { const q = all[(k + 1) % 4], r = t => p.map((v, i) => v + (q[i] - v) * t); return { r, pts: [p, q] }; }), quads: squares(-L, L) };
+  if (!walls.length) return { low: [-L, -L], high: [L, L], atLimit: p => p.some(v => Math.abs(v) > L * (1 - 1e-7)), contains: ([x, y]) => Math.abs(x) <= L && Math.abs(y) <= L, paths: [[[-L, -L], [L, -L], [L, L], [-L, L]]], sides: [[-L, -L], [L, -L], [L, L], [-L, L]].map((p, k, all) => { const q = all[(k + 1) % 4], r = t => p.map((v, i) => v + (q[i] - v) * t); return { r, pts: [p, q] }; }), quads: squares(-L, L) };
   const sides = [], region = SuiteRegion.build([...walls, ...SuiteRegion.read(`-${L}\\le x\\le${L},-${L}\\le y\\le${L}`)], L), paths = [];
   for (const piece of SuiteRegion.border(region)) {
     const pts = Array.from({ length: 121 }, (_, k) => piece.r(k / 120));
@@ -7589,13 +7684,13 @@ function squares(low, high) {
   return out;
 }
 
-function climb(value, from, step) {
+function climb(value, from, step, least = 0) {
   let [x, y] = from, best = value(x, y);
   for (let turn = 0; turn < 90; turn++) {
     let moved = false;
     for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
       const v = value(x + a * step, y + b * step);
-      if (v > best) { best = v; x += a * step; y += b * step; moved = true; break; }
+      if (v > best + least) { best = v; x += a * step; y += b * step; moved = true; break; }
     }
     if (!moved) step /= 2;
   }
@@ -7610,6 +7705,26 @@ function heights(f, area) {
   return spanOf(spots, value, step, RING, (sign, top) => climb((x, y) => { const v = sign * value([x, y]); return isNaN(v) ? -Infinity : v; }, top.p, step));
 }
 
+function trackClimb(track, value, seed, least) {
+  let p = seed, best = value(p), step = 0.008 * track.size;
+  for (let turn = 0; turn < 200 && step > 1e-9 * track.size; turn++) {
+    const [a, b] = track.rule.slope(p), long = Math.hypot(a, b), ways = [...(long > 0 ? [[-b / long, a / long], [b / long, -a / long]] : []), ...RING];
+    let next = null;
+    for (const way of ways) { const q = track.project([p[0] + way[0] * step, p[1] + way[1] * step], 2 * step); if (q && track.inside(q) && value(q) > best + least) { next = q; break; } }
+    if (next) { p = next; best = value(p); } else step /= 3;
+  }
+  return { best, at: p };
+}
+
+function trackHeights(f, track) {
+  const spots = track.spots.map(p => ({ p, v: f(...p) })).filter(s => !isNaN(s.v)), on = p => { const q = track.project(p); return q && track.inside(q) ? f(...q) : NaN; };
+  if (!spots.length) throw new Error('not defined on this curve');
+  const all = spots.map(s => s.v), low = Math.min(...all), high = Math.max(...all);
+  if (high - low <= 1e-9 * (Math.abs(low) + Math.abs(high))) return { low: low - 1, high: high + 1, flat: true, cut: [false, false] };
+  const range = spanOf(spots, on, track.size / MESH, RING, (sign, top) => trackClimb(track, p => { const v = sign * f(...p); return isNaN(v) ? -Infinity : v; }, top.p, 1e-14 * Math.abs(top.v))), clean = v => (Math.abs(v) < 1e-5 * (range.high - range.low) ? 0 : v);
+  return { ...range, low: clean(range.low), high: clean(range.high) };
+}
+
 function spanOf(spots, valueAt, step, ring, summit) {
   const sorted = spots.map(s => s.v).sort((a, b) => a - b), at = share => sorted[Math.round((sorted.length - 1) * share)], wide = at(0.95) - at(0.05);
   const ends = [-1, 1].map(sign => {
@@ -7619,11 +7734,11 @@ function spanOf(spots, valueAt, step, ring, summit) {
     if (!Number.isFinite(value) || spike || value - seen > 3 * usual + 0.5 * Math.abs(seen)) return { v: at(sign < 0 ? 0.05 : 0.95) + sign * 1.2 * usual, cut: true };
     return { v: sign * value, cut: false };
   });
-  const most = Math.max(...ends.map(e => Math.abs(e.v))), tidy = v => Math.abs(v) < 1e-9 * most ? 0 : v;
+  const most = Math.max(...ends.map(e => Math.abs(e.v))), tidy = v => Math.abs(v) < 1e-6 * most ? 0 : v;
   let [low, high] = ends.map(e => tidy(e.v));
   const flat = !(high - low > 1e-9 * (1 + most));
   if (flat) { low -= 1; high += 1; }
-  return { low, high, flat, cut: ends.map(e => e.cut) };
+  return { low, high, flat, cut: ends.map(e => e.cut && !flat) };
 }
 
 function cutBy(pts, gap) {
@@ -7676,12 +7791,13 @@ function lift(f, area, { low, high }) {
 function sample(f, area) {
   const { low, high } = area, wide = high.map((v, k) => v - low[k]), side = Math.max(...wide), n = wide.map(w => Math.max(2, Math.round(PIXELS * w / side))), values = new Float32Array(n[0] * n[1]);
   for (let j = 0; j < n[1]; j++) for (let i = 0; i < n[0]; i++) values[j * n[0] + i] = f(low[0] + wide[0] * (i + 0.5) / n[0], high[1] - wide[1] * (j + 0.5) / n[1]);
-  return { n, values, ...lattice(f, low, high) };
+  return { n, values, ...lattice(f, low, high, SHIFT) };
 }
 
-function lattice(f, low, high) {
+const SHIFT = [0.137, 0.291];
+function lattice(f, low, high, shift = [0, 0]) {
   const wide = high.map((v, k) => v - low[k]), side = Math.max(...wide), m = wide.map(w => Math.max(8, Math.round(CELLS * w / side))), nodes = new Float64Array((m[0] + 1) * (m[1] + 1));
-  const spot = (i, j) => [low[0] + wide[0] * i / m[0], low[1] + wide[1] * j / m[1]];
+  const along = (i, k) => low[k] + wide[k] * (i + (i > 0 && i < m[k] ? shift[k] : 0)) / m[k], spot = (i, j) => [along(i, 0), along(j, 1)];
   for (let j = 0; j <= m[1]; j++) for (let i = 0; i <= m[0]; i++) nodes[j * (m[0] + 1) + i] = f(...spot(i, j));
   return { m, nodes, spot };
 }
@@ -7689,11 +7805,41 @@ function lattice(f, low, high) {
 function curve(k) {
   const known = model.curves.get(k);
   if (known) return known;
-  const flat = march(model.f, model.grid, k), solid = flat.filter(([p, q]) => model.area.contains([(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]));
+  const flat = levelOf(model.grid, k), solid = flat.filter(([p, q]) => model.area.contains([(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]));
   if (model.curves.size > 80) model.curves.clear();
   const made = { flat, solid };
   model.curves.set(k, made);
   return made;
+}
+
+function ridgesOf({ m, spot }) {
+  const { f, slope } = model, row = m[0] + 1, slopes = [], found = new Map(), cells = [];
+  for (let j = 0; j <= m[1]; j++) for (let i = 0; i <= m[0]; i++) slopes.push(slope(...spot(i, j)));
+  const turning = (i, j, axis) => {
+    const key = 2 * (j * row + i) + axis;
+    if (found.has(key)) return found.get(key);
+    const a = slopes[j * row + i][axis], b = slopes[(j + axis) * row + i + 1 - axis][axis];
+    let hit = null;
+    if (a * b < 0) {
+      let p = spot(i, j), q = spot(i + 1 - axis, j + axis);
+      for (let turn = 0; turn < 45; turn++) { const middle = p.map((v, k) => (v + q[k]) / 2); if (slope(...middle)[axis] * a > 0) p = middle; else q = middle; }
+      hit = { p: q, v: f(...q) };
+    }
+    found.set(key, hit);
+    return hit;
+  };
+  for (let j = 0; j < m[1]; j++) for (let i = 0; i < m[0]; i++) { const sides = [turning(i, j, 0), turning(i + 1, j, 1), turning(i, j + 1, 0), turning(i, j, 1)]; if (sides.filter(Boolean).length > 1) cells.push(sides); }
+  return cells;
+}
+
+function levelOf(grid, k) {
+  const out = march(model.f, grid, k), least = 1e-9 * (model.range.high - model.range.low);
+  for (const sides of grid.ridges ??= ridgesOf(grid)) {
+    const on = sides.map(side => (side && Math.abs(side.v - k) <= least ? side.p : null)), found = on.filter(Boolean);
+    if (found.length === 4) out.push([on[0], on[2]], [on[1], on[3]]);
+    else found.slice(1).forEach((p, i) => out.push([found[i], p]));
+  }
+  return out;
 }
 
 function march(f, { m, nodes, spot }, k) {
@@ -7725,6 +7871,8 @@ function march(f, { m, nodes, spot }, k) {
     const sides = [[0, 1], [1, 2], [3, 2], [0, 3]].map(([a, b]) => (signs[a] !== signs[b] ? crossing(ids[a], ids[b], at[a], at[b]) : null)), found = sides.filter(Boolean);
     if (found.length === 2) out.push(found);
     else if (found.length === 4) {
+      const [a, b, c, d] = sides, u = [c[0] - a[0], c[1] - a[1]], w = [d[0] - b[0], d[1] - b[1]], t = ((b[0] - a[0]) * w[1] - (b[1] - a[1]) * w[0]) / (u[0] * w[1] - u[1] * w[0]);
+      if (Math.abs(f(a[0] + t * u[0], a[1] + t * u[1]) - k) < 0.02 * Math.max(...v.map(x => Math.abs(x - k)))) { out.push([a, c], [b, d]); continue; }
       const middle = f((at[0][0] + at[2][0]) / 2, (at[0][1] + at[2][1]) / 2) < k;
       out.push(...(middle === signs[0] ? [[sides[0], sides[1]], [sides[2], sides[3]]] : [[sides[0], sides[3]], [sides[1], sides[2]]]));
     }
@@ -7737,7 +7885,119 @@ function touching(sides, points, size, least) {
   return sides.filter(({ pts }) => points.filter(p => pts.some((q, k) => k && close(p, pts[k - 1], q) < 1e-3 * size)).length >= least);
 }
 
+function trackExtremes() {
+  const { f, range, area: { track } } = model, { size } = track, spots = track.spots.map(p => ({ p, v: f(...p) })).filter(s => !isNaN(s.v)), all = spots.map(s => s.v), low = Math.min(...all), wide = Math.max(...all) - low, scale = Math.abs(range.low) + Math.abs(range.high);
+  model.endless = [];
+  model.steady = spots.length && wide <= 1e-9 * scale ? low : null;
+  if (!spots.length || model.steady !== null) return [];
+  return [1, -1].map((sign, k) => {
+    const value = p => { const v = sign * f(...p); return isNaN(v) ? -Infinity : v; }, top = Math.max(...spots.map(s => sign * s.v)), found = [], seeds = [];
+    for (const s of spots.filter(s => top - sign * s.v < 0.03 * wide).sort((a, b) => sign * (b.v - a.v))) if (seeds.length < 60 && seeds.every(o => Math.hypot(o[0] - s.p[0], o[1] - s.p[1]) > 0.012 * size)) seeds.push(s.p);
+    for (const seed of seeds) {
+      const { best, at } = trackClimb(track, value, seed, 1e-14 * scale);
+      found.push({ p: at, v: best });
+    }
+    for (const { p, all: every, many } of trackCritical()) if (!every && !many) {
+      for (const s of found) if (Math.hypot(s.p[0] - p[0], s.p[1] - p[1]) < 3e-3 * size && Math.abs(s.v - value(p)) < 1e-5 * wide) Object.assign(s, { p, v: value(p) });
+      found.push({ p, v: value(p) });
+    }
+    const most = Math.max(...found.map(s => s.v)), points = [];
+    if (range.cut[1 - k] && (sign > 0 ? most > range.high : -most < range.low)) return null;
+    for (const s of found.reverse()) if (most - s.v <= 1e-7 * wide && points.every(p => Math.hypot(p[0] - s.p[0], p[1] - s.p[1]) > 0.012 * size)) points.push(s.p.map(v => (Math.abs(v) < 1e-7 * size ? 0 : v)));
+    const real = points.filter(p => !track.atLimit(p));
+    if (!real.length) { model.endless.push(sign); return null; }
+    return { sign, name: sign > 0 ? 'max' : 'min', v: Math.abs(most) < 1e-9 * scale ? 0 : sign * most, points: real, many: real.length > 12, sides: [] };
+  }).filter(Boolean);
+}
+
+const NOWHERE = { name: '' };
+function gather(seeds, rest, size, holds, most) {
+  const { f, range } = model, found = [], loose = [], out = [], far = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]), tall = range.high - range.low;
+  const neat = p => [[1, 0.015], [2, 2e-3]].map(([digits, reach]) => ({ q: p.map(v => Number(v.toFixed(digits)) + 0), reach })).find(({ q, reach }) => far(p, q) < reach * size && holds(q) && Math.hypot(...rest(q)) <= Math.hypot(...rest(p)))?.q ?? p;
+  const take = (seed, gap) => {
+    const end = solveLeast(rest, seed, size);
+    if (!end || !holds(end.p) || isNaN(f(...end.p))) return;
+    const list = end.thin ? loose : found, p = neat(end.p.map(v => (Math.abs(v) < 1e-7 * size ? 0 : v)));
+    if (list.every(other => far(other.p, p) > (end.thin ? gap : 1e-5) * size)) list.push({ p, v: f(...p), part: NOWHERE });
+  };
+  for (const seed of seeds.slice(0, most)) take(seed, 0.02);
+  for (let k = 0; k < loose.length && loose.length < 150; k++) for (const way of RING) take(loose[k].p.map((v, i) => v + 0.03 * size * way[i]), 0.02);
+  out.push(...found);
+  const groups = [];
+  for (const item of loose) { const same = groups.find(group => Math.abs(group[0].v - item.v) < 1e-6 * tall); if (same) same.push(item); else groups.push([item]); }
+  for (const group of groups) {
+    const apart = [];
+    for (const item of group) if (apart.every(other => far(other.p, item.p) > 0.02 * size)) apart.push(item);
+    if (apart.length > 5) out.push({ many: true, points: apart.map(item => item.p), p: apart[0].p, v: apart[0].v, part: NOWHERE });
+    else out.push(...apart.filter(item => out.every(other => other.many || far(other.p, item.p) > 0.01 * size)));
+  }
+  return out.sort((a, b) => b.v - a.v);
+}
+
+const apartFrom = (list, gap) => { const out = []; for (const { p } of list.sort((a, b) => a.merit - b.merit)) if (out.every(q => Math.hypot(p[0] - q[0], p[1] - q[1]) > gap)) out.push(p); return out; };
+function withLines(list, still) {
+  const { size, range, grid } = model, tall = range.high - range.low, near = (p, points, share) => points.some(q => Math.hypot(p[0] - q[0], p[1] - q[1]) < share * size), groups = [];
+  for (const item of list) if (item.many) groups.push({ v: item.v, points: item.points });
+  for (const { p, v } of new Set((grid.ridges ??= ridgesOf(grid)).flat().filter(Boolean))) if (still(p)) {
+    let group = groups.find(one => Math.abs(one.v - v) < 1e-6 * tall);
+    if (!group) groups.push(group = { v, points: [] });
+    if (!near(p, group.points, 0.02)) group.points.push(p.map(x => (Math.abs(x) < 1e-7 * size ? 0 : x)));
+  }
+  const lines = groups.filter(group => group.points.length > 5).map(({ v, points }) => ({ many: true, points, p: points[0], v: Math.abs(v) < 1e-9 * tall ? 0 : v, part: NOWHERE }));
+  return [...list.filter(item => !item.many && (item.part.name || !lines.some(line => Math.abs(line.v - item.v) < 1e-6 * tall && near(item.p, line.points, 0.03)))), ...lines].sort((a, b) => b.v - a.v);
+}
+
+function kindAround(p) {
+  const { f, size } = model, v = f(...p), N = 180;
+  const kinds = [0.01, 0.004, 0.0015].map(share => {
+    const r = share * size, at = a => f(p[0] + r * Math.cos(a), p[1] + r * Math.sin(a)) - v, turn = 2 * Math.PI / N, all = Array.from({ length: N }, (_, k) => at(k * turn));
+    if (all.some(isNaN)) return '';
+    const [low, high] = [-1, 1].map(sign => {
+      const top = all.reduce((best, x, k) => (sign * x > sign * all[best] ? k : best), 0);
+      let a = (top - 1) * turn, b = (top + 1) * turn;
+      for (let k = 0; k < 40; k++) { const c = a + (b - a) / 3, d = b - (b - a) / 3; if (sign * at(c) < sign * at(d)) a = c; else b = d; }
+      return sign * Math.max(sign * all[top], sign * at((a + b) / 2));
+    }), least = 1e-14 * Math.abs(v) + 1e-10 * Math.max(Math.abs(low), Math.abs(high));
+    return low < -least && high > least ? 'saddle' : low > least ? 'local min' : high < -least ? 'local max' : '';
+  });
+  return kinds[1] === kinds[2] || kinds[0] === kinds[1] ? kinds[1] : '';
+}
+
+function freeCritical() {
+  const { slope, area, size, steep } = model, rest = p => slope(...p).map(v => v / steep), n = 60, low = area.low, wide = area.high.map((v, k) => v - low[k]), merits = [], at = (i, j) => [low[0] + wide[0] * (i + 0.5) / n, low[1] + wide[1] * (j + 0.5) / n];
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const p = at(i, j), m = area.contains(p) ? Math.hypot(...rest(p)) : NaN; merits.push(Number.isFinite(m) ? m : Infinity); }
+  const good = merits.filter(Number.isFinite), seeds = [];
+  if (good.length && good.filter(m => m < 1e-9).length > 0.95 * good.length) return [{ all: true, points: [], p: [...state.point], v: model.f(...state.point), part: NOWHERE }];
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+    const merit = merits[i * n + j];
+    if (merit === Infinity) continue;
+    let lower = 0;
+    for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) if (i + a >= 0 && j + b >= 0 && i + a < n && j + b < n && merits[(i + a) * n + j + b] < merit) lower++;
+    const valley = merit < 0.05 && [[1, 0], [0, 1], [1, 1], [1, -1]].some(([a, b]) => { const pair = [1, -1].map(sign => [i + sign * a, j + sign * b]).map(([x, y]) => (x >= 0 && y >= 0 && x < n && y < n ? merits[x * n + y] : -1)); return Math.min(...pair) >= merit * (1 - 1e-9) && Math.max(...pair) > merit * (1 + 1e-9); });
+    if (lower <= 2 || valley) seeds.push({ p: at(i, j), merit });
+  }
+  const holds = p => area.contains(p) || RING.some(way => area.contains(p.map((v, k) => v + 1e-8 * size * way[k])));
+  return withLines(gather(apartFrom(seeds, 0.02 * size), rest, size, holds, 250).map(item => (item.many ? item : { ...item, part: { name: kindAround(item.p) } })), p => holds(p) && Math.hypot(...rest(p)) < 1e-9);
+}
+
+function trackCritical() {
+  if (model.found) return model.found;
+  const { f, slope, steep, area: { track } } = model, { rule, size } = track;
+  const turn = p => { const a = slope(...p), b = rule.slope(p), long = Math.hypot(...b); return (a[0] * b[1] - a[1] * b[0]) / long / steep; }, rest = p => [turn(p), rule.value(p) / track.steep / size];
+  const spots = track.spots.map(p => ({ p, merit: Math.abs(turn(p)) })), fine = spots.filter(s => Number.isFinite(s.merit)), singular = [];
+  if (fine.length && fine.filter(s => s.merit < 1e-9).length > 0.95 * fine.length) return model.found = [{ all: true, points: [], p: fine[0].p, v: f(...fine[0].p), part: NOWHERE }];
+  const weak = spots.map(({ p }) => ({ p, merit: Math.hypot(...rule.slope(p)) / track.steep })).filter(s => s.merit < 0.2);
+  for (const seed of apartFrom(weak, 0.02 * size).slice(0, 20)) {
+    const end = solveLeast(p => [...rule.slope(p).map(v => v / track.steep), rule.value(p) / track.steep / size], seed, size), p = end?.p.map(v => (Math.abs(v) < 1e-7 * size ? 0 : v));
+    if (p && track.inside(p) && !isNaN(f(...p)) && singular.every(o => Math.hypot(o.p[0] - p[0], o.p[1] - p[1]) > 1e-3 * size)) singular.push({ p, v: f(...p), singular: true, part: { name: 'singular' } });
+  }
+  const regular = gather(apartFrom(fine, 0.012 * size), rest, size, p => track.inside(p) && !track.atLimit(p) && singular.every(o => Math.hypot(o.p[0] - p[0], o.p[1] - p[1]) > 2e-3 * size), 160);
+  return model.found = [...regular, ...singular].sort((a, b) => b.v - a.v);
+}
+const flatCritical = () => { if (!state.critical) return []; if (model.area.track) return trackCritical(); return model.found ??= freeCritical(); };
+
 function findExtremes() {
+  if (model.area.track) return trackExtremes();
   const { f, area, size, range } = model, wide = range.high - range.low, cell = size / MESH;
   model.endless = [];
   return [1, -1].map((sign, k) => {
@@ -7754,13 +8014,15 @@ function findExtremes() {
     }
     const inner = area.quads.map(pts => [0, 1].map(i => pts.reduce((sum, q) => sum + q[i], 0) / pts.length)).map(p => ({ p, v: value(p) })).filter(s => near(s.v) && area.contains(s.p)).sort((a, b) => b.v - a.v), seeds = [];
     for (const s of inner) if (seeds.length < 60 && seeds.every(o => Math.hypot(o.p[0] - s.p[0], o.p[1] - s.p[1]) > 1.6 * cell)) seeds.push(s);
-    for (const s of seeds) { const { best, at } = climb((x, y) => (area.contains([x, y]) ? value([x, y]) : -Infinity), s.p, cell / 2); found.push({ p: at, v: best }); }
+    for (const s of seeds) { const { best, at } = climb((x, y) => (area.contains([x, y]) ? value([x, y]) : -Infinity), s.p, cell / 2, 1e-15 * wide); found.push({ p: at, v: best }); }
     if (!found.length) return null;
     const most = Math.max(...found.map(s => s.v)), points = [];
     for (const s of found) if (most - s.v <= 1e-7 * wide && points.every(p => Math.hypot(p[0] - s.p[0], p[1] - s.p[1]) > 0.012 * size)) points.push(s.p.map(v => (Math.abs(v) < 1e-7 * size ? 0 : v)));
     const real = points.filter(p => !area.atLimit(p));
     if (!real.length) { model.endless.push(sign); return null; }
-    return { sign, name: sign > 0 ? 'max' : 'min', v: Math.abs(most) < 1e-9 * (Math.abs(range.low) + Math.abs(range.high)) ? 0 : sign * most, points: real, many: real.length > 12, sides: touching(area.sides, real, size, real.length > 12 ? 3 : 1) };
+    const between = real.length > 3 && real.slice(1).some(p => { const q = real.slice(0, real.indexOf(p)).reduce((a, b) => (Math.hypot(b[0] - p[0], b[1] - p[1]) < Math.hypot(a[0] - p[0], a[1] - p[1]) ? b : a)), middle = p.map((v, k) => (v + q[k]) / 2); return area.contains(middle) && Math.abs(value(middle) - most) <= 1e-7 * wide; });
+    const many = between || real.length > 12 || (real.length > 3 && (model.found ??= freeCritical()).some(item => item.many && Math.abs(item.v - sign * most) < 1e-6 * wide));
+    return { sign, name: sign > 0 ? 'max' : 'min', v: Math.abs(most) < 1e-9 * (Math.abs(range.low) + Math.abs(range.high)) ? 0 : sign * most, points: real, many, sides: touching(area.sides, real, size, many ? 3 : 1) };
   }).filter(Boolean);
 }
 const extremesNow = () => (state.extremes ? (solidOn() ? bodyExtremes() : (model.extremes ??= findExtremes())) : []);
@@ -7778,26 +8040,17 @@ function read() {
     if (solidOn()) body = before; else model = before;
     message = capital(e.message);
   }
-  readValues();
   showAll();
 }
 
 function readFlat() {
-  const { f, slope } = named('function', readFunction), area = named('region', readArea), range = named('function', () => heights(f, area));
-  model = { f, slope, area, range, curves: new Map(), size: Math.max(area.high[0] - area.low[0], area.high[1] - area.low[1]), grid: sample(f, area), surface: lift(f, area, range) };
-  const sizes = model.surface.map(({ pts }) => Math.hypot(...slope(pts[0][0], pts[0][1]))).filter(Number.isFinite).sort((a, b) => a - b);
+  const { f, slope } = named('function', readFunction), area = named('region', readArea), { track } = area, range = named('function', () => (track ? trackHeights(f, track) : heights(f, area)));
+  model = { f, slope, area, range, curves: new Map(), size: Math.max(area.high[0] - area.low[0], area.high[1] - area.low[1]), grid: track ? null : sample(f, area), surface: track ? [] : lift(f, area, range) };
+  const sizes = (track ? track.spots : model.surface.map(({ pts }) => pts[0])).map(p => Math.hypot(...slope(p[0], p[1]))).filter(Number.isFinite).sort((a, b) => a - b);
   model.steep = sizes[Math.floor(sizes.length * 0.5)] || sizes.at(-1) || 1;
-  if (!area.contains(state.point)) state.point = nearest(state.point);
+  if (track) state.point = onTrack(state.point) ?? state.point;
+  else if (!area.contains(state.point)) state.point = nearest(state.point);
   if (!state.follow && !(state.k >= range.low && state.k <= range.high)) state.k = tidy((range.low + range.high) / 2);
-}
-
-let levels = [];
-function readValues() {
-  levels = [];
-  let bad = false;
-  if (state.values.trim()) try { levels = SuiteFormula.components(state.values, []).map(item => item.f({})); bad = levels.some(isNaN); } catch { bad = true; }
-  if (bad) levels = [];
-  $('#values').style.borderColor = bad ? 'var(--danger)' : '';
 }
 
 const tidy = v => Number(v.toPrecision(3));
@@ -7856,23 +8109,9 @@ function localSlope() {
   return { v, g };
 }
 
-const heading = () => { const a = state.angle * Math.PI / 180, clean = v => Math.abs(v) < 1e-12 ? 0 : v; return [clean(Math.cos(a)), clean(Math.sin(a))]; };
 const arrowLength = g => { const { size, steep } = current(); return size * 0.19 * Math.min(1.7, Math.hypot(...g) / steep); };
 
-function along(d) {
-  const { area, size, f, range } = model, [x, y] = state.point, runs = [], N = 240, tall = range.high - range.low;
-  let run = [], last = null;
-  for (let k = -N; k <= N; k++) {
-    const t = 1.5 * size * k / N, p = [x + d[0] * t, y + d[1] * t], v = area.contains(p) ? f(...p) : NaN, ok = v >= range.low - 1e-9 * tall && v <= range.high + 1e-9 * tall;
-    if (!ok || (last !== null && Math.abs(v - last) > 0.3 * tall)) { if (run.length > 1) runs.push(run); run = []; }
-    if (ok) run.push([...p, v]);
-    last = ok ? v : null;
-  }
-  if (run.length > 1) runs.push(run);
-  return runs;
-}
-
-const directions = () => [...(state.slices ? [{ d: [1, 0], ink: INKS.alongX }, { d: [0, 1], ink: INKS.alongY }] : []), ...(state.direction ? [{ d: heading(), ink: INKS.direction }] : [])];
+const curveOnly = () => !solidOn() && !!model?.area.track, asked = key => state[key] && !curveOnly();
 
 function stroke(g, path, ink, width, halo = HALO) {
   if (halo) { g.strokeStyle = halo; g.lineWidth = width + 1.8; g.stroke(path); }
@@ -7901,9 +8140,18 @@ function pathOf(segments, X, Y) {
   return path;
 }
 
+function trackHues() {
+  const { f, range, area: { track } } = model, { key } = rampOf(), tall = range.high - range.low, fits = v => v >= range.low - 1e-5 * tall && v <= range.high + 1e-5 * tall;
+  track.lifted ??= track.segments.map(s => s.map(p => [...p, f(...p)])).filter(([p, q]) => fits(p[2]) && fits(q[2]) && Math.abs(p[2] - q[2]) < 0.4 * tall);
+  if (track.hues?.key === key) return track.hues;
+  const groups = new Map();
+  for (const s of track.lifted) { const k = Math.round(60 * (s[0][2] + s[1][2] - 2 * range.low) / 2 / tall); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(s); }
+  return track.hues = { key, all: track.lifted, groups: [...groups].map(([k, segments]) => ({ segments, ink: inkOf(range.low + tall * k / 60) })) };
+}
+
 function paintLayer({ X, Y, w, h, color }) {
   const { area } = model, { low, high } = area, dpr = devicePixelRatio || 1, ink = color('--text2');
-  const key = JSON.stringify([X(0), X(1), Y(0), Y(1), w, h, dpr, state.sharp, state.white, state.family, levels, ink, Suite.view]);
+  const key = JSON.stringify([X(0), X(1), Y(0), Y(1), w, h, dpr, state.sharp, state.white, state.family, ink, Suite.view]);
   if (layer?.key === key && layer.model === model) return layer;
   const canvas = layer?.canvas ?? document.createElement('canvas'), shape = new Path2D();
   canvas.width = Math.round(w * dpr);
@@ -7921,7 +8169,6 @@ function paintLayer({ X, Y, w, h, color }) {
   g.beginPath(); g.moveTo(0, Y(0)); g.lineTo(w, Y(0)); g.moveTo(X(0), 0); g.lineTo(X(0), h); g.stroke();
   g.lineCap = 'round';
   if (state.family) { g.strokeStyle = state.white ? 'rgba(20,25,35,.42)' : 'rgba(255,255,255,.5)'; for (const k of family()) g.stroke(pathOf(curve(k).flat, X, Y)); }
-  for (const k of levels) stroke(g, pathOf(curve(k).flat, X, Y), '#fff', 1.7, 'rgba(15,20,30,.6)');
   g.restore();
   g.strokeStyle = ink;
   g.lineWidth = 1.4;
@@ -7932,16 +8179,23 @@ function paintLayer({ X, Y, w, h, color }) {
 
 function drawMap(view) {
   if (!model) return;
-  const { g, X, Y, w, h } = view, { size } = model, { canvas, shape } = paintLayer(view);
-  g.drawImage(canvas, 0, 0, w, h);
-  const at = [X(state.point[0]), Y(state.point[1])], extremes = extremesNow();
-  if (state.line && state.beyond) stroke(g, pathOf(wholeCurve(view), X, Y), HALO, 2.6, 'rgba(255,255,255,.85)');
+  const { g, X, Y, w, h } = view, { size, area: { track } } = model, at = [X(state.point[0]), Y(state.point[1])], extremes = extremesNow(), marks = flatCritical();
+  const shape = track ? new Path2D() : paintLayer(view).shape;
+  if (!track) g.drawImage(layer.canvas, 0, 0, w, h);
+  if ((track || state.line) && state.beyond) stroke(g, pathOf(wholeCurve(view), X, Y), HALO, 2.6, 'rgba(255,255,255,.85)');
   g.save();
   g.clip(shape, 'evenodd');
   g.lineCap = 'round';
-  if (state.line && !state.beyond) stroke(g, pathOf(curve(state.k).flat, X, Y), HALO, 2.6, 'rgba(255,255,255,.85)');
-  for (const { d, ink } of directions()) { const path = new Path2D(); path.moveTo(at[0] - d[0] * 4e3, at[1] + d[1] * 4e3); path.lineTo(at[0] + d[0] * 4e3, at[1] - d[1] * 4e3); g.setLineDash([7, 5]); stroke(g, path, ink, 1.6, 'rgba(15,20,30,.55)'); g.setLineDash([]); }
+  if (asked('line') && !state.beyond) stroke(g, pathOf(curve(state.k).flat, X, Y), HALO, 2.6, 'rgba(255,255,255,.85)');
   g.restore();
+  if (track) {
+    const { all, groups } = trackHues();
+    g.save();
+    g.lineCap = 'round';
+    stroke(g, pathOf(all, X, Y), HALO, 7.6, null);
+    for (const { segments, ink } of groups) stroke(g, pathOf(segments, X, Y), `rgb(${ink})`, 5.4, null);
+    g.restore();
+  }
   extremes.forEach(({ name, sides }, k) => {
     for (const side of sides) {
       const path = new Path2D(), shared = k && extremes[0].sides.includes(side);
@@ -7951,19 +8205,48 @@ function drawMap(view) {
       g.setLineDash([]);
     }
   });
-  writeLevels(g, X, Y, w, h);
+  if (!track) writeLevels(g, X, Y, w, h);
   const { g: slope } = localSlope(), go = (d, long) => [X(state.point[0] + d[0] * long), Y(state.point[1] + d[1] * long)];
-  if (state.direction) arrowOn(g, at, go(heading(), size * 0.2), INKS.direction);
-  if (state.gradient && slope && Math.hypot(...slope) > 1e-9 * model.steep) arrowOn(g, at, go(unit(slope), arrowLength(slope)), INKS.gradient);
+  const arrows = [...(state.gradient && slope && Math.hypot(...slope) > 1e-9 * model.steep ? [[unit(slope), arrowLength(slope), INKS.gradient]] : []), ...(ruleSlope() ? [[unit(ruleSlope()), size * 0.15, INKS.alongX]] : [])].sort((a, b) => b[1] - a[1]);
+  for (const [d, long, ink] of arrows) arrowOn(g, at, go(d, long), ink);
+  markCritical(g, marks, p => [X(p[0]), Y(p[1])]);
+  nameCritical(g, marks, extremes, p => [X(p[0]), Y(p[1])], w, h);
   markExtremes(g, extremes, p => [X(p[0]), Y(p[1])], w, h);
   dotOn(g, ...at);
 }
 
 function wholeCurve({ x, y, w, h }) {
   const low = [x(0), y(h)], high = [x(w), y(0)], key = [...low, ...high].join();
-  if (model.wide?.key !== key) model.wide = { key, grid: lattice(model.f, low, high) };
-  if (model.wide.k !== state.k) Object.assign(model.wide, { k: state.k, curve: march(model.f, model.wide.grid, state.k) });
+  if (model.wide?.key !== key) model.wide = { key, grid: lattice(model.f, low, high, SHIFT) };
+  if (model.wide.k !== state.k) Object.assign(model.wide, { k: state.k, curve: levelOf(model.wide.grid, state.k) });
   return model.wide.curve;
+}
+
+const ruleSlope = () => { const { track } = model.area; if (!track || !state.normals) return null; const s = track.rule.slope(state.point); return s.every(Number.isFinite) && Math.hypot(...s) > 1e-5 * track.steep ? s : null; };
+function writeTag(g, text, ink, x, y, w, h, steps = []) {
+  g.font = '600 12px system-ui, sans-serif';
+  const wide = g.measureText(text).width + 10, right = x + wide + 12 > w ? -wide - 9 : 9, left = -wide - right, hits = ([a, b]) => steps.filter(([s, t]) => s > a - 7 && s < a + wide + 7 && t > b - 7 && t < b + 25).length;
+  const [a, b] = [[right, -24], [left, -24], [right, 7], [left, 7]].map(([s, t]) => [Math.max(2, Math.min(w - wide - 2, x + s)), Math.max(2, Math.min(h - 20, y + t))]).reduce((best, spot) => (hits(spot) < hits(best) ? spot : best));
+  g.fillStyle = ink; g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 1.4;
+  g.beginPath(); g.roundRect(a, b, wide, 18, 5); g.fill(); g.stroke();
+  g.fillStyle = '#fff'; g.textAlign = 'left'; g.textBaseline = 'middle';
+  g.fillText(text, a + 5, b + 9.5);
+}
+
+function nameCritical(g, marks, extremes, place, w, h, hidden = () => false) {
+  const named = marks.filter(item => item.part.name && !item.singular && !extremes.some(one => one.points.some(q => Math.hypot(...q.map((v, k) => v - item.p[k])) < 3e-3 * current().size)));
+  if (curveOnly() || named.length > 12) return;
+  for (const { p, part } of named) { g.globalAlpha = hidden(p) ? 0.35 : 1; const [x, y] = place(p); writeTag(g, part.name, '#7a35b0', x, y, w, h); g.globalAlpha = 1; }
+}
+
+function markCritical(g, marks, place, hidden = () => false) {
+  for (const { all, many, points, p: one, singular } of marks) if (!all) for (const p of many ? points : [one]) {
+    const [x, y] = place(p);
+    g.globalAlpha = hidden(p) ? 0.35 : 1;
+    g.beginPath(); g.arc(x, y, many ? 3 : 5, 0, 2 * Math.PI);
+    g.fillStyle = singular ? INKS.singular : INKS.critical; g.fill(); g.strokeStyle = '#fff'; g.lineWidth = many ? 1 : 1.8; g.stroke();
+    g.globalAlpha = 1;
+  }
 }
 
 function markExtremes(g, extremes, place, w, h, hidden = () => false, avoid = []) {
@@ -7973,21 +8256,14 @@ function markExtremes(g, extremes, place, w, h, hidden = () => false, avoid = []
     g.globalAlpha = hidden(p) ? 0.35 : 1;
     g.beginPath(); g.arc(x, y, many ? 3 : 5, 0, 2 * Math.PI); g.fillStyle = INKS[name]; g.fill(); g.strokeStyle = '#fff'; g.lineWidth = many ? 1 : 1.8; g.stroke();
     if (!(many && k)) {
-      const text = `${name} ${short(v, 4)}`;
-      g.font = '600 12px system-ui, sans-serif';
-      const wide = g.measureText(text).width + 10, right = x + wide + 12 > w ? -wide - 9 : 9, left = -wide - right, hits = ([a, b]) => steps.filter(([s, t]) => s > a - 7 && s < a + wide + 7 && t > b - 7 && t < b + 25).length;
-      const [a, b] = [[right, -24], [left, -24], [right, 7], [left, 7]].map(([s, t]) => [Math.max(2, Math.min(w - wide - 2, x + s)), Math.max(2, Math.min(h - 20, y + t))]).reduce((best, spot) => (hits(spot) < hits(best) ? spot : best));
-      g.fillStyle = INKS[name]; g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 1.4;
-      g.beginPath(); g.roundRect(a, b, wide, 18, 5); g.fill(); g.stroke();
-      g.fillStyle = '#fff'; g.textAlign = 'left'; g.textBaseline = 'middle';
-      g.fillText(text, a + 5, b + 9.5);
+      writeTag(g, `${name} ${short(v, 4)}`, INKS[name], x, y, w, h, steps);
     }
     g.globalAlpha = 1;
   });
 }
 
 function writeLevels(g, X, Y, w, h) {
-  const all = [...levels, ...(state.family && Suite.view !== 'compact' ? family().filter(k => !levels.includes(k)) : [])], taken = [];
+  const all = state.family && Suite.view !== 'compact' ? family() : [], taken = [];
   g.font = '11px system-ui, sans-serif';
   g.textAlign = 'center';
   g.textBaseline = 'middle';
@@ -8039,31 +8315,25 @@ function drawSpace(view) {
   const origin = [(area.low[0] + area.high[0]) / 2, (area.low[1] + area.high[1]) / 2, range.low], unitOf = [size, size, tall], sheetList = [], sky = dark ? [20, 24, 32] : [255, 255, 255];
   const { to, lineList, lines, arrow } = penOf(view, origin, unitOf, size);
   const sheet = (corners, wall, paint, alpha) => { const side = wall[0] * eye[0] + wall[1] * eye[1] + wall[2] * eye[2] + wall[3] < 0 ? -1 : 1; sheetList.push({ corners: corners.map(to), ink: hex(paint), alpha, wall: [0, 1, 2].map(k => side * wall[k] * unitOf[k] / tall).concat(side * (wall[3] + wall[0] * origin[0] + wall[1] * origin[1] + wall[2] * origin[2]) / tall) }); };
-  if (state.plane) {
+  if (asked('plane')) {
     const [a, b] = [area.low, area.high], corners = [[a[0], a[1]], [b[0], a[1]], [b[0], b[1]], [a[0], b[1]]].map(p => [...p, state.k]);
     sheet(corners, [0, 0, 1, -state.k], dark ? '#c9d4e4' : '#5b6879', 0.3);
     lineList.push({ points: corners.flatMap((p, k) => [...to(p), ...to(corners[(k + 1) % 4])]), ink: hex(color('--text3')), width: 1, lift: 0 });
   }
-  if (state.line) {
+  if (asked('line')) {
     lines(curve(state.k).solid.map(s => s.map(p => [...p, state.k])), HALO, 2.6, '#f2f4f7');
     if (state.floor) lines(curve(state.k).solid.map(s => s.map(p => [...p, base])), HALO, 2, '#e6e9ee');
   }
-  for (const k of levels) if (k >= range.low && k <= range.high) lines(curve(k).solid.map(s => s.map(p => [...p, k])), '#ffffff', 1.8, '#5a606b');
-  if (state.tangent && slope) {
-    const half = size * 0.2, corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => [x0 + a * half, y0 + b * half, v + (a * slope[0] + b * slope[1]) * half]);
-    sheet(corners, [-slope[0], -slope[1], 1, slope[0] * x0 + slope[1] * y0 - v], dark ? '#f4f7fb' : '#fffdf2', 0.72);
-    lineList.push({ points: corners.flatMap((p, k) => [...to(p), ...to(corners[(k + 1) % 4])]), ink: dark ? [150, 157, 168] : [118, 122, 130], width: 1.2, lift: size * 0.004 / view.deep });
-  }
-  for (const { d, ink: paint } of directions()) {
-    for (const run of along(d)) lines(run.slice(1).map((p, k) => [run[k], p]), paint, 2.4, HALO);
-    if (slope) {
-      const rate = dot([...slope, 0], [...d, 0]), half = size * 0.22 / Math.max(1, Math.hypot(1, rate * stretch) / 1.6), ends = [-1, 1].map(s => [x0 + s * half * d[0], y0 + s * half * d[1], v + s * half * rate]);
-      lines([ends], paint, 2.2, HALO, 0.006);
-    }
-  }
   const here = !isNaN(v) && v >= range.low - 1e-9 * tall && v <= range.high + 1e-9 * tall, arrows = [];
-  if (state.direction) arrows.push([heading(), size * 0.2, INKS.direction]);
   if (state.gradient && slope && Math.hypot(...slope) > 1e-9 * model.steep) arrows.push([unit(slope), arrowLength(slope), INKS.gradient]);
+  if (ruleSlope()) arrows.push([unit(ruleSlope()), size * 0.15, INKS.alongX]);
+  arrows.sort((a, b) => b[1] - a[1]);
+  if (area.track) {
+    const { all, groups } = trackHues(), flat = list => list.map(s => s.map(([x, y]) => [x, y, base]));
+    lines(all, HALO, 7.6);
+    for (const { segments, ink } of groups) lines(segments, ink, 5.4, null, 0.01);
+    if (state.floor) { lines(flat(all), HALO, 6); for (const { segments, ink } of groups) lines(flat(segments), ink, 4, null, 0.01); }
+  }
   if (here && (arrows.length || state.floor)) {
     const foot = [x0, y0, base], [a, b] = [P([x0, y0, v]), P(foot)], pieces = Math.min(200, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 9)), at = share => [x0, y0, base + (v - base) * share];
     lines(Array.from({ length: pieces }, (_, k) => [at(k / pieces), at((k + 0.4) / pieces)]), HALO, 1.4, '#e6e9ee');
@@ -8075,11 +8345,12 @@ function drawSpace(view) {
     lines(top.slice(1).map((p, k) => [top[k], p]).filter(([p, q]) => p && q && Math.abs(p[2] - q[2]) < 0.4 * tall), INKS[name], 3.6, '#f2f4f7');
   }
   scene.render(view, {
-    matrix: view.matrix(origin, unitOf), meshes: [...(state.floor ? [{ surface: meshOf(stretch, origin), floor: (base - range.low) / tall }] : []), { surface: meshOf(stretch, origin), opacity: state.opacity }], ramp: rampOf().table, sky, pale: dark ? 0 : 0.16, dim: 0.36, light: unit(LIGHT), lines: lineList, sheets: sheetList,
+    matrix: view.matrix(origin, unitOf), meshes: area.track ? [] : [...(state.floor ? [{ surface: meshOf(stretch, origin), floor: (base - range.low) / tall }] : []), { surface: meshOf(stretch, origin), opacity: state.opacity }], ramp: rampOf().table, sky, pale: dark ? 0 : 0.16, dim: 0.36, light: unit(LIGHT), lines: lineList, sheets: sheetList,
   });
 
   const extremes = extremesNow(), lifted = p => { const z = model.f(...p); return isNaN(z) ? null : [...p, z]; };
-  if (extremes.length) after(() => { const faces = model.surface.map(({ pts }) => ({ pts, seen: pts.map(P) })); markExtremes(g, extremes, p => P(lifted(p) ?? [...p, base]), view.w, view.h, p => behind(faces, P, lifted(p) ?? [...p, base], size)); });
+  const marks = flatCritical();
+  if (extremes.length || marks.length) after(() => { const faces = model.surface.map(({ pts }) => ({ pts, seen: pts.map(P) })), hides = p => behind(faces, P, lifted(p) ?? [...p, base], size); const spot = p => P(lifted(p) ?? [...p, base]); markCritical(g, marks, spot, hides); nameCritical(g, marks, extremes, spot, view.w, view.h, hides); markExtremes(g, extremes, spot, view.w, view.h, hides); });
   if (here) after(() => dotOn(g, ...P([x0, y0, v])));
 }
 
@@ -8089,25 +8360,36 @@ const board = SuitePlot.create({ canvases: [$('#map')], draw: drawMap, limits: [
   return { x: (low[0] + high[0]) / 2, y: (low[1] + high[1]) / 2 - BOTTOM() / 2 / scale, scale };
 }, grab({ X, Y }, px, py) {
   if (!model) return null;
-  const near = (x, y, reach) => Math.hypot(X(x) - px, Y(y) - py) < reach, [x, y] = state.point, u = heading(), tip = [x + u[0] * model.size * 0.2, y + u[1] * model.size * 0.2];
-  if (state.direction && near(...tip, 13)) return (view, a, b) => { const [p, q] = state.point; update({ angle: Math.round((Math.atan2(view.y(b) - q, view.x(a) - p) * 180 / Math.PI + 360) % 360) }); };
+  const near = (x, y, reach) => Math.hypot(X(x) - px, Y(y) - py) < reach, [x, y] = state.point;
   if (near(x, y, 16)) return (view, a, b) => movePoint([view.x(a), view.y(b)]);
   return null;
 } });
 
 const pickFrom = SuiteSurface.front;
 function behind(faces, P, p, size, keep) { const [x, y, near] = P(p), hit = pickFrom(faces, P, x, y, keep); return !!hit && hit.near > near + 0.02 * size; }
-function pickSurface(px, py) { const { P } = space.view(); return pickFrom(model.surface.map(({ pts }) => ({ pts, seen: pts.map(P) })), P, px, py)?.p ?? null; }
+function pickSurface(px, py) {
+  const { P } = space.view();
+  if (model.area.track) return trackHues().all.flat().map(p => { const [x, y] = P(p); return { p, far: Math.hypot(x - px, y - py) }; }).reduce((a, b) => (b.far < a.far ? b : a), { p: null, far: 60 }).p;
+  return pickFrom(model.surface.map(({ pts }) => ({ pts, seen: pts.map(P) })), P, px, py)?.p ?? null;
+}
 const space = SuiteSpace.create({ canvas: $('#space'), bounds: boundsNow, draw: drawSpace, onTurn: showSides, room: (w, h) => { const c = Suite.view === 'compact'; return { x: 0, y: c ? 18 : 24, w, h: h - BOTTOM() - (c ? 18 : 24) }; }, grab({ P }, px, py) {
   if (!model) return null;
   const v = model.f(...state.point), at = P([...state.point, v]);
   if (!(Math.hypot(at[0] - px, at[1] - py) < 15)) return null;
   return (_, a, b) => { const p = pickSurface(a, b); if (p) movePoint([p[0], p[1]]); };
 } });
+function readSolid() {
+  if (!state.solid.trim()) { const L = state.size; return { solid: SuiteSlices.prepare([], L, { box: { low: [-L, -L, -L], high: [L, L, L], cut: true } }), main: [] }; }
+  const walls = SuiteSolid.read(state.solid, 2), main = walls.flatMap((wall, k) => (wall.equal ? [k] : []));
+  if (!main.length) return { solid: SuiteSlices.prepare(walls, state.size), main };
+  const box = SuiteSolid.findBox(walls, state.size);
+  if (!box) throw new Error(`no points satisfy these conditions within ±${short(state.size, 3)}`);
+  const pad = 0.04 * Math.max(...box.low.map((v, k) => box.high[k] - v)), L = state.size, frame = { cut: box.cut, low: box.low.map(v => (box.cut ? Math.max(-L, v - pad) : v - pad)), high: box.high.map(v => (box.cut ? Math.min(L, v + pad) : v + pad)) };
+  return { solid: SuiteSlices.prepare(walls.map(wall => ({ ...wall, equal: false })), state.size, { frame }), main };
+}
 const LEANING = SuiteFrontier.AROUND.map(([x, y, z]) => { const [a, b, c] = [0.83 * x - 0.55 * y, 0.55 * x + 0.83 * y, z]; return [0.79 * a - 0.61 * c, b, 0.61 * a + 0.79 * c]; });
 function readBody() {
   if (!state.f3.trim()) throw new Error('type a function of x, y and z');
-  if (!state.solid.trim()) throw new Error('type inequalities for the solid, for example x²+y²+z² ≤ 4');
   const at = { x: 0, y: 0, z: 0 }, put = p => { at.x = p[0]; at.y = p[1]; at.z = p[2]; return at; };
   const { f, slope } = named('function', () => {
     const list = SuiteFormula.components(state.f3, ['x', 'y', 'z']);
@@ -8115,24 +8397,25 @@ function readBody() {
     const slopes = ['x', 'y', 'z'].map(name => SuiteFormula.derivative(list[0].tree, name));
     return { f: p => Number(list[0].f(put(p))), slope: p => { put(p); return slopes.map(d => Number(d(at))); } };
   });
-  const solid = named('solid', () => SuiteSlices.prepare(SuiteSolid.read(state.solid), state.size)), study = named('function', () => SuiteFrontier.study(solid, f, slope)), { size } = solid, ends = [0, 1, 2].map(axis => solid.levels(axis)), low = ends.map(list => list[0]), high = ends.map(list => list.at(-1));
+  const { solid, main } = named('solid', readSolid), study = named('function', () => SuiteFrontier.study(solid, f, slope, main)), { size } = solid, ends = [0, 1, 2].map(axis => solid.levels(axis)), low = ends.map(list => list[0]), high = ends.map(list => list.at(-1));
   const peaks = new Map(), peak = (sign, part = null) => { const key = sign + (part?.id ?? ''); if (!peaks.has(key)) peaks.set(key, study.extremes(sign, part)); return peaks.get(key); };
   const range = spanOf(study.spots, p => (study.holds(p) ? f(p) : NaN), solid.cell, LEANING, (sign, top) => { const { p, v } = Number.isFinite(top.v) ? study.climb(top.p, top.walls, sign, true) : top; return { best: sign * v, at: p }; });
-  body = { f, slope, solid, study, range, low, high, size, steep: study.steep, peak, parts: study.parts, meshes: new Map(), caps: null };
-  if (state.part && !partNow() && !(state.part === 'corners' && study.meetings.length)) state.part = null;
+  body = { main: main.map(k => solid.walls[k]), track: main.length > 1 ? study.parts[0] : null, f, slope, solid, study, range, low, high, size, steep: study.steep, peak, parts: study.parts, meshes: new Map(), caps: null };
+  if (state.part && partNow()?.id !== state.part && !(state.part === 'corners' && study.meetings.length)) state.part = null;
   if (!state.follow3 && !(state.k3 >= range.low && state.k3 <= range.high)) state.k3 = tidy((range.low + range.high) / 2);
   settlePoint();
   showParts();
 }
 
-const partNow = () => body?.parts.find(part => part.id && part.id === state.part) ?? null;
+const everywhere = () => solidOn() && !!body && !body.solid.first;
+const partNow = () => body?.parts.find(part => part.id && part.id === state.part) ?? (state.part === 'corners' ? null : body?.track) ?? null;
 const cornersNow = () => (body && state.part === 'corners' ? body.study.meetings.map(({ p }) => p) : null);
-const wallsHere = () => { const part = partNow(); return part ? part.walls : body.study.active(state.point3).slice(0, 3).map(({ wall }) => wall); };
+const wallsHere = () => { const part = partNow(); return part ? part.walls : body.study.active(state.point3).filter(({ wall }) => !wall.side).slice(0, 3).map(({ wall }) => wall); };
 const specialHere = () => !!cornersNow() || body.study.meetings.some(({ p }) => Math.hypot(...p.map((v, k) => v - state.point3[k])) < 1e-3 * body.size);
-const borderHere = () => specialHere() || body.study.onBorder(state.point3, partNow());
+const borderHere = () => specialHere() || (wallsHere().length > 0 && body.study.onBorder(state.point3, partNow()));
 const cutSign = () => (state.axis === 1 ? 1 : -1) * (state.flip ? -1 : 1);
 function cutNow() {
-  if (state.axis === null || !body || partNow() || cornersNow()) return null;
+  if (state.axis === null || !body || body.main.length || partNow() || cornersNow()) return null;
   const { low, high, size } = body, axis = state.axis, raw = low[axis] + (high[axis] - low[axis]) * Math.max(0.0015, Math.min(0.9985, state.cutAt)), fine = 10 ** Math.floor(Math.log10(size / 200)), round = Number((Math.round(raw / fine) * fine).toPrecision(8));
   const at = round > low[axis] + 1e-4 * size && round < high[axis] - 1e-4 * size ? round : raw, sign = cutSign();
   const key = [axis, at, sign].join();
@@ -8265,12 +8548,13 @@ function settlePoint() {
     return;
   }
   state.inner = false;
-  if (study.holds(p) && study.active(p).length && !isNaN(body.f(p))) return;
+  const active = study.active(p).map(({ wall }) => wall);
+  if (study.holds(p) && active.length && body.main.every(wall => active.includes(wall)) && !isNaN(body.f(p))) return;
   state.point3 = [...(nearestOf(outer()) ?? p)];
 }
 
 function steadyNow() {
-  const part = partNow(), { range } = body, scale = Math.abs(range.low) + Math.abs(range.high);
+  const part = partNow() ?? (body.main.length ? body.parts[0] : null), { range } = body, scale = Math.abs(range.low) + Math.abs(range.high);
   if (!part) return null;
   part.steady ??= (() => { const vs = part.spots.map(body.f).filter(v => !isNaN(v)), low = Math.min(...vs), high = Math.max(...vs); return { v: high - low <= 1e-9 * scale ? (Math.abs(high) < 1e-9 * scale ? 0 : high) : null }; })();
   return part.steady.v;
@@ -8278,6 +8562,7 @@ function steadyNow() {
 
 const atLimit = p => body.study.active(p).some(({ wall }) => wall.side);
 const endlessNow = () => (!solidOn() ? (state.extremes ? model.endless ?? [] : []) : !state.extremes || !body.solid.cut || body.range.flat || cornersNow() || (partNow() && steadyNow() !== null) ? [] : [1, -1].filter((sign, k) => !body.range.cut[1 - k] && body.peak(sign, partNow()).points.every(atLimit)));
+const lineInside = (v, points) => points.length > 5 && points.every(p => !body.study.active(p).length) && body.study.critical(body.study.inside).some(item => item.many && Math.abs(item.v - v) < 1e-6 * (body.range.high - body.range.low));
 function bodyExtremes() {
   const { range } = body, part = partNow(), scale = 1e-9 * (Math.abs(range.low) + Math.abs(range.high));
   if (part && steadyNow() !== null) return [];
@@ -8291,11 +8576,30 @@ function bodyExtremes() {
     if (range.flat || range.cut[1 - k]) return null;
     const { v, points: all } = body.peak(sign, part), points = all.filter(p => !atLimit(p));
     if (!points.length) return null;
-    return { sign, name: sign > 0 ? 'max' : 'min', v, points, many: points.length > 12 };
+    return { sign, name: sign > 0 ? 'max' : 'min', v, points, many: points.length > 12 || lineInside(v, points) };
   }).filter(Boolean).map(one => ({ ...one, v: Math.abs(one.v) < scale ? 0 : one.v }));
 }
 const kindOf = ({ corner, singular }) => ({ ink: singular ? INKS.singular : INKS.corner, name: singular ? 'singular' : 'corner', title: [corner && 'Edges meet here', singular && 'The gradients of the constraints are dependent here'].filter(Boolean).join('. ') });
-const criticalNow = () => { if (!state.critical || cornersNow()) return []; const key = state.part ?? ''; body.found ??= new Map(); if (!body.found.has(key)) body.found.set(key, body.study.critical(partNow())); return body.found.get(key); };
+const WAYS = Array.from({ length: 400 }, (_, k) => { const z = 1 - (2 * k + 1) / 400, r = Math.sqrt(1 - z * z), a = k * Math.PI * (3 - Math.sqrt(5)); return [r * Math.cos(a), r * Math.sin(a), z]; });
+function kindInside(p) {
+  const { f, size } = body, v = f(p);
+  const kinds = [0.01, 0.004, 0.0015].map(share => {
+    const at = way => f(plus(p, way, share * size)) - v, all = WAYS.map(at);
+    if (all.some(isNaN)) return '';
+    const [low, high] = [-1, 1].map(sign => {
+      const top = all.reduce((best, x, k) => (sign * x > sign * all[best] ? k : best), 0);
+      let way = WAYS[top], best = sign * all[top];
+      for (let step = 0.1; step > 1e-7;) {
+        const next = SuiteFrontier.AROUND.map(d => unit(plus(way, d, step))).map(to => ({ to, x: sign * at(to) })).reduce((a, b) => (b.x > a.x ? b : a));
+        if (next.x > best) { way = next.to; best = next.x; } else step /= 2;
+      }
+      return sign * best;
+    }), least = 1e-14 * Math.abs(v) + 1e-10 * Math.max(Math.abs(low), Math.abs(high));
+    return low < -least && high > least ? 'saddle' : low > least ? 'local min' : high < -least ? 'local max' : '';
+  });
+  return kinds[1] === kinds[2] || kinds[0] === kinds[1] ? kinds[1] : '';
+}
+const criticalNow = () => { if (!state.critical || cornersNow()) return []; const key = state.part ?? ''; body.found ??= new Map(); if (!body.found.has(key)) body.found.set(key, body.study.critical(partNow()).map(item => (item.part.kind === 'inside' && !item.all && !item.many ? { ...item, kind: kindInside(item.p) } : item))); return body.found.get(key); };
 
 function drawBody(view) {
   if (!body) return;
@@ -8342,6 +8646,8 @@ function drawBody(view) {
   const extremes = extremesNow();
   after(() => {
     if (extremes.length) { const faces = shownFaces(P); markExtremes(g, extremes.map(one => ({ ...one, points: one.points.filter(keeps) })), P, view.w, view.h, p => behind(faces, P, p, size, keeps), drawn.map(pair => pair.map(P))); }
+    const named = marks.filter(item => item.kind && keeps(item.p)).map(item => ({ ...item, part: { name: item.kind } }));
+    if (named.length) { const faces = shownFaces(P); nameCritical(g, named, extremes, P, view.w, view.h, p => behind(faces, P, p, size, keeps)); }
     if (!isNaN(v0)) dotOn(g, ...P(p0));
   });
 }
@@ -8375,7 +8681,7 @@ function showParts() {
   box.textContent = '';
   if (!body) return;
   const add = (text, id, title) => { const b = document.createElement('button'); b.textContent = text; b.title = title; b.dataset.part = id ?? ''; b.classList.toggle('on', state.part === id); b.setAttribute('aria-pressed', state.part === id); b.onclick = () => choose(id); b.onpointerenter = () => setHover(id); b.onpointerleave = () => setHover(null); box.append(b); };
-  add('Whole', null, 'The whole solid');
+  add('Whole', null, body.track ? 'The whole curve' : body.main.length ? 'The whole surface' : 'The whole solid');
   for (const [kind, title] of [['face', 'Faces'], ['edge', 'Edges']]) {
     const list = body.parts.filter(part => part.kind === kind && part.id);
     if (!list.length) continue;
@@ -8434,17 +8740,18 @@ function showPoints() {
   if (!current() || message) return;
   const extremes = extremesNow(), size = current().size, same = (a, b) => Math.hypot(...a.map((v, k) => v - b[k])) < 3e-3 * size, taken = [];
   const add = (tag, ink, text, p, v, place, title) => rows.push({ tag, ink, text, p, v, place, title });
-  const marks = solidOn() ? criticalNow() : [], spots = solidOn() && cornersNow() ? body.study.meetings : [];
+  const marks = solidOn() ? criticalNow() : flatCritical(), bound = solidOn() ? !everywhere() : model.area.track, spots = solidOn() && cornersNow() ? body.study.meetings : [];
   for (const { name, v, points, many, sides } of extremes) {
     if (many) { add(name, INKS[name], 'many points', points[0], v, '', 'f has this value at infinitely many points'); continue; }
-    for (const p of points) { const item = marks.find(m => !m.all && !m.many && same(m.p, p)); if (item) taken.push(item); add(name, INKS[name], at(p), p, v, item?.part.name ?? (spots.length ? kindOf(spots.find(spot => same(spot.p, p))).name : ''), name === 'max' ? 'Highest value' : 'Lowest value'); }
+    for (const p of points) { const item = marks.find(m => !m.all && !m.many && same(m.p, p)); if (item) taken.push(item); add(name, INKS[name], at(p), p, v, (bound ? item?.part.name : item && '') ?? (spots.length ? kindOf(spots.find(spot => same(spot.p, p))).name : ''), name === 'max' ? 'Highest value' : 'Lowest value'); }
   }
   for (const spot of spots) if (!extremes.some(one => one.points.some(q => same(spot.p, q)))) { const { ink, name, title } = kindOf(spot); add('', ink, at(spot.p), spot.p, body.f(spot.p), name, title); }
-  for (const item of marks) if (!taken.includes(item)) add('', INKS.critical, item.all ? 'every point' : item.many ? 'a line of points' : at(item.p), item.p, item.v, item.part.name, '∇f is a combination of the gradients of the constraints here');
+  for (const item of marks) if (!taken.includes(item)) add('', item.singular ? INKS.singular : INKS.critical, item.all ? 'every point' : item.many ? 'a line of points' : at(item.p), item.p, item.v, item.kind ? (bound ? `inside: ${item.kind}` : item.kind) : everywhere() ? '' : item.part.name, item.singular ? '∇g = 0 here: Lagrange says nothing, check it by hand' : bound ? '∇f is a combination of the gradients of the constraints here' : '∇f = 0 here');
   rows.sort((a, b) => b.v - a.v || (b.tag === 'max') - (a.tag === 'max') || (a.tag === 'min') - (b.tag === 'min'));
   if (solidOn() && state.extremes && steadyNow() !== null) rows.push({ note: `f = ${num(steadyNow())} everywhere here` });
+  if (!solidOn() && state.extremes && model.area.track && model.steady !== null) rows.push({ note: `f = ${num(model.steady)} everywhere on the curve` });
   for (const sign of endlessNow()) rows.push({ note: sign > 0 ? 'no max found: the highest value is where the drawing stops' : 'no min found: the lowest value is where the drawing stops' });
-  if (solidOn() && state.critical && !cornersNow() && !criticalNow().length) rows.push({ note: 'Lagrange finds no points here' });
+  if (state.critical && !(solidOn() && cornersNow()) && !marks.length) rows.push({ note: bound ? 'Lagrange finds no points here' : 'no points with ∇f = 0 here' });
   for (const row of rows.slice(0, 60)) {
     const b = document.createElement('button'), dot = document.createElement('span'), value = document.createElement('b'), place = document.createElement('i');
     dot.style.color = row.ink; dot.textContent = row.tag || '●'; dot.style.fontWeight = row.tag ? 700 : 400;
@@ -8474,14 +8781,15 @@ function showBody(line, word) {
   if (border && (state.normals || state.critical)) word(`${specialHere() ? 'corner or singularity' : partNow()?.kind === 'face' ? 'edge of this face' : 'corner'}: not found by Lagrange here, check it by hand`);
   const rest = fine && !border && active.length < 3 ? study.rest(active, p) : null;
   if ((state.normals || state.critical) && rest && Math.hypot(...rest.slice(0, 3)) < 2e-6) word(active.length === 0 ? '∇f = 0 here' : Math.hypot(...g) < 1e-9 * body.steep ? '∇f = 0 here' : active.length === 1 ? '∇f is parallel to ∇g' : '∇f is a combination of ∇g₁ and ∇g₂');
-  const walls = partNow() ? active : study.active(p).map(({ wall }) => wall), full = study.rank(walls, p);
+  const walls = partNow() ? active : study.active(p).map(({ wall }) => wall).filter(wall => !wall.side), full = study.rank(walls, p);
   if (full < walls.length) word(`singular point: rank J = ${full} < ${walls.length}`);
-  if (body.solid.cut) word(`the solid has no end: shown up to ±${state.size}`);
+  if (body.solid.cut && !everywhere()) word(`the ${body.track ? 'curve' : body.main.length ? 'surface' : 'solid'} has no end: shown up to ±${state.size}`);
 }
 
 const redraw = () => { board.redraw(); space.redraw(); bodySpace.redraw(); };
 
 function movePoint(to) {
+  if (model.area.track) { const p = onTrack(to); if (p) update({ point: p.map(v => (Math.abs(v) < 1e-9 * model.size ? 0 : v)) }); return; }
   const { contains } = model.area, from = state.point;
   let p = to;
   if (!contains(to)) {
@@ -8508,15 +8816,17 @@ function showResult() {
   if (isNaN(v)) { word('f is not defined here'); finishResult(); return; }
   line(`f=${num(v, 4)}`);
   if (state.gradient && g) line(`\\nabla f=(${num(g[0])};\\;${num(g[1])})`);
-  if (state.slices && g) { line(`\\tfrac{\\partial f}{\\partial x}=${num(g[0])}\\quad\\tfrac{\\partial f}{\\partial y}=${num(g[1])}`); }
-  if (state.direction && g) { const u = heading(); line(`D_uf=\\nabla f\\cdot u=${num(g[0] * u[0] + g[1] * u[1])}`, 'Slope in the direction u'); }
-  if (state.tangent && g) { const [x, y] = state.point, c = v - g[0] * x - g[1] * y, parts = [[g[0], 'x'], [g[1], 'y'], [c, '']].filter(([k]) => Math.abs(k) > small); line('z=' + (parts.map(([k, name], i) => { const s = i ? signed(k) : num(k); return name && /^[+-]?1$/.test(s) ? s.replace('1', '') + name : s + name; }).join('') || '0'), 'Tangent plane'); }
-  if (!g && (state.gradient || state.slices || state.direction || state.tangent)) word('not differentiable here');
+  const normal = ruleSlope();
+  if (normal) line(`\\nabla g=(${num(normal[0])};\\;${num(normal[1])})`, 'Gradient of the constraint');
+  if (g && normal && Math.hypot(...g) > 1e-9 * model.steep && Math.abs(g[0] * normal[1] - g[1] * normal[0]) < 2e-6 * Math.hypot(...normal) * model.steep) word('∇f is parallel to ∇g');
+  else if (g && Math.hypot(...g) < 1e-7 * model.steep) word('∇f = 0 here');
+  if (!g && state.gradient) word('not differentiable here');
   finishResult();
 }
 
 const pointsBox = document.createElement('div');
 pointsBox.id = 'points';
+for (const type of ['click', 'keydown']) pointsBox.addEventListener(type, e => { if (e.target.closest('button') && (type === 'click' || e.key === 'Enter' || e.key === ' ')) e.stopPropagation(); });
 function finishResult() {
   $('#result').append(pointsBox);
   showPoints();
@@ -8532,6 +8842,17 @@ function fitResult() {
   }
 }
 
+function showFilled() { for (const key of ['region', 'solid']) $(`#${key}Box`).classList.toggle('filled', !!state[key].trim()); }
+function showLevel() {
+  const { low, high } = current().range, level = state[levelKey()], box = $('#levelValue');
+  box.value = short(Math.abs(level) < 1e-9 * (high - low) ? 0 : level, 3);
+  box.classList.remove('bad');
+}
+function typedLevel(text) {
+  try { const list = SuiteFormula.components(text.trim().replace(',', '.').replace(/[−–]/g, '-'), []), v = list.length === 1 ? Number(list[0].f({})) : NaN; return Number.isFinite(v) ? v : null; } catch { return null; }
+}
+function setLevel(k) { update({ [levelKey()]: k, [followKey()]: false, ...(curveOnly() || state.line || (state.plane && !solidOn()) ? {} : { line: true }) }); }
+
 function showControls() {
   document.body.dataset.kind = $('#boards').dataset.kind = state.kind;
   for (const b of $$('button[data-kind]')) { b.classList.toggle('on', b.dataset.kind === state.kind); b.setAttribute('aria-pressed', b.dataset.kind === state.kind); }
@@ -8540,20 +8861,27 @@ function showControls() {
   $('#cutAt').value = state.cutAt;
   $('#cutAt').disabled = $('#flip').disabled = state.axis === null;
   $('#cutValue').textContent = cut ? short(cut.at, 3) : '';
-  $('#sizeBox').hidden = solidOn() && !body?.solid.cut;
-  $('#sizeName').textContent = solidOn() ? 'up to' : 'x, y:';
+  const tied = solidOn() ? !everywhere() : !!model?.area.track;
+  $('#boards').dataset.tied = tied;
+  $('#boards').dataset.curve = curveOnly();
+  $('#floorName').textContent = curveOnly() ? 'projection' : 'map under the surface';
+  $('#boards').dataset.surface = solidOn() && !!body?.main.length;
+  $('#criticalName').textContent = tied ? '∇f depends on ∇g' : '∇f = 0';
+  $('#critical').parentElement.title = solidOn() && tied ? 'Where the gradient of f is a combination of the gradients of the constraints, on each face and edge, without their borders: check those by hand. Inside: where it is zero' : tied ? 'Where the gradient of f is parallel to the gradient of the constraint' : 'Where the gradient of f is zero: local max, local min or saddle. No name where it cannot be decided';
+  $('#sizeBox').hidden = solidOn() && !body?.solid.cut && !message.includes('within ±');
+  $('#sizeName').textContent = everywhere() ? 'x, y, z:' : solidOn() ? 'up to' : 'x, y:';
   for (const key of CHECKS) $('#' + key).checked = state[key];
   $('#follow').checked = state[followKey()];
-  for (const key of ['sharp', 'opacity', 'angle']) $('#' + key).value = state[key];
+  for (const key of ['sharp', 'opacity']) $('#' + key).value = state[key];
   if ($('#size').valueAsNumber !== state.size) $('#size').value = state.size;
   $('#size').classList.remove('bad');
-  $('#regionBox').classList.toggle('filled', !!state.region.trim());
+  showFilled();
   $('#boards').dataset.show = state.show;
   for (const b of $$('button[data-show]')) { b.classList.toggle('on', b.dataset.show === state.show); b.setAttribute('aria-pressed', b.dataset.show === state.show); }
   if (current()) {
     const { low, high, cut } = current().range, slider = $('#level'), level = state[levelKey()], share = (level - low) / (high - low);
     slider.value = Math.max(0, Math.min(1, share));
-    $('#levelValue').textContent = short(Math.abs(level) < 1e-9 * (high - low) ? 0 : level, 3);
+    if (document.activeElement !== $('#levelValue')) showLevel();
     $('#lowest').textContent = (cut[0] ? '≤ ' : '') + short(low, 3);
     $('#highest').textContent = (cut[1] ? '≥ ' : '') + short(high, 3);
     $('#ramp').style.background = `linear-gradient(90deg, ${Array.from({ length: 25 }, (_, k) => css(inkOf(low + (high - low) * k / 24))).join()})`;
@@ -8573,26 +8901,33 @@ function showLegend() {
   redraw();
 }
 
+function setSplit(share) {
+  split = Math.round(1000 * Math.max(0.15, Math.min(0.85, share))) / 1000;
+  $('#boards').style.setProperty('--split', split);
+  $('#divider').setAttribute('aria-valuenow', Math.round(100 * split));
+}
+
 function update(changes) {
   Object.assign(state, changes);
   if ('point' in changes || 'point3' in changes || changes.follow || changes.follow3) followPoint();
   showAll();
 }
 
-function getState() { return { ...state, point: [...state.point], point3: [...state.point3], look: { map: board.look, space: space.look, body: bodySpace.look, legend } }; }
+function getState() { return { ...state, point: [...state.point], point3: [...state.point3], look: { map: board.look, space: space.look, body: bodySpace.look, legend, split } }; }
 function setState(saved) {
   const pick = (key, ok) => saved && ok(saved[key]) ? saved[key] : INITIAL[key];
   const text = v => typeof v === 'string', flag = v => typeof v === 'boolean', between = (a, b) => v => Number.isFinite(v) && v >= a && v <= b;
   state = {
     f: pick('f', text), f3: pick('f3', text), solid: pick('solid', text), kind: pick('kind', v => ['two', 'three'].includes(v)), point3: [...pick('point3', v => Array.isArray(v) && v.length === 3 && v.every(Number.isFinite))], k3: pick('k3', Number.isFinite), follow3: pick('follow3', flag),
-    axis: pick('axis', v => [null, 0, 1, 2].includes(v)), cutAt: pick('cutAt', between(0, 1)), flip: pick('flip', flag), part: pick('part', v => v === null || /^([fe]\d+|corners)$/.test(v)), inner: saved?.inner === true, region: pick('region', text), values: pick('values', text), size: pick('size', between(0.1, 100)), show: pick('show', v => ['map', 'both', 'surface'].includes(v)),
-    point: [...pick('point', v => Array.isArray(v) && v.length === 2 && v.every(Number.isFinite))], k: pick('k', Number.isFinite), angle: pick('angle', between(0, 360)), sharp: pick('sharp', between(0, 1)), opacity: pick('opacity', between(0.2, 1)),
+    axis: pick('axis', v => [null, 0, 1, 2].includes(v)), cutAt: pick('cutAt', between(0, 1)), flip: pick('flip', flag), part: pick('part', v => v === null || /^([fe]\d+|corners)$/.test(v)), inner: saved?.inner === true, region: pick('region', text), size: pick('size', between(0.1, 100)), show: pick('show', v => ['map', 'both', 'surface'].includes(v)),
+    point: [...pick('point', v => Array.isArray(v) && v.length === 2 && v.every(Number.isFinite))], k: pick('k', Number.isFinite), sharp: pick('sharp', between(0, 1)), opacity: pick('opacity', between(0.2, 1)),
     follow: pick('follow', flag), ...Object.fromEntries(CHECKS.map(key => [key, pick(key, flag)])), line: flag(saved?.line) ? saved.line : pick('plane', flag),
   };
   for (const key of FIELDS) if ($('#' + key).value !== state[key]) $('#' + key).setValue(state[key], { silenceNotifications: true });
   legend = typeof saved?.look?.legend === 'boolean' ? saved.look.legend : null;
   model = body = null;
   read();
+  setSplit(Number.isFinite(saved?.look?.split) ? saved.look.split : 0.5);
   board.look = saved?.look?.map;
   space.look = saved?.look?.space;
   bodySpace.look = saved?.look?.body;
@@ -8606,13 +8941,17 @@ for (const key of FIELDS) {
   const field = $('#' + key);
   field.menuItems = [];
   SuiteFormula.setup(field);
-  field.addEventListener('input', () => { state[key] = field.value; $('#regionBox').classList.toggle('filled', !!state.region.trim()); clearTimeout(timer); timer = setTimeout(read, 300); });
+  field.addEventListener('input', () => { state[key] = field.value; showFilled(); clearTimeout(timer); timer = setTimeout(read, 300); });
   field.addEventListener('change', () => { if (timer) read(); });
 }
 for (const key of CHECKS) $('#' + key).addEventListener('change', e => update({ [key]: e.target.checked }));
 $('#follow').addEventListener('change', e => update({ [followKey()]: e.target.checked }));
-for (const key of ['sharp', 'opacity', 'angle']) $('#' + key).addEventListener('input', e => update({ [key]: e.target.valueAsNumber, ...(key === 'angle' ? { direction: true } : {}) }));
-$('#level').addEventListener('input', e => { const { low, high } = current()?.range ?? { low: 0, high: 1 }; update({ [levelKey()]: tidy(low + (high - low) * e.target.valueAsNumber), [followKey()]: false, ...(state.line || (state.plane && !solidOn()) ? {} : { line: true }) }); });
+for (const key of ['sharp', 'opacity']) $('#' + key).addEventListener('input', e => update({ [key]: e.target.valueAsNumber }));
+$('#level').addEventListener('input', e => { const { low, high } = current()?.range ?? { low: 0, high: 1 }, k = tidy(low + (high - low) * e.target.valueAsNumber); setLevel(Math.abs(k) < 6e-4 * (high - low) ? 0 : k); });
+$('#levelValue').addEventListener('input', e => { const k = typedLevel(e.target.value); e.target.classList.toggle('bad', k === null); if (k !== null && current()) setLevel(k); });
+$('#levelValue').addEventListener('focus', e => e.target.select());
+$('#levelValue').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === 'Escape') e.target.blur(); });
+$('#levelValue').addEventListener('blur', () => { if (current()) showLevel(); });
 function moveCut(changes) {
   Object.assign(state, changes);
   if (state.axis !== null && state.part) { state.part = null; showParts(); }
@@ -8627,6 +8966,18 @@ $('#size').addEventListener('input', e => { const v = e.target.valueAsNumber, ok
 $('#size').addEventListener('change', e => { e.target.classList.remove('bad'); e.target.value = state.size; });
 for (const b of $$('button[data-show]')) b.onclick = () => update({ show: b.dataset.show });
 for (const b of $$('[data-side]')) b.onclick = () => { spaceOf(b).side = b.dataset.side; showSides(); };
+$('#divider').addEventListener('pointerdown', e => {
+  if (e.button) return;
+  const bar = e.currentTarget, box = $('#boards').getBoundingClientRect(), off = e.clientX - box.left - split * box.width;
+  const move = now => setSplit((now.clientX - off - box.left) / box.width), stop = () => { bar.classList.remove('held'); bar.removeEventListener('pointermove', move); };
+  e.preventDefault();
+  bar.setPointerCapture(e.pointerId);
+  bar.classList.add('held');
+  bar.addEventListener('pointermove', move);
+  bar.addEventListener('lostpointercapture', stop, { once: true });
+});
+$('#divider').addEventListener('dblclick', () => setSplit(0.5));
+$('#divider').addEventListener('keydown', e => { const way = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (way) { e.preventDefault(); setSplit(split + way * 0.02); } });
 $('#legend').onclick = () => { legend = !legendOpen(); showLegend(); };
 $('#reset').onclick = () => { board.reset(); (solidOn() ? bodySpace : space).side = 'corner'; showSides(); };
 
@@ -8637,7 +8988,9 @@ $('#map').addEventListener('pointerup', e => {
   pressed = null;
   if (!from || !model || Math.hypot(e.clientX - from[0], e.clientY - from[1]) > 3) return;
   const p = [view.x(e.clientX - box.left), view.y(e.clientY - box.top)];
-  if (model.area.contains(p)) movePoint(p);
+  const near = flatCritical().filter(item => !item.all).flatMap(item => (item.many ? item.points : [item.p])).map(q => ({ q, far: Math.hypot(view.X(q[0]) - view.X(p[0]), view.Y(q[1]) - view.Y(p[1])) })).filter(m => m.far < 9).sort((a, b) => a.far - b.far)[0];
+  if (near) { goTo(near.q); return; }
+  if (model.area.track || model.area.contains(p)) movePoint(p);
 });
 
 for (const [name] of EXAMPLES) $('#examples').append(new Option(name));
@@ -8646,14 +8999,14 @@ $('#examples').addEventListener('change', e => {
   e.target.value = '';
   if (!found) return;
   const [, f, region, size, point] = found;
-  setState({ ...getState(), f, region, size, point, values: '', follow: true, look: { legend } });
+  setState({ ...getState(), f, region, size, point, follow: true, look: { legend, split } });
 });
 
 for (const [name] of EXAMPLES3) $('#examples3').append(new Option(name));
 $('#examples3').addEventListener('change', e => {
   const found = EXAMPLES3[e.target.selectedIndex - 1];
   e.target.value = '';
-  if (found) setState({ ...getState(), f3: found[1], solid: found[2], part: null, axis: null, follow3: true, look: { legend } });
+  if (found) setState({ ...getState(), f3: found[1], solid: found[2], part: null, axis: null, follow3: true, look: { legend, split } });
 });
 
 Suite.start({ id: 'heatmap', title: 'Heatmap', getState, setState, initial: INITIAL, onThemeChange: redraw, onViewChange: showLegend });
