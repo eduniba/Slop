@@ -4658,7 +4658,7 @@ input[type="text"] { text-align: center; }
 </head>
 <body>
 <header class="suite-bar">
-  <h1 class="full-only">Matrices</h1>
+  <h1 hidden>Matrices</h1>
   <div class="seg" id="tabs">
     <button type="button" class="active" data-tab="tab-rowops" onclick="switchTab('tab-rowops')">Row operations</button>
     <button type="button" data-tab="tab-product" onclick="switchTab('tab-product')">Product</button>
@@ -4737,8 +4737,6 @@ input[type="text"] { text-align: center; }
           <span>Entries</span>
           <input type="text" id="quick-input-field" placeholder="1,0;0,1" spellcheck="false" title="Commas between entries, semicolons between rows, or LaTeX pasted from OneClaute (one matrix or several vectors)">
           <div class="seg" data-orient="roword"></div>
-          <button type="button" id="loadLogBtn" onclick="document.getElementById('loadLogFile').click()" title="Load a saved text log and replay every row operation">Load log</button>
-          <input type="file" id="loadLogFile" accept=".txt,text/plain" hidden onchange="handleLoadLogFile(event)">
           <button type="button" class="primary" onclick="confirmQuickInput()">Confirm</button>
         </div>
       </div>
@@ -4754,7 +4752,6 @@ input[type="text"] { text-align: center; }
           <button type="button" class="small" id="styleUndoBtn" onclick="undoStyleEdit()" disabled title="Undo the last cell edit, without touching the row operations">Undo edit</button>
           <button type="button" class="small" id="showMiniBoxBtn" onclick="showMiniBox()" title="Show the previous matrix">Prev state</button>
           <button type="button" class="small" id="viewHistoryBtn" onclick="openHistoryOverlay()">Print</button>
-          <button type="button" class="small" id="downloadBtn" onclick="downloadHistory()">Text log</button>
           <button type="button" class="small" id="exportOcBtn" onclick="exportHistoryToOneClaute()" title="Insert all the steps in the OneClaute page">Export</button>
           <button type="button" class="small" id="echelonBtn" onclick="runEchelon()">Echelon form</button>
         </div>
@@ -5508,32 +5505,6 @@ function formatLinCombDescription(dest, coef1, idx1, coef2, idx2) {
         return sign === '-' ? ` - ${body}` : ` + ${body}`;
     };
     return `R_{${dest + 1}} \\rightarrow ${fmtTerm(coef1, idx1, true)}${fmtTerm(coef2, idx2, false)}`;
-}
-
-function computeOpResult(data, op) {
-    const cols = data[0].length;
-    const newData = data.map(r => r.slice());
-    if (op.type === 'swap') {
-        if (!(op.r1 >= 0 && op.r1 < data.length && op.r2 >= 0 && op.r2 < data.length)) {
-            throw new Error('row index out of range');
-        }
-        [newData[op.r1], newData[op.r2]] = [newData[op.r2], newData[op.r1]];
-    } else if (op.type === 'multiply') {
-        if (!(op.row >= 0 && op.row < data.length)) throw new Error('row index out of range');
-        for (let j = 0; j < cols; j++) {
-            newData[op.row][j] = reorderPolynomial(algebriteEval(`(${op.k})*(${data[op.row][j]})`));
-        }
-    } else if (op.type === 'add') {
-        if (!(op.dest >= 0 && op.dest < data.length && op.src >= 0 && op.src < data.length)) {
-            throw new Error('row index out of range');
-        }
-        for (let j = 0; j < cols; j++) {
-            newData[op.dest][j] = reorderPolynomial(algebriteEval(`(${op.cDest})*(${data[op.dest][j]})+(${op.cSrc})*(${data[op.src][j]})`));
-        }
-    } else {
-        throw new Error(`unknown operation type "${op && op.type}"`);
-    }
-    return newData;
 }
 
 function describeOp(op) {
@@ -6692,100 +6663,6 @@ function runEchelon() {
     }
     katex.render(generateMatrixLatex(rows, rows.map(r => r.map(() => '#000000'))), document.getElementById('echelon-tree'), { displayMode: true, throwOnError: false });
     document.getElementById('echelon-overlay').style.display = 'flex';
-}
-
-const LOG_DATA_MARKER = '%%MATRIX-LOG-JSON%% (do not edit below this line)';
-
-function buildLogJsonBlob() {
-    const initial = history.length ? history[0].data : [];
-    const ops = history.slice(1).map(s => s.op).filter(Boolean);
-    const afterColsField = initial.length && document.getElementById('augmentedAfterCols').value.trim() ? parseAugmentedCols(initial[0].length) : [];
-    const augmented = {
-        enabled: document.getElementById('showAugmented').checked,
-        afterCols: afterColsField,
-    };
-    return JSON.stringify({ version: 1, initial, augmented, ops });
-}
-
-function downloadHistory() {
-    let output = history.map((s, i) => `Step ${i}: ${s.log}\nLaTeX: ${generateMatrixLatex(s.data, s.colors)}`).join('\n\n');
-    output += `\n\n${LOG_DATA_MARKER}\n${buildLogJsonBlob()}`;
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([output], {type: 'text/plain'}));
-    a.download = 'matrix_log.txt'; a.click();
-}
-
-function extractLogJson(text) {
-    const idx = text.indexOf('%%MATRIX-LOG-JSON%%');
-    if (idx === -1) throw new Error('No machine-readable data found in this log (missing the %%MATRIX-LOG-JSON%% marker).');
-    const nlIdx = text.indexOf('\n', idx);
-    const jsonText = (nlIdx === -1 ? '' : text.slice(nlIdx + 1)).trim();
-    try {
-        return JSON.parse(jsonText);
-    } catch (e) {
-        throw new Error('Malformed log data: ' + e.message);
-    }
-}
-
-function buildReplayFromLog(parsed) {
-    if (!parsed || !Array.isArray(parsed.initial) || parsed.initial.length === 0) {
-        throw new Error('Missing or invalid initial matrix.');
-    }
-    const initial = parsed.initial.map(row => {
-        if (!Array.isArray(row) || row.length === 0) throw new Error('Invalid initial matrix row.');
-        return row.map(v => String(v));
-    });
-    const cols = initial[0].length;
-    if (initial.some(r => r.length !== cols)) throw new Error('Initial matrix rows have inconsistent lengths.');
-
-    const ops = Array.isArray(parsed.ops) ? parsed.ops : [];
-    let data = initial;
-    const steps = [];
-    ops.forEach((op, i) => {
-        let newData, description;
-        try {
-            newData = computeOpResult(data, op);
-            description = describeOp(op);
-        } catch (e) {
-            throw new Error(`Step ${i + 1} (${op && op.type}): ${e.message}`);
-        }
-        steps.push({ data: newData, description, op });
-        data = newData;
-    });
-
-    const augmented = (parsed.augmented && typeof parsed.augmented === 'object')
-        ? parsed.augmented : { enabled: false, afterCols: [] };
-    return { initial, steps, augmented };
-}
-
-function loadLogFromText(text) {
-    let replay;
-    try {
-        replay = buildReplayFromLog(extractLogJson(text));
-    } catch (e) {
-        Suite.toast('Could not load this log: ' + e.message);
-        return;
-    }
-
-    document.getElementById('showAugmented').checked = !!replay.augmented.enabled;
-    document.getElementById('augmentedAfterCols').value = Array.isArray(replay.augmented.afterCols) ? replay.augmented.afterCols.join(',') : '';
-
-    rebuildMatrixUI(replay.initial);
-    replay.steps.forEach(step => {
-        const colors = step.data.map(row => row.map(() => '#000000'));
-        saveState(step.data, colors, step.description, step.op);
-    });
-    Suite.toast('Log loaded. Undo brings back the previous matrix.');
-}
-
-function handleLoadLogFile(evt) {
-    const file = evt.target.files[0];
-    evt.target.value = '';
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => loadLogFromText(String(reader.result));
-    reader.onerror = () => Suite.toast('Could not read that file.');
-    reader.readAsText(file);
 }
 
 function escHtmlAttr(s) {
