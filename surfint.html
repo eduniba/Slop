@@ -3938,6 +3938,21 @@ data-command='["setEnvironment","pmatrix"]'>
     return items.map(item => compile(item, vars));
   }
 
+  function conditionParts(latex, vars) {
+    const parts = components(latex, vars), bare = part => part?.tree.op === 'var', has = (tree, name) => tree.name === name || tree.kids.some(kid => has(kid, name));
+    for (let k = parts.length - 2; k >= 0; k--) {
+      const first = parts[k + 1].comparisons[0];
+      if (!bare(parts[k]) || first?.left.op !== 'var' || has(first.right, parts[k].tree.name)) continue;
+      let start = k;
+      while (start > 0 && bare(parts[start - 1])) start--;
+      const before = parts[start - 1]?.comparisons.at(-1);
+      if (before?.left.isConst && before.right.op === 'var') continue;
+      const comparison = { left: parts[k].tree, op: first.op, right: first.right };
+      parts[k] = { comparisons: [comparison], tree: { op: first.op, kids: [comparison.left, comparison.right] } };
+    }
+    return parts;
+  }
+
   function range(latex, name, others = []) {
     const { comparisons } = compile(latex, [name, ...others]);
     let low = null, high = null;
@@ -3960,7 +3975,7 @@ data-command='["setEnvironment","pmatrix"]'>
 
   const isEveryReal = latex => /^(\\mathbb\{R\}|\\R|\\Reals|ℝ)$/.test(latex.trim());
 
-  window.SuiteFormula = { compile, components, conditions, rootsBeyond, derivative, range, setup, isEveryReal };
+  window.SuiteFormula = { compile, components, conditionParts, conditions, rootsBeyond, derivative, range, setup, isEveryReal };
 })();
 </script>
 <script>(() => {
@@ -4632,7 +4647,7 @@ data-command='["setEnvironment","pmatrix"]'>
   const norm = a => Math.hypot(a[0], a[1], a[2]);
 
   function read(latex) {
-    const parts = SuiteFormula.components(latex, NAMES), walls = [], hidden = [];
+    const parts = SuiteFormula.conditionParts(latex, NAMES), walls = [], hidden = [];
     const wall = (value, slopes, equal = false) => {
       const at = { x: 0, y: 0, z: 0 }, put = p => { at.x = p[0]; at.y = p[1]; at.z = p[2]; return at; };
       return { equal, value: p => value(put(p)), slope: p => { put(p); return slopes.map(d => d(at)); } };
