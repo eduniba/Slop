@@ -854,7 +854,7 @@ body { display: flex; flex-direction: column; height: 100vh; }
 </head>
 <body>
 <header class="suite-bar">
-  <span class="seg" role="group" aria-label="Which diagram"><button data-tab="layers" title="Polynomials and their coordinates, one layer behind the other">Two layers</button><button data-tab="square" title="A diagram with your own labels, arrows and colors">Square</button></span>
+  <span class="seg" role="group" aria-label="Which diagram"><button data-tab="square" title="A diagram with your own labels, arrows and colors">Square</button><button data-tab="layers" title="Polynomials and their coordinates, one layer behind the other">Two layers</button></span>
 </header>
 <div class="main">
   <div class="suite-plot" id="plot">
@@ -928,7 +928,7 @@ const TEXTS = {
 };
 
 const LAYERS = ['front', 'back'], CHECKS = ['plain', 'clear'];
-const INITIAL = { tab: 'layers', square: START, clear: false, a: 1, b: -1, c: 2, distance: 3.6, front: true, back: true, plain: false, texts: {}, look: {} };
+const INITIAL = { tab: 'square', square: START, clear: false, a: 1, b: -1, c: 2, distance: 3.6, front: true, back: true, plain: false, texts: {}, look: {} };
 let state = structuredClone(INITIAL), path = 0, legend = null, panel = null, playing = 0, tags = [], editing = null;
 
 const tex = (text, box) => katex.render(text, box, { throwOnError: false, macros: { '\\M': 'M' } });
