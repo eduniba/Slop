@@ -3911,6 +3911,21 @@ data-command='["setEnvironment","pmatrix"]'>
     return items.map(item => compile(item, vars));
   }
 
+  function conditionParts(latex, vars) {
+    const parts = components(latex, vars), bare = part => part?.tree.op === 'var', has = (tree, name) => tree.name === name || tree.kids.some(kid => has(kid, name));
+    for (let k = parts.length - 2; k >= 0; k--) {
+      const first = parts[k + 1].comparisons[0];
+      if (!bare(parts[k]) || first?.left.op !== 'var' || has(first.right, parts[k].tree.name)) continue;
+      let start = k;
+      while (start > 0 && bare(parts[start - 1])) start--;
+      const before = parts[start - 1]?.comparisons.at(-1);
+      if (before?.left.isConst && before.right.op === 'var') continue;
+      const comparison = { left: parts[k].tree, op: first.op, right: first.right };
+      parts[k] = { comparisons: [comparison], tree: { op: first.op, kids: [comparison.left, comparison.right] } };
+    }
+    return parts;
+  }
+
   function range(latex, name, others = []) {
     const { comparisons } = compile(latex, [name, ...others]);
     let low = null, high = null;
@@ -3933,7 +3948,7 @@ data-command='["setEnvironment","pmatrix"]'>
 
   const isEveryReal = latex => /^(\\mathbb\{R\}|\\R|\\Reals|ℝ)$/.test(latex.trim());
 
-  window.SuiteFormula = { compile, components, conditions, rootsBeyond, derivative, range, setup, isEveryReal };
+  window.SuiteFormula = { compile, components, conditionParts, conditions, rootsBeyond, derivative, range, setup, isEveryReal };
 })();
 </script>
 <script>function suiteLimitEngine() {
@@ -4856,7 +4871,55 @@ data-command='["setEnvironment","pmatrix"]'>
     };
   }
 
-  window.SuitePlot = { create, layer, runs, splits, mark, drawMarks, zeros };
+  function arrows({ g, w, h, X, Y, x, y, scale, scaleY, color }, count, direction) {
+    const gap = w / count, size = gap * 0.34, head = Math.min(6, size * 0.6);
+    const from = X(0) % gap - gap, top = Y(0) % gap - gap;
+    g.strokeStyle = color('--text3');
+    g.globalAlpha = 0.65;
+    g.lineWidth = 1.2;
+    g.lineCap = 'round';
+    g.beginPath();
+    for (let px = from + gap / 2; px < w + gap; px += gap) for (let py = top + gap / 2; py < h + gap; py += gap) {
+      const way = direction(x(px), y(py));
+      if (!way) continue;
+      const over = way[0] * scale, up = way[1] * scaleY, long = Math.hypot(over, up);
+      if (!(long > 0 && long < Infinity)) continue;
+      const c = over / long, d = -up / long, ex = px + c * size, ey = py + d * size, at = Math.atan2(d, c);
+      g.moveTo(px - c * size, py - d * size);
+      g.lineTo(ex, ey);
+      for (const side of [-0.5, 0.5]) { g.moveTo(ex, ey); g.lineTo(ex - head * Math.cos(at + side), ey - head * Math.sin(at + side)); }
+    }
+    g.stroke();
+    g.globalAlpha = 1;
+  }
+
+  function contour({ g, w, h, x, y }, f, ink) {
+    const CELL = 7, cols = Math.ceil(w / CELL) + 1, rows = Math.ceil(h / CELL) + 1, off = 0.313;
+    const value = (px, py) => f(x(px), y(py)), at = (i, j) => [(i - off) * CELL, (j - off) * CELL];
+    const grid = Array.from({ length: cols + 1 }, (_, i) => Array.from({ length: rows + 1 }, (_, j) => value(...at(i, j))));
+    const crossing = (i, j, k, l) => {
+      let p = at(i, j), q = at(k, l), a = grid[i][j], b = grid[k][l];
+      if (isNaN(a) || isNaN(b) || (a >= 0) === (b >= 0)) return null;
+      const limit = Math.min(Math.abs(a), Math.abs(b));
+      for (let n = 0; n < 24; n++) {
+        const m = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], v = value(...m);
+        if (isNaN(v)) return null;
+        if ((v >= 0) === (a >= 0)) { p = m; a = v; } else { q = m; b = v; }
+      }
+      return Math.min(Math.abs(a), Math.abs(b)) <= limit * 0.5 + 1e-9 && Math.max(Math.abs(a), Math.abs(b)) < limit + 1e-3 ? p : null;
+    };
+    g.strokeStyle = ink;
+    g.lineWidth = 2;
+    g.setLineDash([]);
+    g.beginPath();
+    for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) {
+      const cuts = [crossing(i, j, i + 1, j), crossing(i + 1, j, i + 1, j + 1), crossing(i, j + 1, i + 1, j + 1), crossing(i, j, i, j + 1)].filter(Boolean);
+      for (let k = 0; k + 1 < cuts.length; k += 2) { g.moveTo(...cuts[k]); g.lineTo(...cuts[k + 1]); }
+    }
+    g.stroke();
+  }
+
+  window.SuitePlot = { create, layer, runs, splits, mark, drawMarks, zeros, arrows, contour };
 })();
 </script>
 <script>(() => {
@@ -5194,12 +5257,11 @@ data-command='["setEnvironment","pmatrix"]'>
 <style>
 body { display: flex; flex-direction: column; height: 100vh; }
 .suite-fields .main { flex-basis: 230px; }
-.switch { cursor: pointer; }
-.switch input:not(:checked) + span { color: var(--text3); }
-.switch input { appearance: none; position: relative; width: 32px; height: 18px; margin: 0; padding: 0; border: 1px solid var(--border2); border-radius: 9px; background: var(--surface3); cursor: pointer; transition: background .15s; }
-.switch input::after { content: ""; position: absolute; left: 2px; top: 2px; width: 12px; height: 12px; border-radius: 50%; background: var(--text2); transition: transform .15s; }
-.switch input:checked { background: var(--accent); border-color: var(--accent); }
-.switch input:checked::after { background: var(--surface); transform: translateX(14px); }
+.suite-fields .main.only-rule { flex-basis: 380px; }
+.stack { display: inline-flex; flex-direction: column; flex: none; border: 1px solid var(--border2); border-radius: var(--radius); overflow: hidden; }
+.suite-bar .stack button { height: 20px; padding: 0 9px; border: 0; border-radius: 0; background: var(--surface); color: var(--text2); font-size: 12px; line-height: 20px; }
+.suite-bar .stack button + button { border-top: 1px solid var(--border2); }
+.suite-bar .stack button.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
 .suite-fields .start { flex: 0 1 130px; }
 .suite-plot { display: flex; }
 .help { flex: none; margin: 10px 2px 0; font-size: 13px; }
@@ -5212,24 +5274,23 @@ body { display: flex; flex-direction: column; height: 100vh; }
 .undecided { color: var(--text2); }
 #fixedKey { gap: 10px; }
 .only-formula, .only-rule, .only-cobweb { display: none !important; }
-[data-mode="formula"] .only-formula, [data-mode="rule"] .only-rule, [data-shown="cobweb"] .only-cobweb { display: inline-flex !important; }
-[data-mode="formula"] .help .only-formula, [data-mode="rule"] .help .only-rule { display: inline !important; }
+body[data-mode="formula"] .only-formula, body[data-mode="rule"] .only-rule, [data-shown="cobweb"] .only-cobweb { display: inline-flex !important; }
+body[data-mode="formula"] .help .only-formula, body[data-mode="rule"] .help .only-rule { display: inline !important; }
 [data-view="full"] .suite-plot { min-height: 300px; }
 [data-view="compact"] .suite-bar.suite-fields { gap: 4px 8px; }
 [data-view="compact"] .suite-fields .main { flex: 1 1 120px; min-width: 0; max-width: 230px; }
-[data-view="compact"] .switch { gap: 4px; }
-[data-view="compact"] .suite-bar .switch input { width: 28px; height: 16px; padding: 0; }
-[data-view="compact"] .switch input::after { width: 10px; height: 10px; }
-[data-view="compact"] .switch input:checked::after { transform: translateX(12px); }
+[data-view="compact"] .suite-fields .main.only-rule { flex: 1 1 250px; max-width: 380px; }
+[data-view="compact"] .suite-bar .stack button { height: 17px; padding: 0 7px; font-size: 11px; line-height: 17px; }
 [data-view="compact"] .suite-fields .start { flex: 0 1 80px; min-width: 0; }
 [data-view="compact"] .suite-fields .stepper { width: 50px; }
 </style>
 </head>
 <body data-mode="formula" data-shown="graph">
 <header class="suite-bar suite-fields">
-  <label class="switch" title="Define each term from the one before"><input type="checkbox" role="switch" id="recursive"><span>Recursive</span></label>
+  <span class="stack" role="group" aria-label="Kind of sequence"><button data-mode="formula" title="Each term from its index n">Explicit</button><button data-mode="rule" title="Each term from the one before">Recursive</button></span>
+  <span class="stack only-rule" role="group" aria-label="How to write the rule"><button data-form="x" title="Write the function f(x) that gives the next term" data-tex="f(x)"></button><button data-form="term" title="Write the next term directly from aₙ" data-tex="f(a_n)"></button></span>
   <label class="field main only-formula"><span data-tex="a_n="></span><math-field id="formula"></math-field></label>
-  <label class="field main only-rule"><span data-tex="a_{n+1}="></span><math-field id="rule"></math-field></label>
+  <label class="field main only-rule"><span id="ruleName"></span><math-field id="rule"></math-field></label>
   <label class="field start only-rule" title="Starting value"><span id="startName"></span><math-field id="start"></math-field></label>
   <label title="First index"><span data-tex="n_0="></span><input id="first" class="stepper" type="number" min="0" max="1000" step="1"></label>
   <label title="Last index"><span data-tex="N="></span><input id="n" class="stepper" type="number" min="0" max="1000" step="1"></label>
@@ -5258,13 +5319,13 @@ body { display: flex; flex-direction: column; height: 100vh; }
     <button id="reset" title="Back to the starting position and zoom">Reset view</button>
   </div>
 </div>
-<p class="muted help full-only"><span class="only-formula">Each term is computed from its index <i>n</i>.</span><span class="only-rule">Write the term before as <i>a_n</i> or <i>x</i>, for example <i>cos(x)</i>. In Cobweb, drag the starting point on the axis.</span> Pieces: <i>1 if n&lt;5, 0</i>. Drag to move, wheel to zoom.</p>
+<p class="muted help full-only"><span class="only-formula">Each term is computed from its index <i>n</i>.</span><span class="only-rule">Each term is <i>f</i> of the one before. Write it as <i>f(x)</i>, for example <i>cos(x)</i>, or as <i>f(aₙ)</i>, typing <i>cos(a_n)</i>. In Cobweb, drag the starting point on the axis.</span> Pieces: <i>1 if n&lt;5, 0</i>. Drag to move, wheel to zoom.</p>
 
 <script>
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 const MAX_INDEX = 1000, MAX_TERMS = 300, FAR = 20000, HUGE = 1e12, TAU = 2 * Math.PI;
 const INITIAL = {
-  mode: 'formula', latex: '1+\\frac{(-1)^{n}}{n}', rule: '2.5x\\left(1-x\\right)', start: '0.1',
+  mode: 'formula', latex: '1+\\frac{(-1)^{n}}{n}', rule: '2.5x\\left(1-x\\right)', form: 'x', start: '0.1',
   first: 1, firstRule: 0, N: 8, shown: 'graph', shownRule: 'cobweb', names: true, limit: true, tube: false, eps: 0.2,
 };
 const CHECKS = ['names', 'limit', 'tube'], FIELDS = [['#formula', 'latex'], ['#rule', 'rule'], ['#start', 'start']];
@@ -5292,6 +5353,8 @@ const first = () => state[firstKey()];
 const usesIndex = ({ op, name, kids }) => (op === 'var' && name === 'n') || kids.some(usesIndex);
 const hasCobweb = () => state.mode === 'rule' && !!rule && !usesIndex(rule.tree);
 const shown = () => state[shownKey()] === 'cobweb' && !hasCobweb() ? 'graph' : state[shownKey()];
+const TERM = /a_(\{n\}|n)/g;
+const written = (text, form) => form === 'x' ? text.replace(TERM, 'x') : text.replace(TERM, 'a_{n}').replace(/\\[a-zA-Z]+|x/g, part => part === 'x' ? 'a_{n}' : part);
 const next = (x, n) => rule.f({ x, n });
 const short = v => String(Number(v.toPrecision(6))).replace('-', '−');
 const texNumber = v => String(Number(v.toPrecision(6))).replace(/e\+?(-?\d+)/, '\\cdot10^{$1}');
@@ -5308,7 +5371,9 @@ function readFields() {
   const isFormula = state.mode === 'formula', keep = messages.length;
   const f = read(state.latex, ['n'], '', 'Type a formula in n.');
   if (!isFormula) messages.length = keep;
-  const own = messages.length, r = read(state.rule.replace(/a_(\{n\}|n)/g, ' x '), ['x', 'n'], '', 'Type a rule for the next term.'), a = read(state.start, [], 'Starting value: ', 'Type a starting value.');
+  const own = messages.length, wrong = written(state.rule, state.form) !== state.rule.replace(TERM, 'a_{n}');
+  if (wrong) messages.push(state.form === 'x' ? 'Write x here, or choose f(aₙ).' : 'Write aₙ here, or choose f(x).');
+  const r = wrong ? null : read(state.rule.replace(TERM, ' x '), ['x', 'n'], '', 'Type a rule for the next term.'), a = read(state.start, [], 'Starting value: ', 'Type a starting value.');
   if (isFormula) messages.length = own;
   if (f) formula = f;
   if (r) rule = r;
@@ -5538,7 +5603,7 @@ function showLegend() {
 function showControls() {
   document.body.dataset.mode = state.mode;
   document.body.dataset.shown = shown();
-  $('#recursive').checked = state.mode === 'rule';
+  for (const key of ['mode', 'form']) for (const b of $$(`button[data-${key}]`)) { b.classList.toggle('on', b.dataset[key] === state[key]); b.setAttribute('aria-pressed', b.dataset[key] === state[key]); }
   for (const b of $$('[data-show]')) { b.classList.toggle('on', b.dataset.show === shown()); b.setAttribute('aria-pressed', b.dataset.show === shown()); }
   const cobweb = $('[data-show="cobweb"]');
   cobweb.disabled = state.mode === 'rule' && !hasCobweb();
@@ -5551,6 +5616,7 @@ function showControls() {
   $('#eps').value = state.eps;
   $('#epsValue').textContent = state.eps.toFixed(2);
   $('#slide').value = startValue;
+  katex.render(state.form === 'x' ? 'a_{n+1}=f(a_n),\\;\\; f(x)=' : 'a_{n+1}=', $('#ruleName'));
   katex.render(`a_{${first()}}=`, $('#startName'));
   katex.render(`a_{${first()}}`, $('#slideName'));
   const data = study(), last = data?.terms.at(-1);
@@ -5589,11 +5655,12 @@ function setState(saved) {
   const text = key => typeof saved?.[key] === 'string' ? saved[key] : INITIAL[key], flag = key => typeof saved?.[key] === 'boolean' ? saved[key] : INITIAL[key];
   const index = key => validIndex(saved?.[key]) ? saved[key] : INITIAL[key], oneOf = (key, list) => list.includes(saved?.[key]) ? saved[key] : INITIAL[key];
   state = {
-    mode: oneOf('mode', ['formula', 'rule']), latex: text('latex'), rule: text('rule'), start: text('start'),
+    mode: oneOf('mode', ['formula', 'rule']), latex: text('latex'), rule: text('rule'), form: ['x', 'term'].includes(saved?.form) ? saved.form : text('rule').search(TERM) >= 0 ? 'term' : 'x', start: text('start'),
     first: index('first'), firstRule: index('firstRule'), N: INITIAL.N,
     shown: oneOf('shown', ['graph', 'line']), shownRule: oneOf('shownRule', ['graph', 'line', 'cobweb']),
     names: flag('names'), limit: flag('limit'), tube: flag('tube'), eps: saved?.eps >= 0.01 && saved.eps <= 1 ? Number(saved.eps) : INITIAL.eps,
   };
+  if (!saved?.form) state.rule = written(state.rule, state.form);
   state.N = validLast(saved?.N, first()) ? saved.N : Math.max(first(), INITIAL.N);
   if (!validLast(state.N, first())) state.N = first();
   for (const [id, key] of FIELDS) if ($(id).value !== state[key]) $(id).setValue(state[key], { silenceNotifications: true });
@@ -5640,13 +5707,21 @@ for (const id of ['#n', '#first']) $(id).addEventListener('change', showControls
 for (const id of CHECKS) $('#' + id).addEventListener('change', e => update({ [id]: e.target.checked }));
 $('#eps').addEventListener('input', e => update({ eps: e.target.valueAsNumber, tube: true }));
 $('#slide').addEventListener('input', e => setStart(e.target.valueAsNumber));
-$('#recursive').addEventListener('change', e => {
-  state.mode = e.target.checked ? 'rule' : 'formula';
+for (const b of $$('button[data-form]')) b.onclick = () => {
+  if (b.dataset.form === state.form) return;
+  Object.assign(state, { form: b.dataset.form, rule: written(state.rule, b.dataset.form) });
+  $('#rule').setValue(state.rule, { silenceNotifications: true });
+  readFields();
+  refresh();
+};
+for (const b of $$('button[data-mode]')) b.onclick = () => {
+  if (b.dataset.mode === state.mode) return;
+  state.mode = b.dataset.mode;
   state.N = Math.min(first() + MAX_TERMS - 1, Math.max(first(), state.N));
   readFields();
   plot.reset();
   refresh();
-});
+};
 for (const b of $$('[data-show]')) b.onclick = () => { state[shownKey()] = b.dataset.show; plot.reset(); refresh(); };
 $('#legend').onclick = () => { legend = !legendOpen(); showLegend(); plot.redraw(); };
 $('#reset').onclick = () => plot.reset();
@@ -5654,7 +5729,7 @@ for (const [name] of EXAMPLES) $('#examples').append(new Option(name));
 $('#examples').addEventListener('change', e => {
   const [, change] = EXAMPLES[e.target.selectedIndex - 1] ?? [];
   e.target.value = '';
-  if (change) setState({ ...getState(), tube: false, shownRule: 'cobweb', ...change, mode: change.latex ? 'formula' : 'rule', look: { legend } });
+  if (change) setState({ ...getState(), tube: false, shownRule: 'cobweb', ...change, ...(change.rule && { rule: written(change.rule, state.form) }), mode: change.latex ? 'formula' : 'rule', look: { legend } });
 });
 
 Suite.start({ id: 'numbers', title: 'Number sequences', getState, setState, initial: INITIAL, onThemeChange: refresh, onViewChange: () => { showLegend(); plot.redraw(); } });
