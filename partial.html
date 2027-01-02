@@ -6352,7 +6352,7 @@ body { display: flex; flex-direction: column; height: 100vh; }
   <label class="field hole" id="holeBox" title="The formula has no value at this point: you can give it one"><span data-tex="f(P)="></span><math-field id="hole"></math-field></label>
   <span class="seg" role="group" aria-label="Direction of the section"><button data-way="x" title="y stays fixed: the slope is the derivative in x">x</button><button data-way="y" title="x stays fixed: the slope is the derivative in y">y</button><button data-way="v" title="Any direction v">v</button></span>
   <label class="field way" id="wayBox" title="A vector, for example 1, 2. Only its direction counts"><span data-tex="v="></span><math-field id="v"></math-field></label>
-  <label title="x and y go from minus this number to this number"><span><span class="full-only">x, y:</span> ±</span> <input type="number" class="stepper" id="size" min="0.1" max="100" step="1"></label>
+  <label title="x and y go from minus this number to this number"><span><span class="full-only">x, y:</span> ±</span> <input type="number" class="stepper" id="size" min="0" max="100" step="1"></label>
   <span class="seg" role="group" aria-label="What to show"><button data-show="first">Surface</button><button data-show="both">Both</button><button data-show="second">Section</button></span>
   <select id="examples" class="full-only" aria-label="Examples"><option value="">Examples</option></select>
 </header>
@@ -6382,7 +6382,7 @@ body { display: flex; flex-direction: column; height: 100vh; }
     <button id="reset" title="Back to the starting positions and zoom">Reset view</button>
   </div>
 </div>
-<p class="muted help full-only">Drag the point on the surface, on the floor or along the section. With <i>v</i>, drag the arrow on the floor to turn the plane. On the section, drag the second point to change <i>h</i>. Drag a graph elsewhere to turn or move it, wheel to zoom. Where the formula has no value, as <i>x²y/(x²+y²)</i> at the origin, a field for <i>f(P)</i> appears. The gray bands on the section are outside the square where the surface is drawn.</p>
+<p class="muted help full-only">Drag the point on the surface, on the floor or along the section. With <i>v</i>, drag the arrow on the floor to turn the plane. On the section, drag the second point to change <i>h</i>. Drag a graph elsewhere to turn or move it, wheel to zoom. Where the formula has no value, as <i>x²y/(x²+y²)</i> at the origin, a field for <i>f(P)</i> appears.</p>
 
 <script>
 const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
@@ -6645,11 +6645,6 @@ function drawSection({ g, X, Y, w, color }) {
     g.setLineDash([]);
   };
   const { low, high, segments } = sectionNow();
-  g.fillStyle = color('--surface3');
-  g.globalAlpha = 0.55;
-  if (x(low) > 0) g.fillRect(0, 0, x(low), 1e4);
-  if (x(high) < w) g.fillRect(x(high), 0, w - x(high), 1e4);
-  g.globalAlpha = 1;
   const reach = Math.max(...[low, high].map(Math.abs)) * 3, slope = study.defined ? study.along(wayNow()) : null;
   if (state.tangent && slope?.kind === 'value') line([[[-reach, v - reach * slope.value], [reach, v + reach * slope.value]]], INKS.tangent, 1.2, [6, 5], false);
   if (study.defined) line([[[0, v], [0, 0]]], color('--text3'), 1, [3, 4], false);
