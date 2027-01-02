@@ -5839,6 +5839,189 @@ data-command='["setEnvironment","pmatrix"]'>
 })();
 </script>
 <script>(() => {
+  const { unit, cross, plus } = SuiteSurface, MESH = 46;
+  const RING = Array.from({ length: 16 }, (_, k) => [Math.cos(k * Math.PI / 8), Math.sin(k * Math.PI / 8)]);
+
+  function read(latex) {
+    if (!latex.trim()) throw new Error('type a function of x and y');
+    const list = SuiteFormula.components(latex, ['x', 'y']), at = { x: 0, y: 0 };
+    if (list.length > 1) throw new Error('type one function, without commas');
+    const slopes = ['x', 'y'].map(name => SuiteFormula.derivative(list[0].tree, name)), put = (x, y) => { at.x = x; at.y = y; return at; };
+    return { f: (x, y) => list[0].f(put(x, y)), slope: (x, y) => { put(x, y); return slopes.map(d => Number(d(at))); } };
+  }
+
+  function domain(latex) {
+    if (!/\\(sqrt|ln|log)/.test(latex)) return [];
+    return SuiteRegion.read(`(${latex})\\ge0`).slice(1);
+  }
+
+  function build(walls, L) {
+    if (!walls.length) return { low: [-L, -L], high: [L, L], atLimit: p => p.some(v => Math.abs(v) > L * (1 - 1e-7)), contains: ([x, y]) => Math.abs(x) <= L && Math.abs(y) <= L, paths: [[[-L, -L], [L, -L], [L, L], [-L, L]]], sides: [[-L, -L], [L, -L], [L, L], [-L, L]].map((p, k, all) => { const q = all[(k + 1) % 4], r = t => p.map((v, i) => v + (q[i] - v) * t); return { r, pts: [p, q] }; }), quads: squares(-L, L) };
+    const sides = [], region = SuiteRegion.build([...walls, ...SuiteRegion.read(`-${L}\\le x\\le${L},-${L}\\le y\\le${L}`)], L), paths = [];
+    for (const piece of SuiteRegion.border(region)) {
+      const pts = Array.from({ length: 121 }, (_, k) => piece.r(k / 120));
+      sides.push({ r: piece.r, pts: [...pts] });
+      if (piece.first) paths.push(pts); else paths.at(-1).push(...pts.slice(1));
+    }
+    const beyond = p => walls.every(wall => wall.value(p) <= 0), atLimit = p => [0, 1].some(k => Math.abs(p[k]) > L * (1 - 1e-7) && RING.some(way => way[k] * p[k] > 0.1 * L && beyond(p.map((v, i) => v + 1e-5 * L * way[i]))));
+    return { low: region.low, high: region.high, atLimit, contains: region.contains, paths, sides, quads: SuiteRegion.mesh(region.over(0), MESH).map(quad => quad.pts) };
+  }
+
+  function squares(low, high) {
+    const at = k => low + (high - low) * k / MESH, out = [];
+    for (let i = 0; i < MESH; i++) for (let j = 0; j < MESH; j++) out.push([[at(i), at(j)], [at(i + 1), at(j)], [at(i + 1), at(j + 1)], [at(i), at(j + 1)]]);
+    return out;
+  }
+
+  function climb(value, from, step, least = 0) {
+    let [x, y] = from, best = value(x, y);
+    for (let turn = 0; turn < 90; turn++) {
+      let moved = false;
+      for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+        const v = value(x + a * step, y + b * step);
+        if (v > best + least) { best = v; x += a * step; y += b * step; moved = true; break; }
+      }
+      if (!moved) step /= 2;
+    }
+    return { best, at: [x, y] };
+  }
+
+  function heights(f, area) {
+    const spots = [], step = Math.max(area.high[0] - area.low[0], area.high[1] - area.low[1]) / MESH, value = p => (area.contains(p) ? f(...p) : NaN);
+    for (const pts of area.quads) for (const p of [pts[0], pts[2], [(pts[0][0] + pts[2][0]) / 2, (pts[0][1] + pts[2][1]) / 2]]) { const v = f(...p); if (!isNaN(v)) spots.push({ p, v }); }
+    if (!spots.length) throw new Error('not defined on this region');
+    return spanOf(spots, value, step, RING, (sign, top) => climb((x, y) => { const v = sign * value([x, y]); return isNaN(v) ? -Infinity : v; }, top.p, step));
+  }
+
+  function spanOf(spots, valueAt, step, ring, summit) {
+    const sorted = spots.map(s => s.v).sort((a, b) => a - b), at = share => sorted[Math.round((sorted.length - 1) * share)], wide = at(0.95) - at(0.05);
+    const ends = [-1, 1].map(sign => {
+      const top = spots.reduce((a, b) => (sign * b.v > sign * a.v ? b : a)), { best, at: peak } = summit(sign, top), seen = sign * top.v, value = Math.max(best, seen), usual = Math.max(wide, 1e-9);
+      const around = ring.map(way => value - sign * valueAt(peak.map((v, k) => v + step * 0.05 * way[k]))).filter(Number.isFinite);
+      const spike = around.length && around.filter(drop => drop <= 0.1 * Math.max(value - sign * at(0.5), wide / 2)).length <= around.length / 4;
+      if (!Number.isFinite(value) || spike || value - seen > 3 * usual + 0.5 * Math.abs(seen)) return { v: at(sign < 0 ? 0.05 : 0.95) + sign * 1.2 * usual, cut: true };
+      return { v: sign * value, cut: false };
+    });
+    const most = Math.max(...ends.map(e => Math.abs(e.v))), tidy = v => Math.abs(v) < 1e-6 * most ? 0 : v;
+    let [low, high] = ends.map(e => tidy(e.v));
+    const flat = !(high - low > 1e-9 * (1 + most));
+    if (flat) { low -= 1; high += 1; }
+    return { low, high, flat, cut: ends.map(e => e.cut && !flat) };
+  }
+
+  function cutBy(pts, gap) {
+    const parts = [[], []];
+    pts.forEach((p, k) => {
+      const q = pts[(k + 1) % pts.length], a = gap(p), b = gap(q);
+      parts[a <= 0 ? 0 : 1].push(p);
+      if (a === 0) parts[1].push(p);
+      if (a * b < 0) { const m = p.map((v, i) => v + (q[i] - v) * a / (a - b)); parts[0].push(m); parts[1].push(m); }
+    });
+    return parts.map(list => list.length > 2 ? list : null);
+  }
+
+  function lift(f, area, { low, high }) {
+    const out = [], tall = high - low, known = new Map(), value = p => { const key = p[0] + ',' + p[1]; if (!known.has(key)) known.set(key, f(p[0], p[1])); return known.get(key); };
+    const between = (p, q, share) => p.map((v, k) => v + (q[k] - v) * share);
+    const tear = (p, q, a, b) => {
+      const first = Math.abs(b - a);
+      if (!(first > 0.12 * tall)) return false;
+      for (let k = 0; k < 16; k++) { const m = between(p, q, 0.5), c = f(...m); if (isNaN(c)) return true; if (Math.abs(c - a) >= Math.abs(b - c)) { q = m; b = c; } else { p = m; a = c; } }
+      return Math.abs(b - a) > 0.4 * first;
+    };
+    for (const pts of area.quads) {
+      const vs = pts.map(value);
+      let corners = pts.map((p, k) => [...p, vs[k]]);
+      if (vs.some(isNaN)) {
+        if (vs.every(isNaN)) continue;
+        corners = [];
+        pts.forEach((p, k) => {
+          const m = (k + 1) % pts.length, a = vs[k], b = vs[m];
+          if (!isNaN(a)) corners.push([...p, a]);
+          if (isNaN(a) !== isNaN(b)) {
+            let [good, bad] = isNaN(b) ? [p, pts[m]] : [pts[m], p];
+            for (let t = 0; t < 40; t++) { const mid = between(good, bad, 0.5); if (isNaN(f(...mid))) bad = mid; else good = mid; }
+            corners.push([...good, f(...good)]);
+          }
+        });
+      }
+      if (corners.length < 3 || corners.some((p, k) => { const q = corners[(k + 1) % corners.length]; return tear(p.slice(0, 2), q.slice(0, 2), p[2], q[2]); })) continue;
+      let kept = corners;
+      if (Math.max(...corners.map(p => p[2])) > high + 1e-9 * tall) kept = cutBy(kept, p => p[2] - high)[0];
+      if (kept && Math.min(...corners.map(p => p[2])) < low - 1e-9 * tall) kept = cutBy(kept, p => low - p[2])[0];
+      if (!kept) continue;
+      const n = unit(kept.length > 3 ? cross(plus(kept[2], kept[0], -1), plus(kept[3], kept[1], -1)) : cross(plus(kept[1], kept[0], -1), plus(kept[2], kept[0], -1)));
+      out.push({ pts: kept, n, v: kept.reduce((sum, p) => sum + p[2], 0) / kept.length });
+    }
+    return out;
+  }
+
+  const TURNS = [...Array.from({ length: 360 }, (_, k) => k * Math.PI / 180), ...Array.from({ length: 8 }, (_, k) => k * Math.PI / 4).flatMap(a => Array.from({ length: 30 }, (_, j) => 0.08 * 10 ** (-j / 5)).flatMap(b => [a + b, a - b]))];
+  const SHRINK = 0.93;
+
+  function sideSlope(f, [x, y], v, [a, b], size) {
+    const qs = [], ts = Array.from({ length: 11 }, (_, k) => size * 10 ** (-1 - k / 2));
+    for (const t of ts) qs.push((f(x + a * t, y + b * t) - v) / t);
+    if (qs.slice(4).some(isNaN)) return { kind: 'outside' };
+    const noise = k => 1e-15 * (Math.abs(v) + Math.abs(qs[k] * ts[k])) / ts[k] + 1e-11 * (1 + Math.abs(qs[k])), steps = qs.slice(1).map((q, k) => { const d = q - qs[k]; return Math.abs(d) <= 4 * noise(k + 1) ? 0 : d; });
+    const end = qs.at(-1), last = steps.at(-1), ratios = [7, 8, 9].map(k => (steps[k - 1] === 0 ? (steps[k] === 0 ? 0 : Infinity) : steps[k] / steps[k - 1]));
+    const neat = value => ({ kind: 'value', rough: Math.abs(last) + Math.abs(value - end), value: Math.abs(value) < 1e-9 * (1 + Math.max(...qs.map(Math.abs))) ? 0 : value });
+    if (ratios.every(r => Math.abs(r) < SHRINK) || steps.slice(7).every(d => Math.abs(d) < 1e-5 * (1e-6 + Math.abs(end)))) {
+      const r = ratios[2];
+      return neat(Number.isFinite(r) && Math.abs(r) < SHRINK ? end + last * r / (1 - r) : end);
+    }
+    if (ratios.every(r => r >= SHRINK)) return { kind: 'infinite', sign: Math.sign(last) };
+    const windows = ts.slice(0, 10).map(t => { const list = Array.from({ length: 40 }, (_, j) => { const r = t * 10 ** (-j / 80 - 0.003); return (f(x + a * r, y + b * r) - v) / r; }); return [Math.min(...list), Math.max(...list)]; }), wide = windows.map(([low, high]) => high - low);
+    if (![...wide].some(isNaN) && [5, 6, 7, 8, 9].every(k => wide[k] <= SHRINK * wide[k - 1])) return { kind: 'value', value: Math.max(...windows[9].map(Math.abs)) <= 1.05 * wide[9] ? 0 : (windows[9][0] + windows[9][1]) / 2, rough: wide[9] };
+    return { kind: 'none' };
+  }
+
+  function study(f, slope, p, size) {
+    const [x, y] = p, v = f(x, y);
+    if (isNaN(v)) return { v, smooth: false, defined: false, hole: RING.every(([a, b]) => !isNaN(f(x + 1e-6 * size * a, y + 1e-6 * size * b))) };
+    const known = new Map(), side = u => { const key = u.map(c => c.toFixed(12)).join(); if (!known.has(key)) known.set(key, sideSlope(f, p, v, u, size)); return known.get(key); };
+    const two = u => {
+      const right = side(u), back = side(u.map(c => -c)), left = back.kind === 'value' ? { kind: 'value', value: 0 - back.value } : back.kind === 'infinite' ? { kind: 'infinite', sign: -back.sign } : back;
+      if (right.kind === 'value' && left.kind === 'value' && Math.abs(right.value - left.value) <= 2e-4 * (1e-3 + Math.abs(right.value) + Math.abs(left.value)) + (right.rough ?? 0) + (back.rough ?? 0)) return { kind: 'value', value: Math.abs(right.value - left.value) < 1e-12 ? right.value : (right.value + left.value) / 2, right, left };
+      if (right.kind === 'infinite' && left.kind === 'infinite' && right.sign === left.sign) return { kind: 'infinite', sign: right.sign, right, left };
+      return { kind: 'none', right, left };
+    };
+    const radii = Array.from({ length: 9 }, (_, k) => size * 10 ** (-1 - k / 2)), worst = (outer, g, power) => {
+      let most = 0, edge = false;
+      for (let k = 0; k < TURNS.length; k++) {
+        const a = TURNS[k], h = outer * 10 ** (-0.5 * (k * 0.618034 % 1)), c = Math.cos(a), s = Math.sin(a), w = f(x + h * c, y + h * s);
+        if (isNaN(w)) { edge = true; continue; }
+        most = Math.max(most, Math.abs(w - v - h * (g[0] * c + g[1] * s)) / h ** power);
+      }
+      return { most, edge };
+    };
+    const fades = (list, floor) => {
+      const ratios = [5, 6, 7, 8].map(k => (list[k] <= floor(k) ? 0 : list[k] / (list[k - 1] || 1e-300)));
+      return ratios.every(r => r < SHRINK) ? true : ratios.every(r => r >= SHRINK) ? false : null;
+    };
+    let g = slope(x, y), exact = g.every(Number.isFinite);
+    const judge = g => {
+      const errors = radii.map(h => worst(h, g, 1));
+      return { edge: errors.at(-1).edge, smooth: fades(errors.map(({ most }) => most), k => 4e-14 * (1 + Math.abs(v)) / radii[k] + 1e-9 * (1 + Math.hypot(...g))) };
+    };
+    let found = exact ? judge(g) : null;
+    if (!found?.smooth) {
+      const parts = [two([1, 0]), two([0, 1])];
+      exact = false;
+      g = parts.every(part => part.kind === 'value') ? parts.map(part => part.value) : null;
+      found = g ? judge(g) : { smooth: false, edge: worst(radii[8], [0, 0], 1).edge };
+    }
+    const { smooth, edge } = found, continuous = smooth === true || fades(radii.map(h => worst(h, [0, 0], 0).most), () => 1e-14 * (1 + Math.abs(v)));
+    const along = u => (smooth ? { kind: 'value', value: g[0] * u[0] + g[1] * u[1] } : two(u));
+    const ring = Array.from({ length: 48 }, (_, k) => { const a = k * Math.PI / 24, u = [Math.cos(a), Math.sin(a)], s = smooth ? along(u) : side(u); return { u, slope: s.kind === 'value' ? s.value : null }; });
+    const one = !!g && ring.every(({ u, slope }) => slope !== null && Math.abs(slope - g[0] * u[0] - g[1] * u[1]) < 1e-3 * (1e-3 + Math.hypot(...g)));
+    return { v, defined: true, g, smooth, continuous, edge, along, ring, one };
+  }
+
+  window.SuiteGraph = { MESH, RING, read, domain, build, climb, heights, spanOf, lift, study };
+})();
+</script>
+<script>(() => {
   const NAMES = ['x', 'y', 'z'];
   const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
   const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
@@ -7566,33 +7749,21 @@ const EXAMPLES3 = [
 ];
 const COLD = [28, 92, 232], HOT = [228, 44, 38], WHITE = [250, 250, 250];
 const INKS = { gradient: '#ffd21f', alongX: '#5cf2ff', alongY: '#7dff5a', third: '#ff7a1a', plane: '#4fd6a8', corner: '#ffa51f', max: '#8f0d12', min: '#0a2a8c', critical: '#c77dff', singular: '#111418' };
-const PIXELS = 320, CELLS = 150, MESH = 46, HALO = '#151a22';
+const PIXELS = 320, CELLS = 150, HALO = '#151a22';
 
 let state = structuredClone(INITIAL), model = null, body = null, hover = null, message = '', timer = 0, legend = null, split = 0.5, picture = null, layer = null;
 
 const solidOn = () => state.kind === 'three', current = () => (solidOn() ? body : model), levelKey = () => (solidOn() ? 'k3' : 'k'), followKey = () => (solidOn() ? 'follow3' : 'follow');
+const { MESH, RING, climb, heights, spanOf, lift } = SuiteGraph;
 const capital = text => text[0].toUpperCase() + text.slice(1) + '.';
 const named = (name, run) => { try { return run(); } catch (e) { throw new Error(`${name}: ${e.message}`); } };
 
-function readFunction() {
-  if (!state.f.trim()) throw new Error('type a function of x and y');
-  const list = SuiteFormula.components(state.f, ['x', 'y']), at = { x: 0, y: 0 };
-  if (list.length > 1) throw new Error('type one function, without commas');
-  const slopes = ['x', 'y'].map(name => SuiteFormula.derivative(list[0].tree, name)), put = (x, y) => { at.x = x; at.y = y; return at; };
-  return { f: (x, y) => list[0].f(put(x, y)), slope: (x, y) => { put(x, y); return slopes.map(d => Number(d(at))); } };
-}
-
-function domainOf() {
-  if (!/\\(sqrt|ln|log)/.test(state.f)) return [];
-  return SuiteRegion.read(`(${state.f})\\ge0`).slice(1);
-}
-
 function readArea() {
-  const all = state.region.trim() ? SuiteRegion.read(state.region, ['x', 'y'], true) : [], typed = all.filter(wall => !wall.equal), rules = all.filter(wall => wall.equal), domain = domainOf();
+  const all = state.region.trim() ? SuiteRegion.read(state.region, ['x', 'y'], true) : [], typed = all.filter(wall => !wall.equal), rules = all.filter(wall => wall.equal), domain = SuiteGraph.domain(state.f);
   if (rules.length > 1) throw new Error('only one equation can be used');
   let area = null;
-  if (domain.length) try { area = build([...typed, ...domain]); } catch {}
-  area ??= build(typed);
+  if (domain.length) try { area = SuiteGraph.build([...typed, ...domain], state.size); } catch {}
+  area ??= SuiteGraph.build(typed, state.size);
   return rules.length ? aroundTrack(area, trackOf(rules[0], area)) : area;
 }
 
@@ -7665,46 +7836,6 @@ function onTrack(to) {
   return neat && track.inside(neat) ? neat : p && track.inside(p) ? p : best;
 }
 
-function build(walls) {
-  const L = state.size;
-  if (!walls.length) return { low: [-L, -L], high: [L, L], atLimit: p => p.some(v => Math.abs(v) > L * (1 - 1e-7)), contains: ([x, y]) => Math.abs(x) <= L && Math.abs(y) <= L, paths: [[[-L, -L], [L, -L], [L, L], [-L, L]]], sides: [[-L, -L], [L, -L], [L, L], [-L, L]].map((p, k, all) => { const q = all[(k + 1) % 4], r = t => p.map((v, i) => v + (q[i] - v) * t); return { r, pts: [p, q] }; }), quads: squares(-L, L) };
-  const sides = [], region = SuiteRegion.build([...walls, ...SuiteRegion.read(`-${L}\\le x\\le${L},-${L}\\le y\\le${L}`)], L), paths = [];
-  for (const piece of SuiteRegion.border(region)) {
-    const pts = Array.from({ length: 121 }, (_, k) => piece.r(k / 120));
-    sides.push({ r: piece.r, pts: [...pts] });
-    if (piece.first) paths.push(pts); else paths.at(-1).push(...pts.slice(1));
-  }
-  const beyond = p => walls.every(wall => wall.value(p) <= 0), atLimit = p => [0, 1].some(k => Math.abs(p[k]) > L * (1 - 1e-7) && RING.some(way => way[k] * p[k] > 0.1 * L && beyond(p.map((v, i) => v + 1e-5 * L * way[i]))));
-  return { low: region.low, high: region.high, atLimit, contains: region.contains, paths, sides, quads: SuiteRegion.mesh(region.over(0), MESH).map(quad => quad.pts) };
-}
-
-function squares(low, high) {
-  const at = k => low + (high - low) * k / MESH, out = [];
-  for (let i = 0; i < MESH; i++) for (let j = 0; j < MESH; j++) out.push([[at(i), at(j)], [at(i + 1), at(j)], [at(i + 1), at(j + 1)], [at(i), at(j + 1)]]);
-  return out;
-}
-
-function climb(value, from, step, least = 0) {
-  let [x, y] = from, best = value(x, y);
-  for (let turn = 0; turn < 90; turn++) {
-    let moved = false;
-    for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
-      const v = value(x + a * step, y + b * step);
-      if (v > best + least) { best = v; x += a * step; y += b * step; moved = true; break; }
-    }
-    if (!moved) step /= 2;
-  }
-  return { best, at: [x, y] };
-}
-
-const RING = Array.from({ length: 16 }, (_, k) => [Math.cos(k * Math.PI / 8), Math.sin(k * Math.PI / 8)]);
-function heights(f, area) {
-  const spots = [], step = Math.max(area.high[0] - area.low[0], area.high[1] - area.low[1]) / MESH, value = p => (area.contains(p) ? f(...p) : NaN);
-  for (const pts of area.quads) for (const p of [pts[0], pts[2], [(pts[0][0] + pts[2][0]) / 2, (pts[0][1] + pts[2][1]) / 2]]) { const v = f(...p); if (!isNaN(v)) spots.push({ p, v }); }
-  if (!spots.length) throw new Error('not defined on this region');
-  return spanOf(spots, value, step, RING, (sign, top) => climb((x, y) => { const v = sign * value([x, y]); return isNaN(v) ? -Infinity : v; }, top.p, step));
-}
-
 function trackClimb(track, value, seed, least) {
   let p = seed, best = value(p), step = 0.008 * track.size;
   for (let turn = 0; turn < 200 && step > 1e-9 * track.size; turn++) {
@@ -7723,69 +7854,6 @@ function trackHeights(f, track) {
   if (high - low <= 1e-9 * (Math.abs(low) + Math.abs(high))) return { low: low - 1, high: high + 1, flat: true, cut: [false, false] };
   const range = spanOf(spots, on, track.size / MESH, RING, (sign, top) => trackClimb(track, p => { const v = sign * f(...p); return isNaN(v) ? -Infinity : v; }, top.p, 1e-14 * Math.abs(top.v))), clean = v => (Math.abs(v) < 1e-5 * (range.high - range.low) ? 0 : v);
   return { ...range, low: clean(range.low), high: clean(range.high) };
-}
-
-function spanOf(spots, valueAt, step, ring, summit) {
-  const sorted = spots.map(s => s.v).sort((a, b) => a - b), at = share => sorted[Math.round((sorted.length - 1) * share)], wide = at(0.95) - at(0.05);
-  const ends = [-1, 1].map(sign => {
-    const top = spots.reduce((a, b) => (sign * b.v > sign * a.v ? b : a)), { best, at: peak } = summit(sign, top), seen = sign * top.v, value = Math.max(best, seen), usual = Math.max(wide, 1e-9);
-    const around = ring.map(way => value - sign * valueAt(peak.map((v, k) => v + step * 0.05 * way[k]))).filter(Number.isFinite);
-    const spike = around.length && around.filter(drop => drop <= 0.1 * Math.max(value - sign * at(0.5), wide / 2)).length <= around.length / 4;
-    if (!Number.isFinite(value) || spike || value - seen > 3 * usual + 0.5 * Math.abs(seen)) return { v: at(sign < 0 ? 0.05 : 0.95) + sign * 1.2 * usual, cut: true };
-    return { v: sign * value, cut: false };
-  });
-  const most = Math.max(...ends.map(e => Math.abs(e.v))), tidy = v => Math.abs(v) < 1e-6 * most ? 0 : v;
-  let [low, high] = ends.map(e => tidy(e.v));
-  const flat = !(high - low > 1e-9 * (1 + most));
-  if (flat) { low -= 1; high += 1; }
-  return { low, high, flat, cut: ends.map(e => e.cut && !flat) };
-}
-
-function cutBy(pts, gap) {
-  const parts = [[], []];
-  pts.forEach((p, k) => {
-    const q = pts[(k + 1) % pts.length], a = gap(p), b = gap(q);
-    parts[a <= 0 ? 0 : 1].push(p);
-    if (a === 0) parts[1].push(p);
-    if (a * b < 0) { const m = p.map((v, i) => v + (q[i] - v) * a / (a - b)); parts[0].push(m); parts[1].push(m); }
-  });
-  return parts.map(list => list.length > 2 ? list : null);
-}
-
-function lift(f, area, { low, high }) {
-  const out = [], tall = high - low, known = new Map(), value = p => { const key = p[0] + ',' + p[1]; if (!known.has(key)) known.set(key, f(p[0], p[1])); return known.get(key); };
-  const between = (p, q, share) => p.map((v, k) => v + (q[k] - v) * share);
-  const tear = (p, q, a, b) => {
-    const first = Math.abs(b - a);
-    if (!(first > 0.12 * tall)) return false;
-    for (let k = 0; k < 16; k++) { const m = between(p, q, 0.5), c = f(...m); if (isNaN(c)) return true; if (Math.abs(c - a) >= Math.abs(b - c)) { q = m; b = c; } else { p = m; a = c; } }
-    return Math.abs(b - a) > 0.4 * first;
-  };
-  for (const pts of area.quads) {
-    const vs = pts.map(value);
-    let corners = pts.map((p, k) => [...p, vs[k]]);
-    if (vs.some(isNaN)) {
-      if (vs.every(isNaN)) continue;
-      corners = [];
-      pts.forEach((p, k) => {
-        const m = (k + 1) % pts.length, a = vs[k], b = vs[m];
-        if (!isNaN(a)) corners.push([...p, a]);
-        if (isNaN(a) !== isNaN(b)) {
-          let [good, bad] = isNaN(b) ? [p, pts[m]] : [pts[m], p];
-          for (let t = 0; t < 40; t++) { const mid = between(good, bad, 0.5); if (isNaN(f(...mid))) bad = mid; else good = mid; }
-          corners.push([...good, f(...good)]);
-        }
-      });
-    }
-    if (corners.length < 3 || corners.some((p, k) => { const q = corners[(k + 1) % corners.length]; return tear(p.slice(0, 2), q.slice(0, 2), p[2], q[2]); })) continue;
-    let kept = corners;
-    if (Math.max(...corners.map(p => p[2])) > high + 1e-9 * tall) kept = cutBy(kept, p => p[2] - high)[0];
-    if (kept && Math.min(...corners.map(p => p[2])) < low - 1e-9 * tall) kept = cutBy(kept, p => low - p[2])[0];
-    if (!kept) continue;
-    const n = unit(kept.length > 3 ? cross(plus(kept[2], kept[0], -1), plus(kept[3], kept[1], -1)) : cross(plus(kept[1], kept[0], -1), plus(kept[2], kept[0], -1)));
-    out.push({ pts: kept, n, v: kept.reduce((sum, p) => sum + p[2], 0) / kept.length });
-  }
-  return out;
 }
 
 function sample(f, area) {
@@ -8044,7 +8112,7 @@ function read() {
 }
 
 function readFlat() {
-  const { f, slope } = named('function', readFunction), area = named('region', readArea), { track } = area, range = named('function', () => (track ? trackHeights(f, track) : heights(f, area)));
+  const { f, slope } = named('function', () => SuiteGraph.read(state.f)), area = named('region', readArea), { track } = area, range = named('function', () => (track ? trackHeights(f, track) : heights(f, area)));
   model = { f, slope, area, range, curves: new Map(), size: Math.max(area.high[0] - area.low[0], area.high[1] - area.low[1]), grid: track ? null : sample(f, area), surface: track ? [] : lift(f, area, range) };
   const sizes = (track ? track.spots : model.surface.map(({ pts }) => pts[0])).map(p => Math.hypot(...slope(p[0], p[1]))).filter(Number.isFinite).sort((a, b) => a - b);
   model.steep = sizes[Math.floor(sizes.length * 0.5)] || sizes.at(-1) || 1;
