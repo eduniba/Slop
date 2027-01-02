@@ -3911,6 +3911,21 @@ data-command='["setEnvironment","pmatrix"]'>
     return items.map(item => compile(item, vars));
   }
 
+  function conditionParts(latex, vars) {
+    const parts = components(latex, vars), bare = part => part?.tree.op === 'var', has = (tree, name) => tree.name === name || tree.kids.some(kid => has(kid, name));
+    for (let k = parts.length - 2; k >= 0; k--) {
+      const first = parts[k + 1].comparisons[0];
+      if (!bare(parts[k]) || first?.left.op !== 'var' || has(first.right, parts[k].tree.name)) continue;
+      let start = k;
+      while (start > 0 && bare(parts[start - 1])) start--;
+      const before = parts[start - 1]?.comparisons.at(-1);
+      if (before?.left.isConst && before.right.op === 'var') continue;
+      const comparison = { left: parts[k].tree, op: first.op, right: first.right };
+      parts[k] = { comparisons: [comparison], tree: { op: first.op, kids: [comparison.left, comparison.right] } };
+    }
+    return parts;
+  }
+
   function range(latex, name, others = []) {
     const { comparisons } = compile(latex, [name, ...others]);
     let low = null, high = null;
@@ -3933,7 +3948,7 @@ data-command='["setEnvironment","pmatrix"]'>
 
   const isEveryReal = latex => /^(\\mathbb\{R\}|\\R|\\Reals|ℝ)$/.test(latex.trim());
 
-  window.SuiteFormula = { compile, components, conditions, rootsBeyond, derivative, range, setup, isEveryReal };
+  window.SuiteFormula = { compile, components, conditionParts, conditions, rootsBeyond, derivative, range, setup, isEveryReal };
 })();
 </script>
 <script>(() => {
@@ -5169,7 +5184,55 @@ data-command='["setEnvironment","pmatrix"]'>
     };
   }
 
-  window.SuitePlot = { create, layer, runs, splits, mark, drawMarks, zeros };
+  function arrows({ g, w, h, X, Y, x, y, scale, scaleY, color }, count, direction) {
+    const gap = w / count, size = gap * 0.34, head = Math.min(6, size * 0.6);
+    const from = X(0) % gap - gap, top = Y(0) % gap - gap;
+    g.strokeStyle = color('--text3');
+    g.globalAlpha = 0.65;
+    g.lineWidth = 1.2;
+    g.lineCap = 'round';
+    g.beginPath();
+    for (let px = from + gap / 2; px < w + gap; px += gap) for (let py = top + gap / 2; py < h + gap; py += gap) {
+      const way = direction(x(px), y(py));
+      if (!way) continue;
+      const over = way[0] * scale, up = way[1] * scaleY, long = Math.hypot(over, up);
+      if (!(long > 0 && long < Infinity)) continue;
+      const c = over / long, d = -up / long, ex = px + c * size, ey = py + d * size, at = Math.atan2(d, c);
+      g.moveTo(px - c * size, py - d * size);
+      g.lineTo(ex, ey);
+      for (const side of [-0.5, 0.5]) { g.moveTo(ex, ey); g.lineTo(ex - head * Math.cos(at + side), ey - head * Math.sin(at + side)); }
+    }
+    g.stroke();
+    g.globalAlpha = 1;
+  }
+
+  function contour({ g, w, h, x, y }, f, ink) {
+    const CELL = 7, cols = Math.ceil(w / CELL) + 1, rows = Math.ceil(h / CELL) + 1, off = 0.313;
+    const value = (px, py) => f(x(px), y(py)), at = (i, j) => [(i - off) * CELL, (j - off) * CELL];
+    const grid = Array.from({ length: cols + 1 }, (_, i) => Array.from({ length: rows + 1 }, (_, j) => value(...at(i, j))));
+    const crossing = (i, j, k, l) => {
+      let p = at(i, j), q = at(k, l), a = grid[i][j], b = grid[k][l];
+      if (isNaN(a) || isNaN(b) || (a >= 0) === (b >= 0)) return null;
+      const limit = Math.min(Math.abs(a), Math.abs(b));
+      for (let n = 0; n < 24; n++) {
+        const m = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], v = value(...m);
+        if (isNaN(v)) return null;
+        if ((v >= 0) === (a >= 0)) { p = m; a = v; } else { q = m; b = v; }
+      }
+      return Math.min(Math.abs(a), Math.abs(b)) <= limit * 0.5 + 1e-9 && Math.max(Math.abs(a), Math.abs(b)) < limit + 1e-3 ? p : null;
+    };
+    g.strokeStyle = ink;
+    g.lineWidth = 2;
+    g.setLineDash([]);
+    g.beginPath();
+    for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) {
+      const cuts = [crossing(i, j, i + 1, j), crossing(i + 1, j, i + 1, j + 1), crossing(i, j + 1, i + 1, j + 1), crossing(i, j, i, j + 1)].filter(Boolean);
+      for (let k = 0; k + 1 < cuts.length; k += 2) { g.moveTo(...cuts[k]); g.lineTo(...cuts[k + 1]); }
+    }
+    g.stroke();
+  }
+
+  window.SuitePlot = { create, layer, runs, splits, mark, drawMarks, zeros, arrows, contour };
 })();
 </script>
 <script>(() => {
@@ -5517,6 +5580,13 @@ body { display: flex; flex-direction: column; height: 100vh; }
 #signs { position: relative; flex: none; max-height: 58%; overflow: auto; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); scrollbar-width: thin; }
 [data-shown="graph"] #signs, [data-shown="signs"] #graph { display: none; }
 [data-shown="signs"] #signs { flex: 1; max-height: none; }
+[data-view] [data-shown="both"] .split > #graph { flex: var(--split) 1 0; min-height: 0; }
+[data-view] [data-shown="both"] .split > #signs { flex: calc(1 - var(--split)) 1 0; max-height: none; }
+#divider { position: relative; z-index: 1; flex: 0 0 12px; margin: -10px 0; cursor: row-resize; touch-action: none; }
+#divider::after { content: ""; position: absolute; left: 50%; top: 50%; width: 38px; height: 4px; transform: translate(-50%, -50%); border-radius: 2px; background: var(--border2); }
+#divider:is(:hover, :focus-visible, .held)::after { background: var(--accent); }
+#divider:focus { outline: none; }
+body:not([data-shown="both"]) #divider { display: none; }
 #board { position: relative; margin-bottom: 40px; }
 #board svg { position: absolute; left: 0; top: 0; }
 #board .tag { position: absolute; white-space: nowrap; transform: translateY(-50%); font-size: 14px; }
@@ -5537,6 +5607,8 @@ body { display: flex; flex-direction: column; height: 100vh; }
 [data-view="compact"] #main { min-height: 0; gap: 6px; }
 [data-view="compact"][data-view] [data-shown="both"] #main { flex-direction: row; }
 [data-view="compact"] [data-shown="both"] #signs { flex: 1; width: 0; max-height: none; }
+[data-view="compact"] #divider { margin: 0 -9px; cursor: col-resize; }
+[data-view="compact"] #divider::after { width: 4px; height: 38px; }
 [data-view="compact"] .suite-fields .field { flex: 1 1 200px; max-width: 420px; }
 [data-view="compact"] #hide { min-width: 92px; }
 [data-view="compact"] #steps { top: 5px; padding: 3px 24px 3px 8px; font-size: 12px; }
@@ -5570,6 +5642,7 @@ body { display: flex; flex-direction: column; height: 100vh; }
       <button id="legend" aria-controls="legendBody">Legend</button>
     </div>
   </div>
+  <div id="divider" role="separator" aria-label="Division between the two views" tabindex="0" title="Drag to give more room to one view, double click for the starting sizes"></div>
   <div id="signs"><div id="board"></div></div>
   <div class="corner">
     <span class="seg" id="tabs" role="group" aria-label="Which inequality"><button data-tab="0">1</button><button data-tab="1">2</button><button data-tab="2">3</button><button data-tab="all" title="All together">All</button></span>
@@ -5600,7 +5673,7 @@ const EXAMPLES = [
   ['System of three', { latex: 'x^{2}-x-6\\leqslant0,x^{2}-1>0,\\frac{x-2}{x+2}<0' }],
 ];
 
-let state = { ...INITIAL }, problem = null, solved = null, message = '', timer = 0, legend = null;
+let state = { ...INITIAL }, problem = null, solved = null, message = '', timer = 0, legend = null, split = {};
 
 const color = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 const shown = () => state.shown ?? (Suite.view === 'full' ? 'both' : 'graph');
@@ -5879,7 +5952,23 @@ function refresh(typing = null) {
 }
 function update(changes) { Object.assign(state, changes); refresh(); }
 
-function getState() { return { ...state, look: { ...plot.look, legend } }; }
+function getState() { return { ...state, look: { ...plot.look, legend, split: { ...split } } }; }
+const stacked = () => Suite.view === 'full', along = () => stacked() ? 'down' : 'across';
+function showSplit() {
+  const share = split[along()], bar = $('#divider');
+  $('#main').classList.toggle('split', share !== undefined);
+  $('#main').style.setProperty('--split', share ?? 0.5);
+  bar.setAttribute('aria-orientation', stacked() ? 'horizontal' : 'vertical');
+  bar.setAttribute('aria-valuenow', Math.round(100 * shareNow()));
+}
+function shareNow() {
+  const [a, b] = ['#graph', '#signs'].map(id => $(id)[stacked() ? 'offsetHeight' : 'offsetWidth']);
+  return a / (a + b || 1);
+}
+function setSplit(share) {
+  split[along()] = Math.round(1000 * Math.max(0.15, Math.min(0.85, share))) / 1000;
+  showSplit();
+}
 function setState(saved) {
   const flag = key => typeof saved?.[key] === 'boolean' ? saved[key] : INITIAL[key];
   const params = Object.fromEntries(Object.entries(saved?.params && typeof saved.params === 'object' ? saved.params : {}).filter(([k, v]) => /^[a-z]{1,6}$/.test(k) && Number.isFinite(v)));
@@ -5890,6 +5979,8 @@ function setState(saved) {
   if ($('#text').value !== state.latex) $('#text').setValue(state.latex, { silenceNotifications: true });
   readField();
   legend = typeof saved?.look?.legend === 'boolean' ? saved.look.legend : null;
+  split = Object.fromEntries(['down', 'across'].filter(k => Number.isFinite(saved?.look?.split?.[k])).map(k => [k, Math.max(0.15, Math.min(0.85, saved.look.split[k]))]));
+  showSplit();
   showLegend();
   plot.look = saved?.look;
   refresh();
@@ -5915,12 +6006,27 @@ for (const [name] of EXAMPLES) $('#examples').append(new Option(name));
 $('#examples').addEventListener('change', e => {
   const [, change] = EXAMPLES[e.target.selectedIndex - 1] ?? [];
   e.target.value = '';
-  if (change) setState({ ...getState(), tab: 'all', sides: false, params: {}, ...change, look: { legend } });
+  if (change) setState({ ...getState(), tab: 'all', sides: false, params: {}, ...change, look: { legend, split } });
+});
+$('#divider').addEventListener('pointerdown', e => {
+  if (e.button) return;
+  const bar = e.currentTarget, box = $('#main').getBoundingClientRect(), place = now => stacked() ? (now.clientY - box.top) / box.height : (now.clientX - box.left) / box.width;
+  const off = place(e) - shareNow(), move = now => setSplit(place(now) - off);
+  e.preventDefault();
+  bar.setPointerCapture(e.pointerId);
+  bar.classList.add('held');
+  bar.addEventListener('pointermove', move);
+  bar.addEventListener('lostpointercapture', () => { bar.classList.remove('held'); bar.removeEventListener('pointermove', move); }, { once: true });
+});
+$('#divider').addEventListener('dblclick', () => { delete split[along()]; showSplit(); });
+$('#divider').addEventListener('keydown', e => {
+  const way = (stacked() ? { ArrowUp: -1, ArrowDown: 1 } : { ArrowLeft: -1, ArrowRight: 1 })[e.key];
+  if (way) { e.preventDefault(); setSplit(shareNow() + way * 0.02); }
 });
 new ResizeObserver(() => drawScheme()).observe($('#signs'));
 new ResizeObserver(placeSteps).observe($('#graph'));
 
-Suite.start({ id: 'inequalities', title: 'Inequalities', getState, setState, initial: INITIAL, onThemeChange: () => refresh(), onViewChange: () => { showLegend(); refresh(); } });
+Suite.start({ id: 'inequalities', title: 'Inequalities', getState, setState, initial: INITIAL, onThemeChange: () => refresh(), onViewChange: () => { showSplit(); showLegend(); refresh(); } });
 document.fonts.ready.then(() => refresh());
 </script>
 </body>
