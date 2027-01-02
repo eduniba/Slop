@@ -3911,6 +3911,21 @@ data-command='["setEnvironment","pmatrix"]'>
     return items.map(item => compile(item, vars));
   }
 
+  function conditionParts(latex, vars) {
+    const parts = components(latex, vars), bare = part => part?.tree.op === 'var', has = (tree, name) => tree.name === name || tree.kids.some(kid => has(kid, name));
+    for (let k = parts.length - 2; k >= 0; k--) {
+      const first = parts[k + 1].comparisons[0];
+      if (!bare(parts[k]) || first?.left.op !== 'var' || has(first.right, parts[k].tree.name)) continue;
+      let start = k;
+      while (start > 0 && bare(parts[start - 1])) start--;
+      const before = parts[start - 1]?.comparisons.at(-1);
+      if (before?.left.isConst && before.right.op === 'var') continue;
+      const comparison = { left: parts[k].tree, op: first.op, right: first.right };
+      parts[k] = { comparisons: [comparison], tree: { op: first.op, kids: [comparison.left, comparison.right] } };
+    }
+    return parts;
+  }
+
   function range(latex, name, others = []) {
     const { comparisons } = compile(latex, [name, ...others]);
     let low = null, high = null;
@@ -3933,7 +3948,7 @@ data-command='["setEnvironment","pmatrix"]'>
 
   const isEveryReal = latex => /^(\\mathbb\{R\}|\\R|\\Reals|ℝ)$/.test(latex.trim());
 
-  window.SuiteFormula = { compile, components, conditions, rootsBeyond, derivative, range, setup, isEveryReal };
+  window.SuiteFormula = { compile, components, conditionParts, conditions, rootsBeyond, derivative, range, setup, isEveryReal };
 })();
 </script>
 <script>(() => {
@@ -4284,7 +4299,55 @@ data-command='["setEnvironment","pmatrix"]'>
     };
   }
 
-  window.SuitePlot = { create, layer, runs, splits, mark, drawMarks, zeros };
+  function arrows({ g, w, h, X, Y, x, y, scale, scaleY, color }, count, direction) {
+    const gap = w / count, size = gap * 0.34, head = Math.min(6, size * 0.6);
+    const from = X(0) % gap - gap, top = Y(0) % gap - gap;
+    g.strokeStyle = color('--text3');
+    g.globalAlpha = 0.65;
+    g.lineWidth = 1.2;
+    g.lineCap = 'round';
+    g.beginPath();
+    for (let px = from + gap / 2; px < w + gap; px += gap) for (let py = top + gap / 2; py < h + gap; py += gap) {
+      const way = direction(x(px), y(py));
+      if (!way) continue;
+      const over = way[0] * scale, up = way[1] * scaleY, long = Math.hypot(over, up);
+      if (!(long > 0 && long < Infinity)) continue;
+      const c = over / long, d = -up / long, ex = px + c * size, ey = py + d * size, at = Math.atan2(d, c);
+      g.moveTo(px - c * size, py - d * size);
+      g.lineTo(ex, ey);
+      for (const side of [-0.5, 0.5]) { g.moveTo(ex, ey); g.lineTo(ex - head * Math.cos(at + side), ey - head * Math.sin(at + side)); }
+    }
+    g.stroke();
+    g.globalAlpha = 1;
+  }
+
+  function contour({ g, w, h, x, y }, f, ink) {
+    const CELL = 7, cols = Math.ceil(w / CELL) + 1, rows = Math.ceil(h / CELL) + 1, off = 0.313;
+    const value = (px, py) => f(x(px), y(py)), at = (i, j) => [(i - off) * CELL, (j - off) * CELL];
+    const grid = Array.from({ length: cols + 1 }, (_, i) => Array.from({ length: rows + 1 }, (_, j) => value(...at(i, j))));
+    const crossing = (i, j, k, l) => {
+      let p = at(i, j), q = at(k, l), a = grid[i][j], b = grid[k][l];
+      if (isNaN(a) || isNaN(b) || (a >= 0) === (b >= 0)) return null;
+      const limit = Math.min(Math.abs(a), Math.abs(b));
+      for (let n = 0; n < 24; n++) {
+        const m = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], v = value(...m);
+        if (isNaN(v)) return null;
+        if ((v >= 0) === (a >= 0)) { p = m; a = v; } else { q = m; b = v; }
+      }
+      return Math.min(Math.abs(a), Math.abs(b)) <= limit * 0.5 + 1e-9 && Math.max(Math.abs(a), Math.abs(b)) < limit + 1e-3 ? p : null;
+    };
+    g.strokeStyle = ink;
+    g.lineWidth = 2;
+    g.setLineDash([]);
+    g.beginPath();
+    for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) {
+      const cuts = [crossing(i, j, i + 1, j), crossing(i + 1, j, i + 1, j + 1), crossing(i, j + 1, i + 1, j + 1), crossing(i, j, i, j + 1)].filter(Boolean);
+      for (let k = 0; k + 1 < cuts.length; k += 2) { g.moveTo(...cuts[k]); g.lineTo(...cuts[k + 1]); }
+    }
+    g.stroke();
+  }
+
+  window.SuitePlot = { create, layer, runs, splits, mark, drawMarks, zeros, arrows, contour };
 })();
 </script>
 <script>(() => {
@@ -5268,8 +5331,8 @@ body { display: flex; flex-direction: column; height: 100vh; }
     <div id="alpha" title="α is the angle in the picture, from the positive x axis to the point"></div>
     <div id="backward"></div>
     <div id="setup" class="suite-fields">
-      <label class="size" data-on="elliptic" title="Half width of the ellipse r = 1"><span data-tex="a="></span> <input type="number" class="stepper" id="a" min="0.2" max="6" step="0.5"></label>
-      <label class="size" data-on="elliptic" title="Half height of the ellipse r = 1"><span data-tex="b="></span> <input type="number" class="stepper" id="b" min="0.2" max="6" step="0.5"></label>
+      <label class="size" data-on="elliptic" title="Half width of the ellipse r = 1"><span data-tex="a="></span> <input type="number" class="stepper" id="a" min="0" data-least="0.2" max="6" step="0.5"></label>
+      <label class="size" data-on="elliptic" title="Half height of the ellipse r = 1"><span data-tex="b="></span> <input type="number" class="stepper" id="b" min="0" data-least="0.2" max="6" step="0.5"></label>
       <label class="size" data-on="toroidal" title="Distance from the axis to the centre of the tube: it never changes"><span data-tex="R="></span> <input type="number" class="stepper" id="R" min="0.5" max="6" step="0.5"></label>
       <span class="seg" data-on="custom" role="group" aria-label="How the coordinates are given"><button data-given="uv" title="Type u and v as functions of x and y" data-tex="u,v="></button><button data-given="xy" title="Type x and y as functions of u and v" data-tex="x,y="></button></span>
       <label class="field" data-on="uv" title="u and v as functions of x and y, separated by a comma"><math-field id="forward"></math-field></label>
@@ -5790,7 +5853,7 @@ for (const key of FIELDS) {
 for (const key of ['a', 'b', 'R']) {
   const input = $('#' + key);
   input.addEventListener('input', () => {
-    const v = input.valueAsNumber, good = v >= Number(input.min) && v <= Number(input.max);
+    const v = input.valueAsNumber, good = v >= Number(input.dataset.least ?? input.min) && v <= Number(input.max);
     input.classList.toggle('bad', !good);
     if (!good) return;
     state[key] = v;

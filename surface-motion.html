@@ -3960,6 +3960,21 @@ data-command='["setEnvironment","pmatrix"]'>
     return items.map(item => compile(item, vars));
   }
 
+  function conditionParts(latex, vars) {
+    const parts = components(latex, vars), bare = part => part?.tree.op === 'var', has = (tree, name) => tree.name === name || tree.kids.some(kid => has(kid, name));
+    for (let k = parts.length - 2; k >= 0; k--) {
+      const first = parts[k + 1].comparisons[0];
+      if (!bare(parts[k]) || first?.left.op !== 'var' || has(first.right, parts[k].tree.name)) continue;
+      let start = k;
+      while (start > 0 && bare(parts[start - 1])) start--;
+      const before = parts[start - 1]?.comparisons.at(-1);
+      if (before?.left.isConst && before.right.op === 'var') continue;
+      const comparison = { left: parts[k].tree, op: first.op, right: first.right };
+      parts[k] = { comparisons: [comparison], tree: { op: first.op, kids: [comparison.left, comparison.right] } };
+    }
+    return parts;
+  }
+
   function range(latex, name, others = []) {
     const { comparisons } = compile(latex, [name, ...others]);
     let low = null, high = null;
@@ -3982,7 +3997,7 @@ data-command='["setEnvironment","pmatrix"]'>
 
   const isEveryReal = latex => /^(\\mathbb\{R\}|\\R|\\Reals|ℝ)$/.test(latex.trim());
 
-  window.SuiteFormula = { compile, components, conditions, rootsBeyond, derivative, range, setup, isEveryReal };
+  window.SuiteFormula = { compile, components, conditionParts, conditions, rootsBeyond, derivative, range, setup, isEveryReal };
 })();
 </script>
 <script>(() => {
@@ -4284,7 +4299,55 @@ data-command='["setEnvironment","pmatrix"]'>
     };
   }
 
-  window.SuitePlot = { create, layer, runs, splits, mark, drawMarks, zeros };
+  function arrows({ g, w, h, X, Y, x, y, scale, scaleY, color }, count, direction) {
+    const gap = w / count, size = gap * 0.34, head = Math.min(6, size * 0.6);
+    const from = X(0) % gap - gap, top = Y(0) % gap - gap;
+    g.strokeStyle = color('--text3');
+    g.globalAlpha = 0.65;
+    g.lineWidth = 1.2;
+    g.lineCap = 'round';
+    g.beginPath();
+    for (let px = from + gap / 2; px < w + gap; px += gap) for (let py = top + gap / 2; py < h + gap; py += gap) {
+      const way = direction(x(px), y(py));
+      if (!way) continue;
+      const over = way[0] * scale, up = way[1] * scaleY, long = Math.hypot(over, up);
+      if (!(long > 0 && long < Infinity)) continue;
+      const c = over / long, d = -up / long, ex = px + c * size, ey = py + d * size, at = Math.atan2(d, c);
+      g.moveTo(px - c * size, py - d * size);
+      g.lineTo(ex, ey);
+      for (const side of [-0.5, 0.5]) { g.moveTo(ex, ey); g.lineTo(ex - head * Math.cos(at + side), ey - head * Math.sin(at + side)); }
+    }
+    g.stroke();
+    g.globalAlpha = 1;
+  }
+
+  function contour({ g, w, h, x, y }, f, ink) {
+    const CELL = 7, cols = Math.ceil(w / CELL) + 1, rows = Math.ceil(h / CELL) + 1, off = 0.313;
+    const value = (px, py) => f(x(px), y(py)), at = (i, j) => [(i - off) * CELL, (j - off) * CELL];
+    const grid = Array.from({ length: cols + 1 }, (_, i) => Array.from({ length: rows + 1 }, (_, j) => value(...at(i, j))));
+    const crossing = (i, j, k, l) => {
+      let p = at(i, j), q = at(k, l), a = grid[i][j], b = grid[k][l];
+      if (isNaN(a) || isNaN(b) || (a >= 0) === (b >= 0)) return null;
+      const limit = Math.min(Math.abs(a), Math.abs(b));
+      for (let n = 0; n < 24; n++) {
+        const m = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], v = value(...m);
+        if (isNaN(v)) return null;
+        if ((v >= 0) === (a >= 0)) { p = m; a = v; } else { q = m; b = v; }
+      }
+      return Math.min(Math.abs(a), Math.abs(b)) <= limit * 0.5 + 1e-9 && Math.max(Math.abs(a), Math.abs(b)) < limit + 1e-3 ? p : null;
+    };
+    g.strokeStyle = ink;
+    g.lineWidth = 2;
+    g.setLineDash([]);
+    g.beginPath();
+    for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) {
+      const cuts = [crossing(i, j, i + 1, j), crossing(i + 1, j, i + 1, j + 1), crossing(i, j + 1, i + 1, j + 1), crossing(i, j, i, j + 1)].filter(Boolean);
+      for (let k = 0; k + 1 < cuts.length; k += 2) { g.moveTo(...cuts[k]); g.lineTo(...cuts[k + 1]); }
+    }
+    g.stroke();
+  }
+
+  window.SuitePlot = { create, layer, runs, splits, mark, drawMarks, zeros, arrows, contour };
 })();
 </script>
 <script>(() => {
@@ -5032,8 +5095,14 @@ data-command='["setEnvironment","pmatrix"]'>
     if (!u.fixed && !v.fixed) throw new Error('one of the two ranges must have numbers as ends');
     const vFirst = !u.fixed, [outer, inner] = vFirst ? [v, u] : [u, v], names = vFirst ? ['v', 'u'] : ['u', 'v'];
     const a = outer.low({}), b = outer.high({});
+    const endsAt = o => { const at = { [names[0]]: o }; return [inner.low(at), inner.high(at)]; };
     const place = (p, q) => {
-      const o = p <= 0 ? a : p >= 1 ? b : a + (b - a) * p, at = { [names[0]]: o }, low = inner.low(at), high = inner.high(at);
+      const o = p <= 0 ? a : p >= 1 ? b : a + (b - a) * p;
+      let [low, high] = endsAt(o);
+      if ((p <= 0 || p >= 1) && !Number.isFinite(high - low)) {
+        const [from, to] = endsAt(o + (p <= 0 ? 1e-13 : -1e-13) * (b - a));
+        if (Math.abs(to - from) < 1e-5 * Math.abs(b - a)) low = high = (from + to) / 2;
+      }
       const i = q <= 0 ? low : q >= 1 ? high : low + (high - low) * q;
       return { u: vFirst ? i : o, v: vFirst ? o : i, wide: (b - a) * (high - low) };
     };
@@ -6076,7 +6145,7 @@ body { display: flex; flex-direction: column; height: 100vh; }
     <label class="only-free" title="How fast v changes at the start"><span>speed <span data-tex="v'_0"></span></span><math-field id="dv0"></math-field></label>
     <label class="only-guide" title="Where it starts"><span data-tex="s_0"></span><math-field id="s0"></math-field></label>
     <label class="only-guide" title="How fast s changes at the start: the speed along the guide"><span>speed <span data-tex="s'_0"></span></span><math-field id="ds0"></math-field></label>
-    <label class="forces"><span>mass <span data-tex="m"></span></span><input id="m" type="number" class="stepper" min="0.1" step="0.5"></label>
+    <label class="forces"><span>mass <span data-tex="m"></span></span><input id="m" type="number" class="stepper" min="0" step="0.5"></label>
     <label class="forces" title="Static friction: holds it when it is at rest"><span>static <span data-tex="f_s"></span></span><input id="still" type="number" class="stepper" min="0" step="0.05"></label>
     <label class="forces" title="Dynamic friction: slows it when it moves"><span>dynamic <span data-tex="f_d"></span></span><input id="slide" type="number" class="stepper" min="0" step="0.05"></label>
     <label class="check only-guide" title="Q has its own guide and its own turning speed. The spring joins P and Q"><input type="checkbox" id="second"><span class="key-Q">second mass Q</span></label>
@@ -6085,7 +6154,7 @@ body { display: flex; flex-direction: column; height: 100vh; }
     <label class="only-second" title="How fast the guide of Q turns. 0: it does not turn"><span data-tex="\omega_Q(t)"></span><math-field id="turn2" class="long"></math-field></label>
     <label class="only-second" title="Where Q starts"><span data-tex="s_0"></span><math-field id="s02"></math-field></label>
     <label class="only-second" title="How fast s changes at the start for Q"><span>speed <span data-tex="s'_0"></span></span><math-field id="ds02"></math-field></label>
-    <label class="only-second"><span>mass <span data-tex="m_Q"></span></span><input id="m2" type="number" class="stepper" min="0.1" step="0.5"></label>
+    <label class="only-second"><span>mass <span data-tex="m_Q"></span></span><input id="m2" type="number" class="stepper" min="0" step="0.5"></label>
     <h2 class="only-guide">Seen from</h2>
     <span class="seg only-guide" id="seen" role="group" aria-label="Seen from"><button data-seen="ground" title="You stand still and see the guides turn">Ground</button><button data-seen="P" title="You turn with the guide: it looks still, and the apparent forces show up">Guide</button><button data-seen="Q" title="You turn with the guide of Q">Guide of Q</button></span>
     <h2 class="forces">Weight and air</h2>

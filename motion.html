@@ -3960,6 +3960,21 @@ data-command='["setEnvironment","pmatrix"]'>
     return items.map(item => compile(item, vars));
   }
 
+  function conditionParts(latex, vars) {
+    const parts = components(latex, vars), bare = part => part?.tree.op === 'var', has = (tree, name) => tree.name === name || tree.kids.some(kid => has(kid, name));
+    for (let k = parts.length - 2; k >= 0; k--) {
+      const first = parts[k + 1].comparisons[0];
+      if (!bare(parts[k]) || first?.left.op !== 'var' || has(first.right, parts[k].tree.name)) continue;
+      let start = k;
+      while (start > 0 && bare(parts[start - 1])) start--;
+      const before = parts[start - 1]?.comparisons.at(-1);
+      if (before?.left.isConst && before.right.op === 'var') continue;
+      const comparison = { left: parts[k].tree, op: first.op, right: first.right };
+      parts[k] = { comparisons: [comparison], tree: { op: first.op, kids: [comparison.left, comparison.right] } };
+    }
+    return parts;
+  }
+
   function range(latex, name, others = []) {
     const { comparisons } = compile(latex, [name, ...others]);
     let low = null, high = null;
@@ -3982,7 +3997,7 @@ data-command='["setEnvironment","pmatrix"]'>
 
   const isEveryReal = latex => /^(\\mathbb\{R\}|\\R|\\Reals|ℝ)$/.test(latex.trim());
 
-  window.SuiteFormula = { compile, components, conditions, rootsBeyond, derivative, range, setup, isEveryReal };
+  window.SuiteFormula = { compile, components, conditionParts, conditions, rootsBeyond, derivative, range, setup, isEveryReal };
 })();
 </script>
 <script>(() => {
@@ -4284,7 +4299,55 @@ data-command='["setEnvironment","pmatrix"]'>
     };
   }
 
-  window.SuitePlot = { create, layer, runs, splits, mark, drawMarks, zeros };
+  function arrows({ g, w, h, X, Y, x, y, scale, scaleY, color }, count, direction) {
+    const gap = w / count, size = gap * 0.34, head = Math.min(6, size * 0.6);
+    const from = X(0) % gap - gap, top = Y(0) % gap - gap;
+    g.strokeStyle = color('--text3');
+    g.globalAlpha = 0.65;
+    g.lineWidth = 1.2;
+    g.lineCap = 'round';
+    g.beginPath();
+    for (let px = from + gap / 2; px < w + gap; px += gap) for (let py = top + gap / 2; py < h + gap; py += gap) {
+      const way = direction(x(px), y(py));
+      if (!way) continue;
+      const over = way[0] * scale, up = way[1] * scaleY, long = Math.hypot(over, up);
+      if (!(long > 0 && long < Infinity)) continue;
+      const c = over / long, d = -up / long, ex = px + c * size, ey = py + d * size, at = Math.atan2(d, c);
+      g.moveTo(px - c * size, py - d * size);
+      g.lineTo(ex, ey);
+      for (const side of [-0.5, 0.5]) { g.moveTo(ex, ey); g.lineTo(ex - head * Math.cos(at + side), ey - head * Math.sin(at + side)); }
+    }
+    g.stroke();
+    g.globalAlpha = 1;
+  }
+
+  function contour({ g, w, h, x, y }, f, ink) {
+    const CELL = 7, cols = Math.ceil(w / CELL) + 1, rows = Math.ceil(h / CELL) + 1, off = 0.313;
+    const value = (px, py) => f(x(px), y(py)), at = (i, j) => [(i - off) * CELL, (j - off) * CELL];
+    const grid = Array.from({ length: cols + 1 }, (_, i) => Array.from({ length: rows + 1 }, (_, j) => value(...at(i, j))));
+    const crossing = (i, j, k, l) => {
+      let p = at(i, j), q = at(k, l), a = grid[i][j], b = grid[k][l];
+      if (isNaN(a) || isNaN(b) || (a >= 0) === (b >= 0)) return null;
+      const limit = Math.min(Math.abs(a), Math.abs(b));
+      for (let n = 0; n < 24; n++) {
+        const m = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], v = value(...m);
+        if (isNaN(v)) return null;
+        if ((v >= 0) === (a >= 0)) { p = m; a = v; } else { q = m; b = v; }
+      }
+      return Math.min(Math.abs(a), Math.abs(b)) <= limit * 0.5 + 1e-9 && Math.max(Math.abs(a), Math.abs(b)) < limit + 1e-3 ? p : null;
+    };
+    g.strokeStyle = ink;
+    g.lineWidth = 2;
+    g.setLineDash([]);
+    g.beginPath();
+    for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) {
+      const cuts = [crossing(i, j, i + 1, j), crossing(i + 1, j, i + 1, j + 1), crossing(i, j + 1, i + 1, j + 1), crossing(i, j, i, j + 1)].filter(Boolean);
+      for (let k = 0; k + 1 < cuts.length; k += 2) { g.moveTo(...cuts[k]); g.lineTo(...cuts[k + 1]); }
+    }
+    g.stroke();
+  }
+
+  window.SuitePlot = { create, layer, runs, splits, mark, drawMarks, zeros, arrows, contour };
 })();
 </script>
 <script>(() => {
@@ -5495,18 +5558,18 @@ body { display: flex; flex-direction: column; height: 100vh; }
     <label id="fixedRow" class="check" title="It moves without turning, like an inclined plane on a table"><input type="checkbox" id="fixed">never turns</label>
     <label id="atPointRow"><span id="atPointName"></span><select id="atPoint"></select></label>
     <label id="shapeRow"><span>shape</span><select id="shape"><option value="rectangle">rectangle</option><option value="triangle">right triangle</option><option value="peak">isosceles triangle</option></select></label>
-    <label id="widthRow" title="Length of the side from corner 1 to corner 2"><span>base</span><input id="width" type="number" class="stepper" min="0.1" step="0.5"></label>
-    <label id="heightRow"><span>height</span><input id="height" type="number" class="stepper" min="0.1" step="0.5"></label>
+    <label id="widthRow" title="Length of the side from corner 1 to corner 2"><span>base</span><input id="width" type="number" class="stepper" min="0" step="0.5"></label>
+    <label id="heightRow"><span>height</span><input id="height" type="number" class="stepper" min="0" step="0.5"></label>
     <label id="gripPointRow"><span id="gripPointName"></span><select id="gripPoint"></select></label>
     <label id="atRow"><span id="atName"></span><input id="at" type="number" class="stepper" min="0" step="0.5"></label>
     <label id="radiusRow"><span>radius <span data-tex="r"></span></span><input id="radius" type="number" class="stepper" min="0.1" step="0.1"></label>
-    <label id="lengthRow"><span>length</span><input id="length" type="number" class="stepper" min="0.1" step="0.5"></label>
+    <label id="lengthRow"><span>length</span><input id="length" type="number" class="stepper" min="0" step="0.5"></label>
     <label id="gripRow"><span id="gripName"></span><input id="grip" type="number" class="stepper" min="0" step="0.5"></label>
     <label id="angleRow"><span>angle <span data-tex="\alpha_0"></span></span><math-field id="angle"></math-field></label>
     <label id="spinRow" title="Starting angular speed"><span>speed <span data-tex="\alpha'_0"></span></span><math-field id="spin"></math-field></label>
     <label id="startRow" title="Where it starts"><span id="startName"></span><math-field id="u0"></math-field></label>
     <label id="speedRow" title="Starting speed: positive toward growing values of the parameter"><span id="speedName"></span><math-field id="v0"></math-field></label>
-    <label id="mRow"><span>mass <span data-tex="m"></span></span><input id="m" type="number" class="stepper" min="0.1" step="0.5"></label>
+    <label id="mRow"><span>mass <span data-tex="m"></span></span><input id="m" type="number" class="stepper" min="0" step="0.5"></label>
     <label id="piecesRow"><span>mass</span><math-field id="pieces"></math-field></label>
     <label id="stillRow" title="Static friction: holds it when it is at rest"><span>static <span data-tex="f_s"></span></span><input id="still" type="number" class="stepper" min="0" step="0.05"></label>
     <label id="slideRow" title="Dynamic friction: slows it when it moves"><span>dynamic <span data-tex="f_d"></span></span><input id="slide" type="number" class="stepper" min="0" step="0.05"></label>

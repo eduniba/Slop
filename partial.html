@@ -6609,13 +6609,31 @@ function drawSpace(view) {
     const [a, b] = [P([x0, y0, v]), P(foot)], pieces = Math.max(1, Math.min(200, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 9))), at = share => [x0, y0, base + (v - base) * share];
     pen.line(Array.from({ length: pieces }, (_, k) => [at(k / pieces), at((k + 0.4) / pieces)]), color('--text2'), 1.4);
   }
-  if (state.gradient && slope && smooth && Math.hypot(...slope) > 1e-9) pen.arrows([[foot, [...plus(point, unit(slope), 0.17 * size), base]]], INKS.gradient, 2.8, { halo: edge });
+  const climb = state.gradient && slope && smooth && Math.hypot(...slope) > 1e-9 ? [...plus(point, unit(slope), 0.17 * size), base] : null;
+  if (climb) pen.arrows([[foot, climb]], INKS.gradient, 2.8, { halo: edge, ghost: 0.55 });
   if (arrow) pen.arrows([[arrow.from, arrow.to]], INKS.v, 4.5, { halo: edge, ghost: 0.55 });
   scene.render(view, { matrix: view.matrix(origin, unitOf), meshes: [{ surface: meshNow(stretch, origin), opacity: state.opacity }], ramp: rampNow(), sky: dark ? [20, 24, 32] : [255, 255, 255], pale: dark ? 0 : 0.1, dim: 0.4, light: unit(LIGHT), lines: list, sheets });
   after(() => {
     dot2(g, P(foot), ink, 5);
+    if (climb) nameArrow(g, '∇', 'f', P(foot), P(climb), arrow && P(arrow.to), dark ? '#ff6fb8' : INKS.gradient);
     if (secant && secant.w >= range.low && secant.w <= range.high) dot2(g, P(solid([secant.h, secant.w])), INKS.secant, 4);
     if (here) dot2(g, P([x0, y0, v]), '#ffffff', 5);
+  });
+}
+
+function nameArrow(g, sign, letter, from, tip, other, ink) {
+  const way = to => unit([to[0] - from[0], to[1] - from[1]]), d = way(tip), e = other && way(other), close = e && d[0] * e[0] + d[1] * e[1] > 0.8, side = e && d[0] * e[1] - d[1] * e[0] > 0 ? 1 : -1;
+  const [x, y] = close ? [tip[0] + side * d[1] * 15, tip[1] - side * d[0] * 15] : [tip[0] + d[0] * 15, tip[1] + d[1] * 13], parts = [[sign, '15px KaTeX_Main, serif'], [letter, 'italic 16px KaTeX_Math, serif']];
+  const widths = parts.map(([text, font]) => { g.font = font; return g.measureText(text).width; });
+  g.textAlign = 'left';
+  g.textBaseline = 'middle';
+  g.lineJoin = 'round';
+  for (const paint of ['strokeText', 'fillText']) parts.forEach(([text, font], k) => {
+    g.font = font;
+    g.lineWidth = 4;
+    g.strokeStyle = halo();
+    g.fillStyle = ink;
+    g[paint](text, x - (widths[0] + widths[1]) / 2 + (k ? widths[0] : 0), y);
   });
 }
 
