@@ -4448,12 +4448,12 @@ data-command='["setEnvironment","pmatrix"]'>
   });
   const FINE = gauss(20), SHORT = gauss(5);
 
-  function read(latex, names = ['x', 'y']) {
+  function read(latex, names = ['x', 'y'], equations = false) {
     const parts = SuiteFormula.conditionParts(latex, names), walls = [];
     const known = new Set();
     const wall = (value, slopes) => {
       const at = {}, put = p => { at[names[0]] = p[0]; at[names[1]] = p[1]; return at; };
-      return { value: p => value(put(p)), slope: p => { put(p); return slopes.map(d => d(at)); } };
+      return { equal: false, value: p => value(put(p)), slope: p => { put(p); return slopes.map(d => d(at)); } };
     };
     const hidden = [];
     const domains = tree => {
@@ -4468,9 +4468,10 @@ data-command='["setEnvironment","pmatrix"]'>
       const comparisons = SuiteFormula.conditions(part);
       if (!comparisons.length) throw new Error(`write inequalities, for example ${names[0]}²+${names[1]}² ≤ 4`);
       for (const { left, op, right } of comparisons) {
-        if (op === '!=' || op === '==') throw new Error(`"${op === '==' ? '=' : '≠'}" does not work here: use ≤ or ≥`);
+        if (op === '!=' || (op === '==' && !equations)) throw new Error(`"${op === '==' ? '=' : '≠'}" does not work here: use ≤ or ≥`);
         const [a, b] = op[0] === '>' ? [right, left] : [left, right], slopes = names.map(name => [SuiteFormula.derivative(a, name), SuiteFormula.derivative(b, name)]);
         walls.push(wall(at => Number(a.f(at)) - Number(b.f(at)), slopes.map(([d, e]) => at => d(at) - e(at))));
+        walls.at(-1).equal = op === '==';
         domains(a);
         domains(b);
       }
@@ -5696,6 +5697,7 @@ data-command='["setEnvironment","pmatrix"]'>
 <script>(() => {
   const root = document.documentElement;
   const embedded = window.parent !== window;
+  const titled = !embedded || window.name === 'oneclaute-window';
   const HISTORY_LIMIT = 100;
   const FILE_KEY = /^\uFEFF?\s*\{\s*"suite"\s*:\s*1\s*,\s*"app"\s*:\s*"([\w-]+)"(?:\s*,\s*"title"\s*:\s*("(?:[^"\\]|\\.)*"))?/;
   const ICONS = {
@@ -5781,7 +5783,7 @@ data-command='["setEnvironment","pmatrix"]'>
       return;
     }
     lastLook = look;
-    if (ready) {
+    if (ready && !app.history) {
       undoStack.push(last);
       if (undoStack.length > HISTORY_LIMIT) undoStack.shift();
       redoStack = [];
@@ -5806,8 +5808,14 @@ data-command='["setEnvironment","pmatrix"]'>
     persist();
     refreshButtons();
   }
-  const undo = () => step(() => undoStack, () => redoStack);
-  const redo = () => step(() => redoStack, () => undoStack);
+  function ownStep(name) {
+    check();
+    app.history[name]();
+    check();
+    refreshButtons();
+  }
+  const undo = () => app.history ? ownStep('undo') : step(() => undoStack, () => redoStack);
+  const redo = () => app.history ? ownStep('redo') : step(() => redoStack, () => undoStack);
 
   function applyLook() {
     root.dataset.view = view;
@@ -5837,11 +5845,12 @@ data-command='["setEnvironment","pmatrix"]'>
 
   function refreshButtons() {
     if (!buttons.undo) return;
-    buttons.undo.disabled = !undoStack.length;
-    buttons.redo.disabled = !redoStack.length;
+    buttons.undo.disabled = app.history ? !app.history.canUndo() : !undoStack.length;
+    buttons.redo.disabled = app.history ? !app.history.canRedo() : !redoStack.length;
   }
 
   function restore(saved) {
+    if (app.upgrade) saved = app.upgrade(saved);
     const wrapped = saved && saved.suite;
     if (wrapped) {
       if (saved.app !== app.id) throw new Error(`this was saved by "${saved.app}"`);
@@ -5875,7 +5884,9 @@ data-command='["setEnvironment","pmatrix"]'>
     if (!owner) { toast(`Not opened: this is not a ${app.title} file.`); return; }
     if (owner[1] !== app.id) { toast(`Not opened: this file belongs to ${owner[2] ? `"${JSON.parse(owner[2])}"` : `the app "${owner[1]}"`}, not to ${app.title}.`); return; }
     try {
-      app.setState(JSON.parse(await file.text()).data);
+      const data = JSON.parse(await file.text()).data;
+      app.history?.mark();
+      app.setState(data);
     } catch {
       app.setState(JSON.parse(before));
       toast('Not opened: the file is damaged.');
@@ -5898,12 +5909,13 @@ data-command='["setEnvironment","pmatrix"]'>
       bar.className = 'suite-bar';
       document.body.prepend(bar);
     }
-    if (!bar.querySelector('h1')) {
-      const h = document.createElement('h1');
-      h.className = 'full-only';
-      h.textContent = app.title;
-      bar.prepend(h);
-    }
+    let heading = bar.querySelector('h1');
+    if (titled && !heading) {
+      heading = document.createElement('h1');
+      heading.className = 'full-only';
+      heading.textContent = app.title;
+      bar.prepend(heading);
+    } else if (!titled) heading?.remove();
     const tools = document.createElement('div');
     tools.className = 'suite-tools';
     const add = (name, title, run) => {
@@ -6022,7 +6034,7 @@ data-command='["setEnvironment","pmatrix"]'>
   });
 
   applyLook();
-  window.Suite = { start, changed, undo, redo, setView, setTheme, toast, embedded, get view() { return view; }, get theme() { return theme; } };
+  window.Suite = { start, changed, undo, redo, setView, setTheme, toast, refreshButtons, embedded, get view() { return view; }, get theme() { return theme; } };
 })();
 </script>
 <style>

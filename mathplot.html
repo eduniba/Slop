@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html data-site lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -29,51 +29,176 @@
     }catch(err){ console.warn('[mathplot] Compute Engine failed to load from '+url, err); }
   }
 </script>
-<style>@import url('https://fonts.googleapis.com/css2?family=Figtree:ital,wght@0,300;0,400;0,500;1,400&display=swap');
+<style>:root {
+  color-scheme: light;
+  --bg: #eef1f5;
+  --surface: #ffffff;
+  --surface2: #f6f8fb;
+  --surface3: #e4e9f0;
+  --border: #d5dbe3;
+  --border2: #aeb9c6;
+  --text: #2b3440;
+  --text2: #4a5462;
+  --text3: #7a8492;
+  --accent: #0b62e4;
+  --accent2: #fd7e14;
+  --danger: #c62f3f;
+  --green: #198754;
+  --plus: #d9480f;
+  --minus: #1c62d6;
+  --on-accent: #ffffff;
+  --radius: 6px;
+  --font-family: system-ui, -apple-system, sans-serif;
+  --accent-soft: color-mix(in srgb, var(--accent) 14%, var(--surface));
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #12161c;
+  --surface: #1b212a;
+  --surface2: #232b36;
+  --surface3: #2e3845;
+  --border: #36414f;
+  --border2: #4f5e71;
+  --text: #e6ebf1;
+  --text2: #a8b3c1;
+  --text3: #7b8796;
+  --accent: #6ea8fe;
+  --accent2: #ffa05c;
+  --danger: #ff8591;
+  --green: #6fd39a;
+  --plus: #ff9a57;
+  --minus: #78adff;
+  --on-accent: #101822;
+}
 
-*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; padding: 20px; background: var(--bg); color: var(--text); font: 15px/1.4 var(--font-family); }
+[data-view="compact"] body { padding: 8px; }
+[data-view="compact"] .full-only, [data-view="full"] .compact-only { display: none !important; }
+
+table { font: inherit; color: inherit; }
+button, select, input, textarea { font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 3px 10px; }
+button, select { cursor: pointer; }
+button:hover:not(:disabled), select:hover { border-color: var(--accent); }
+button:disabled { opacity: .35; cursor: default; }
+:is(button, select, input, textarea, [data-fold]):focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+button.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 86%, var(--text)); }
+input.stepper::-webkit-inner-spin-button { opacity: 1; height: 1.6em; margin-left: 4px; cursor: pointer; }
+input.bad { border-color: var(--danger); color: var(--danger); }
+
+math-field { color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); --caret-color: var(--accent); --selection-background-color: var(--accent-soft); --selection-color: var(--text); --contains-highlight-background-color: transparent; }
+math-field:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; }
+math-field::part(menu-toggle), math-field::part(virtual-keyboard-toggle) { display: none; }
+
+.panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px; }
+.muted { color: var(--text2); }
+.error { color: var(--danger); font-size: 12.5px; }
+
+.suite-bar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 14px; }
+.suite-bar h1 { font-size: 19px; font-weight: 700; color: var(--accent); margin: 0 8px 0 0; }
+.suite-tools { display: flex; gap: 4px; margin-left: auto; }
+.suite-tools button, .suite-view { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; padding: 0; }
+.suite-tools svg, .suite-view svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+[data-view="compact"] .suite-bar { gap: 6px; margin-bottom: 6px; font-size: 13px; }
+[data-view="compact"] .suite-bar :is(button, select, input) { padding: 1px 7px; }
+[data-view="compact"] .suite-tools { gap: 2px; }
+[data-view="compact"] :is(.suite-tools button, .suite-view) { width: 25px; height: 25px; padding: 0; }
+[data-view="compact"] :is(.suite-tools, .suite-view) svg { width: 14px; height: 14px; }
+.suite-view { flex: none; }
+
+.suite-note { align-self: center; margin-right: 6px; color: var(--text2); font-size: 12px; white-space: nowrap; }
+.suite-tools svg { color: var(--accent); }
+.suite-toast { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 9999; max-width: 90vw; padding: 7px 14px; background: var(--surface3); color: var(--text); border: 1px solid var(--border2); border-radius: var(--radius); font-size: 13px; }
+
+.suite-plot { position: relative; flex: 1; min-width: 0; min-height: 220px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+.suite-plot canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: move; touch-action: none; }
+.suite-plot > button { position: absolute; right: 8px; bottom: 8px; padding: 2px 9px; font-size: 12.5px; }
+.suite-plot > .error { position: absolute; left: 8px; top: 6px; padding: 1px 7px; background: var(--surface); border-radius: var(--radius); pointer-events: none; }
+.suite-plot > .error:empty { display: none; }
+[data-view="compact"] .suite-plot { min-height: 120px; }
+.suite-plot [data-fold] { padding-right: 24px; cursor: pointer; user-select: none; }
+.suite-plot [data-fold]:hover { color: var(--accent); }
+[data-fold]::after { content: ""; position: absolute; right: 9px; top: 10px; width: 6px; height: 6px; border: solid var(--text3); border-width: 1.5px 1.5px 0 0; transform: rotate(-45deg); }
+[data-view="compact"] [data-fold]::after { top: 8px; right: 8px; }
+[data-fold].folded > * { display: none; }
+[data-fold].folded::before { content: attr(data-fold); font-size: 12.5px; line-height: 20px; }
+[data-fold].folded::after { transform: translateY(-2px) rotate(135deg); }
+.suite-plot [data-fold=""].folded { min-width: 24px; min-height: 26px; padding: 0; }
+
+.suite-fields { flex: none; gap: 8px 18px; }
+.suite-fields label { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.suite-fields math-field { min-width: 0; font-size: 19px; padding: 2px 6px; }
+.suite-fields .field { flex: 0 1 300px; }
+.suite-fields .field math-field { flex: 1; }
+.suite-fields .stepper { width: 84px; height: 42px; font-size: 18px; padding: 2px 6px 2px 10px; }
+[data-view="compact"] .suite-fields { gap: 4px 14px; }
+[data-view="compact"] .suite-fields math-field { font-size: 16px; padding: 0 4px; }
+[data-view="compact"] .suite-fields .field { flex: 1 1 200px; max-width: 300px; }
+[data-view="compact"] .suite-fields .stepper { width: 66px; height: 36px; font-size: 15px; padding: 0 4px 0 8px; }
+
+.seg { display: inline-flex; }
+.seg button { padding: 4px 11px; border-radius: 0; margin-left: -1px; color: var(--text2); }
+.seg button:first-child { border-radius: var(--radius) 0 0 var(--radius); }
+.seg button:last-child { border-radius: 0 var(--radius) var(--radius) 0; }
+.auto { position: relative; display: flex; }
+.auto > span { position: absolute; left: 7px; top: 50%; transform: translateY(-50%); color: var(--text3); font-size: 12.5px; pointer-events: none; }
+.auto.filled > span, .auto:focus-within > span { display: none; }
+.suite-fields .auto { flex: 1; min-width: 0; }
+.corner { position: absolute; right: 8px; bottom: 8px; display: flex; align-items: center; gap: 6px; }
+.corner button { position: static; padding: 1px 9px; font-size: 12.5px; }
+.corner button:not(.primary) { background: var(--surface); }
+.seg button.on, .corner .seg button.on:not(.primary) { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+
+.suite-legend { position: absolute; left: 8px; bottom: 8px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); font-size: 13.5px; }
+.suite-legend > button { display: flex; align-items: center; gap: 6px; border: 0; padding: 3px 9px; font-size: 12.5px; background: none; }
+.suite-legend > button::after { content: ""; width: 6px; height: 6px; border: solid var(--text3); border-width: 1.5px 1.5px 0 0; transform: translateY(2px) rotate(-45deg); }
+.suite-legend.open > button::after { transform: translateY(-2px) rotate(135deg); }
+.suite-legend-body { display: none; padding: 7px 10px 3px; gap: 4px; }
+.suite-legend.open .suite-legend-body { display: grid; }
+.suite-legend label { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
+.suite-legend .row { display: flex; align-items: center; gap: 8px; }
+.suite-legend input[type="checkbox"] { accent-color: var(--accent); margin: 0; }
+.suite-legend input[type="range"] { width: 70px; padding: 0; accent-color: var(--accent); }
+.suite-legend output { min-width: 2.2em; font-variant-numeric: tabular-nums; }
+[data-view="compact"] .suite-legend { left: 6px; bottom: 6px; font-size: 13px; }
+
+@media print { .suite-tools, .suite-view, .suite-toast { display: none !important; } }
+</style>
+<style>*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
 
 :root{
-  --bg:#ffffff;
-  --panel:#f0f0f5;
-  --topbar-bg:var(--panel);
-  --row:#17172200;
-  --row-h:#e8e8f5;
-  --border:#d0d0e0;
-  --border2:#b0b0cc;
-  --text:#1a1a2e;
-  --muted:#8888aa;
-  --accent:#6b9fff;
-  --ok:#4ecb80;
-  --danger:#e05555;
-  --mono:'Figtree',monospace;
-  /*   --mono:'Figtree',monospace;
- */
+  --muted:var(--text2);
+  --ok:var(--green);
+  --mono:var(--font-family);
 }
 
-html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--mono);font-size:18px;overflow:hidden}
+html{font-size:18px}
+html,body{height:100%;overflow:hidden}
+body,[data-view="compact"] body{padding:0;font-size:18px}
+
+:where(.main-row,#slider-overlay,.prop-pop,.canvas-settings-panel,.ml-template-popup,#helpModal) button,
+:where(.main-row,#slider-overlay,.prop-pop,.canvas-settings-panel,.ml-template-popup,#helpModal) input{
+  padding:0;border-radius:0;font:revert;color:revert;background:revert;border:revert;
+}
 
 /* ── Layout ── */
-.app{display:flex;flex-direction:column;height:100vh;overflow:hidden;position:relative;}
+.app{display:flex;flex-direction:column;height:100vh;overflow:hidden;position:relative;padding:14px 16px;}
+[data-view="compact"] .app{padding:6px 8px;}
+.suite-bar{flex-shrink:0;min-height:30px;font-size:15px;}
+[data-view="compact"] .suite-bar{min-height:25px;font-size:13px;}
+.suite-bar .bar-icon{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;padding:0;}
+[data-view="compact"] .suite-bar .bar-icon{width:25px;height:25px;padding:0;}
 
-.topbar{
-  height: 30px;flex-shrink:0;background:var(--topbar-bg);
-  border-bottom:1px solid var(--border);
-  display:flex;align-items:center;gap:14px;padding:0 14px;
-}
-.topbar-title{font-family:var(--mono);font-weight:700;font-size:0.7rem;letter-spacing:0.12em;text-transform:uppercase;color:var(--accent);}
-.topbar-actions{margin-left:auto;display:flex;align-items:center;gap:4px;}
 .tbtn{
   height:24px;min-width:24px;padding:0 7px;display:inline-flex;align-items:center;justify-content:center;gap:5px;
   background:transparent;border:none;border-radius:7px;color:var(--muted);
   font-family:var(--mono);font-size:0.68rem;font-weight:600;cursor:pointer;
 }
-.tbtn:hover:not(:disabled){background:var(--row-h);color:var(--text);}
+.tbtn:hover:not(:disabled){background:var(--surface3);color:var(--text);}
 .tbtn:disabled{opacity:0.35;cursor:default;}
 .tbtn svg{display:block;}
-.tbtn-sep{width:1px;height:15px;background:var(--border2);margin:0 3px;flex-shrink:0;}
-
-.main-row{flex:1;display:flex;overflow:hidden;background:var(--panel);padding:5px;gap:5px;min-height:0;}
+.main-row{flex:1;display:flex;overflow:hidden;gap:8px;min-height:0;}
 
 .collapse-btn{
   width:22px;height:22px;padding:0;flex-shrink:0;
@@ -84,13 +209,13 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--m
   color:var(--muted);
   user-select:none;
 }
-.collapse-btn:hover{background:var(--row-h);color:var(--text);}
+.collapse-btn:hover{background:var(--surface3);color:var(--text);}
 .collapse-btn svg{transition:transform 0.18s ease;}
 .collapse-btn.is-collapsed svg{transform:rotate(180deg);}
 /* collapsed: thin strip, only the expand button stays visible/active */
 .app.collapsed .sidebar{
   width:38px !important;min-width:38px;
-  background:var(--panel);
+  background:transparent;
   border-color:transparent;
   box-shadow:none;
 }
@@ -105,24 +230,13 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--m
 .app.collapsed .collapse-btn{pointer-events:auto;margin-left:0;}
 
 /* canvas settings button + panel */
-.canvas-settings-btn{
-  position:absolute;top:10px;right:10px;z-index:200;
-  background:rgba(240,240,245,0.9);border:1px solid var(--border2);
-  border-radius:5px;padding:5px 9px;
-  font-family:var(--mono);font-size:0.7rem;color:var(--muted);
-  cursor:pointer;transition:color 0.15s,background 0.15s;
-  backdrop-filter:blur(4px);
-  pointer-events:auto;
-}
-.canvas-settings-btn:hover{color:var(--text);background:rgba(240,240,245,1);}
-
 .canvas-settings-panel{
   position:fixed;
   top:50%;
   left:50%;
   transform:translate(-50%,-50%);
   z-index:500;
-  background:rgba(240,240,245,0.97);border:1px solid var(--border2);
+  background:var(--surface);border:1px solid var(--border2);
   border-radius:7px;padding:12px 14px;
   font-family:var(--mono);font-size:0.72rem;color:var(--text);
   box-shadow:0 4px 20px rgba(0,0,0,0.12);
@@ -137,7 +251,7 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--m
   color:var(--text);font-family:var(--mono);font-size:0.65rem;
   padding:2px 8px;cursor:pointer;transition:background 0.1s;
 }
-.cs-toggle.on{background:var(--accent);color:#fff;}
+.cs-toggle.on{background:var(--accent);color:var(--on-accent);}
 .cs-toggle:hover{opacity:0.85;}
 .cs-sep{height:1px;background:var(--border);margin:2px 0;}
 
@@ -145,11 +259,11 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--m
 .constants-modal{width:150px;gap:7px;cursor:grab;}
 .constants-modal.dragging{cursor:grabbing;}
 .constants-modal-head{display:flex;align-items:center;gap:7px;}
-#constantsList{max-height:min(50vh,260px);overflow-y:auto;overflow-x:hidden;display:flex;flex-direction:column;border:1px solid #000;border-radius:9px;}
-.constant-row{display:flex;align-items:center;gap:6px;background:#fff;padding:6px 8px;border-bottom:1px solid #000;}
+#constantsList{max-height:min(50vh,260px);overflow-y:auto;overflow-x:hidden;display:flex;flex-direction:column;border:1px solid var(--border2);border-radius:9px;}
+.constant-row{display:flex;align-items:center;gap:6px;background:var(--surface);padding:6px 8px;border-bottom:1px solid var(--border);}
 .constant-row:last-of-type{border-bottom:none;}
 .constant-row .pp-textinput{padding:5px 7px;}
-.constant-row .constant-single-input{flex:1;min-width:0;background:#fff;cursor:text;border:none;}
+.constant-row .constant-single-input{flex:1;min-width:0;background:transparent;cursor:text;border:none;}
 .constant-row .constant-single-input::placeholder{color:var(--muted);opacity:0.65;}
 .constant-row .constant-single-input:focus{border-color:transparent;box-shadow:none;}
 .constants-modal-actions{display:flex;gap:6px;}
@@ -169,7 +283,7 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--m
 
 /* ── Sidebar ── */
 .sidebar{
-  background:var(--bg);
+  background:var(--surface);
   border:1px solid var(--border);
   border-radius:8px;
   box-shadow:0 1px 2px rgba(20,20,45,.05), 0 14px 32px -18px rgba(20,20,45,.18);
@@ -212,10 +326,10 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--m
   border-bottom:1px solid var(--border);
   transition:background 0.1s;
 }
-.obj-row:hover{background:var(--row-h)}
+.obj-row:hover{background:var(--surface3)}
 .obj-row.has-error{border-left:2px solid var(--danger)}
 .obj-row.disabled{opacity:0.38}
-.obj-row.focused{background:var(--row-h);border-left:2px solid var(--accent);padding-left:6px}
+.obj-row.focused{background:var(--surface3);border-left:2px solid var(--accent);padding-left:6px}
 
 /* color dot */
 .dot{
@@ -234,7 +348,7 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--m
   font-family:var(--mono);caret-color:var(--accent);
   padding:2px 0;text-align:center;
 }
-.label-input:focus{color:#fff;background:#1a1a2c;border-radius:3px;}
+.label-input:focus{color:var(--text);background:var(--surface3);border-radius:3px;}
 .label-input::placeholder{color:var(--muted)}
 
 /* expression input */
@@ -253,6 +367,7 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--m
   font-family:var(--mono);font-size:0.74rem;color:var(--text);
   padding:2px 4px;border-radius:3px;min-width:0;
 }
+.expr-rich:focus-within{outline:none}
 .expr-rich::part(virtual-keyboard-toggle),
 .expr-rich::part(menu-toggle){display:none !important}
 
@@ -275,9 +390,9 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--m
 /* error tooltip */
 .err-tip{
   position:absolute;left:10px;top:100%;z-index:50;
-  background:#2a0808;border:1px solid var(--danger);
+  background:var(--surface);border:1px solid var(--danger);
   border-radius:4px;padding:4px 8px;font-size:0.63rem;
-  color:#f08080;white-space:nowrap;pointer-events:none;
+  color:var(--danger);white-space:nowrap;pointer-events:none;
   display:none;
 }
 .obj-row.has-error:hover .err-tip{display:block}
@@ -297,7 +412,7 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--m
 /* ── Autocomplete ── */
 .ac-wrap{
   position:absolute;left:30px;right:0;top:calc(100% + 1px);
-  background:#eeeef8;border:1px solid var(--border2);
+  background:var(--surface);border:1px solid var(--border2);
   border-radius:5px;z-index:200;
   box-shadow:0 6px 20px rgba(0,0,0,0.6);
   max-height:260px;overflow-y:auto;display:none;
@@ -311,14 +426,14 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--m
   transition:background 0.08s;
 }
 .ac-item:last-child{border-bottom:none}
-.ac-item.sel,.ac-item:hover{background:#222238}
+.ac-item.sel,.ac-item:hover{background:var(--surface3)}
 .ac-cmd{color:var(--accent);font-weight:500}
 .ac-sig{color:var(--muted);font-size:0.63rem}
 
 /* ── Property popover ── */
 .prop-pop{
   position:fixed;z-index:500;
-  background:var(--bg);border:1px solid var(--border2);
+  background:var(--surface);border:1px solid var(--border2);
   border-radius:12px;
   box-shadow:0 18px 40px -16px rgba(26,26,46,0.28), 0 2px 10px rgba(26,26,46,0.10);
   display:none;flex-direction:column;
@@ -328,11 +443,11 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--m
 .prop-pop.open{display:flex}
 
 .pp-head{display:flex;align-items:center;gap:7px;padding:9px 10px 8px;border-bottom:1px solid var(--border);flex-shrink:0;}
-.pp-head-dot{width:18px;height:18px;border-radius:50%;flex-shrink:0;box-shadow:0 0 0 3px var(--panel);}
+.pp-head-dot{width:18px;height:18px;border-radius:50%;flex-shrink:0;box-shadow:0 0 0 3px var(--surface2);}
 .pp-head-label{font-family:var(--mono);font-weight:700;font-size:0.82rem;color:var(--text);}
-.pp-head-kind{font-size:0.58rem;color:var(--muted);background:var(--panel);padding:3px 8px;border-radius:999px;text-transform:uppercase;letter-spacing:0.04em;white-space:nowrap;}
+.pp-head-kind{font-size:0.58rem;color:var(--muted);background:var(--surface2);padding:3px 8px;border-radius:999px;text-transform:uppercase;letter-spacing:0.04em;white-space:nowrap;}
 .pp-head-close{margin-left:auto;width:22px;height:22px;border-radius:50%;border:none;background:transparent;color:var(--muted);display:flex;align-items:center;justify-content:center;font-size:0.85rem;cursor:pointer;line-height:1;flex-shrink:0;padding:0;}
-.pp-head-close:hover{background:var(--panel);color:var(--text);}
+.pp-head-close:hover{background:var(--surface2);color:var(--text);}
 
 .pp-body{padding:10px 10px 11px;display:flex;flex-direction:column;gap:8px;max-height:min(70vh,520px);overflow-y:auto;}
 
@@ -349,23 +464,23 @@ html,body{height:100%;background:var(--bg);color:var(--text);font-family:var(--m
 .pp-track{position:relative;height:16px;display:flex;align-items:center;cursor:pointer;touch-action:none;}
 .pp-track::before{content:"";position:absolute;left:0;right:0;top:50%;height:5px;border-radius:3px;background:var(--border2);transform:translateY(-50%);}
 .pp-fill{position:absolute;left:0;top:50%;height:5px;border-radius:3px;background:var(--accent);transform:translateY(-50%);pointer-events:none;}
-.pp-thumb{position:absolute;top:50%;width:14px;height:14px;border-radius:50%;background:var(--bg);border:2px solid var(--accent);transform:translate(-50%,-50%);box-shadow:0 1px 3px rgba(0,0,0,.25);pointer-events:none;}
+.pp-thumb{position:absolute;top:50%;width:14px;height:14px;border-radius:50%;background:var(--surface);border:2px solid var(--accent);transform:translate(-50%,-50%);box-shadow:0 1px 3px rgba(0,0,0,.25);pointer-events:none;}
 .pp-track:focus-visible{outline:none;}
 .pp-track:focus-visible .pp-thumb{box-shadow:0 0 0 4px rgba(107,159,255,0.35);}
 .pp-readout{font-family:var(--mono);font-size:0.62rem;color:var(--muted);min-width:34px;text-align:right;flex-shrink:0;}
-.pp-textinput{width:100%;background:var(--panel);border:1px solid var(--border2);border-radius:7px;padding:6px 8px;font-family:var(--mono);font-size:0.68rem;color:var(--text);}
+.pp-textinput{width:100%;background:var(--surface2);border:1px solid var(--border2);border-radius:7px;padding:6px 8px;font-family:var(--mono);font-size:0.68rem;color:var(--text);}
 .pp-textinput:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(107,159,255,0.18);}
 
 .swatch-row{display:flex;gap:2px;flex-wrap:wrap;max-width:150px;row-gap:2px}
 .cswatch{
   width:12px;height:12px;border-radius:50%;cursor:pointer;
-  border:1px solid var(--bg);flex-shrink:0;
+  border:1px solid var(--surface);flex-shrink:0;
 }
 .cswatch:hover{transform:scale(1.15)}
 .cswatch.active{box-shadow:0 0 0 2px var(--accent);}
 .cswatch-more{
   width:12px;height:12px;border-radius:50%;cursor:pointer;flex-shrink:0;
-  border:1px solid var(--bg);position:relative;overflow:hidden;display:block;
+  border:1px solid var(--surface);position:relative;overflow:hidden;display:block;
   background:conic-gradient(red,yellow,lime,cyan,blue,magenta,red);
 }
 .cswatch-more:hover{transform:scale(1.15)}
@@ -384,19 +499,19 @@ input[type=range]{width:80px;accent-color:var(--accent)}
 /* face buttons */
 .face-row{display:flex;gap:4px;flex-wrap:wrap}
 .pfaceBtn{
-  background:var(--panel);border:1px solid var(--border2);border-radius:7px;
+  background:var(--surface2);border:1px solid var(--border2);border-radius:7px;
   color:var(--text);font-size:0.85rem;width:28px;height:28px;
   cursor:pointer;transition:background 0.1s;
   display:flex;align-items:center;justify-content:center;
 }
-.pfaceBtn.active{background:var(--accent);border-color:var(--accent);color:#06060f}
+.pfaceBtn.active{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
 .per-face-row{gap:3px;flex-wrap:nowrap;}
 .per-face-row .pfaceBtn{width:21px;height:21px;font-size:0.68rem;border-radius:5px;}
 .pfaceBtn:hover{background:var(--border2)}
 /* dash buttons */
 .dash-row{display:flex;gap:3px;flex-wrap:nowrap}
 .pdashBtn{
-  background:var(--panel);border:1px solid var(--border2);border-radius:5px;
+  background:var(--surface2);border:1px solid var(--border2);border-radius:5px;
   padding:2px 3px;cursor:pointer;transition:background 0.1s;
   display:flex;align-items:center;justify-content:center;height:22px;flex:1;
   overflow:hidden;
@@ -407,11 +522,11 @@ input[type=range]{width:80px;accent-color:var(--accent)}
 /* seg buttons */
 .seg-row{display:flex;gap:4px;flex-wrap:wrap}
 .psegBtn{
-  background:var(--panel);border:1px solid var(--border2);border-radius:6px;
+  background:var(--surface2);border:1px solid var(--border2);border-radius:6px;
   color:var(--muted);font-family:var(--mono);font-size:0.6rem;
   padding:4px 8px;cursor:pointer;transition:background 0.1s,color 0.1s;white-space:nowrap;
 }
-.psegBtn.active{background:var(--accent);border-color:var(--accent);color:#06060f}
+.psegBtn.active{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
 .psegBtn:hover{background:var(--border2);color:var(--text)}
 .rs-method-row{gap:2px;flex-wrap:nowrap;}
 .rs-method-row .rs-method-btn{padding:3px 4px;font-size:0.54rem;}
@@ -419,7 +534,7 @@ input[type=range]{width:80px;accent-color:var(--accent)}
 .fill-swatch-row{display:flex;gap:2px;flex-wrap:wrap}
 .cfswatch{
   width:12px;height:12px;border-radius:50%;cursor:pointer;
-  border:1px solid var(--bg);
+  border:1px solid var(--surface);
   box-shadow:inset 0 0 0 1px rgba(0,0,0,0.08);
 }
 .cfswatch:hover{transform:scale(1.15)}
@@ -429,14 +544,14 @@ input[type=range]{width:80px;accent-color:var(--accent)}
   border-color:var(--muted);
 }
 /* tabs — uv / clip two-family objects */
-.pp-tabbar{display:flex;gap:2px;background:var(--panel);border-radius:8px;padding:2px;}
+.pp-tabbar{display:flex;gap:2px;background:var(--surface2);border-radius:8px;padding:2px;}
 .pp-tab{flex:1;border:none;background:transparent;padding:6px 8px;border-radius:6px;font-size:0.64rem;font-weight:600;color:var(--muted);cursor:pointer;font-family:var(--mono);}
-.pp-tab.active{background:var(--accent);color:#06060f;}
+.pp-tab.active{background:var(--accent);color:var(--on-accent);}
 .pp-tabpanels{display:flex;flex-direction:column;}
 .pp-tabpanel{display:flex;flex-direction:column;gap:12px;}
 
 .btn{
-  padding:7px 14px;background:var(--accent);color:#06060f;
+  padding:7px 14px;background:var(--accent);color:var(--on-accent);
   border:none;border-radius:5px;font-family:var(--mono);
   font-size:0.72rem;font-weight:500;cursor:pointer;
   letter-spacing:0.06em;transition:opacity 0.15s,transform 0.1s;
@@ -448,13 +563,13 @@ input[type=range]{width:80px;accent-color:var(--accent)}
 
 /* ── Canvas ── */
 .board-wrap{
-  position:relative;background:#ffffff;flex:1;overflow:hidden;min-width:0;
+  position:relative;background:var(--surface);flex:1;overflow:hidden;min-width:0;
   border:1px solid var(--border);border-radius:8px;
   box-shadow:0 1px 2px rgba(20,20,45,.05), 0 14px 32px -18px rgba(20,20,45,.18);
 }
 #slider-overlay{position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:400}
-.html-slider{position:absolute;pointer-events:auto;background:var(--slider-bg, var(--panel));border:1px solid var(--border);border-radius:12px;padding:4px 8px;display:flex;align-items:center;gap:6px;font-family:'Figtree',monospace;font-size:11px;color:var(--text);min-width:160px;box-shadow:0 2px 6px rgba(0,0,0,0.2);user-select:none}
-.html-slider .sl-handle{cursor:grab;color:#000;font-size:14px;line-height:1;padding:0 2px;flex-shrink:0}
+.html-slider{position:absolute;pointer-events:auto;background:var(--slider-bg, var(--surface2));border:1px solid var(--border);border-radius:12px;padding:4px 8px;display:flex;align-items:center;gap:6px;font-family:var(--mono);font-size:11px;color:var(--text);min-width:160px;box-shadow:0 2px 6px rgba(0,0,0,0.2);user-select:none}
+.html-slider .sl-handle{cursor:grab;color:var(--text2);font-size:14px;line-height:1;padding:0 2px;flex-shrink:0}
 .html-slider .sl-handle:active{cursor:grabbing}
 .html-slider .sl-label{flex-shrink:0;font-weight:600}
 .html-slider input[type=range]{width:90px;cursor:pointer;-webkit-appearance:none;appearance:none;background:transparent}
@@ -482,20 +597,20 @@ input[type=range]{width:80px;accent-color:var(--accent)}
 .ml-sidebar-bar{
   flex-shrink:0;border-top:1px solid var(--border);
   padding:9px 10px 11px;display:flex;flex-direction:column;gap:6px;
-  font-family:'Figtree',monospace;
+  font-family:var(--mono);
 }
 .ml-smart-input{
   width:100%;font-size:0.76rem;
   border:1px solid var(--border2);border-radius:6px;
-  padding:4px 7px;background:var(--panel);color:var(--text);
+  padding:4px 7px;background:var(--surface2);color:var(--text);
 }
 .ml-smart-input.bad{border-color:var(--danger);}
 .ml-smart-input::part(virtual-keyboard-toggle),
 .ml-smart-input::part(menu-toggle){display:none !important}
 .ml-cmd-wrap{position:relative;flex-shrink:0}
 .ml-cmd-input{
-  width:100%;font-family:'Figtree',monospace;font-size:0.72rem;color:var(--text);
-  background:var(--panel);border:1px solid var(--border2);border-radius:6px;padding:5px 7px;
+  width:100%;font-family:var(--mono);font-size:0.72rem;color:var(--text);
+  background:var(--surface2);border:1px solid var(--border2);border-radius:6px;padding:5px 7px;
 }
 .ml-cmd-input.picked{border-color:var(--accent);}
 #mlAcWrap{left:0;right:0;width:auto;top:auto;bottom:calc(100% + 3px)}
@@ -503,67 +618,44 @@ input[type=range]{width:80px;accent-color:var(--accent)}
 /* ── MathLive command template (floating popup) ── */
 .ml-template-popup{
   position:fixed;z-index:500;
-  background:var(--bg);border:1px solid var(--border2);
+  background:var(--surface);border:1px solid var(--border2);
   border-radius:10px;
   box-shadow:0 18px 40px -16px rgba(26,26,46,0.28), 0 2px 10px rgba(26,26,46,0.10);
   padding:10px 12px;display:none;max-width:340px;
 }
 .ml-template-popup.open{display:block}
-.ml-template{display:flex;align-items:center;flex-wrap:wrap;gap:2px;font-family:'Figtree',monospace;font-size:0.8rem;color:var(--text);}
+.ml-template{display:flex;align-items:center;flex-wrap:wrap;gap:2px;font-family:var(--mono);font-size:0.8rem;color:var(--text);}
 .ml-chrome{color:var(--muted);font-weight:600}
 .ml-slot{margin:0 2px}
 .ml-slot-math{
   min-width:58px;border:1px solid var(--border2);border-radius:5px;padding:3px 5px;
-  background:var(--panel);font-size:0.85rem;
+  background:var(--surface2);font-size:0.85rem;
 }
 .ml-slot-math::part(virtual-keyboard-toggle),
 .ml-slot-math::part(menu-toggle){display:none !important}
 .ml-slot-ref{
   width:76px;border:1px solid var(--border2);border-radius:5px;padding:4px 6px;
-  font-family:'Figtree',monospace;font-size:0.75rem;background:var(--panel);color:var(--text);
+  font-family:var(--mono);font-size:0.75rem;background:var(--surface2);color:var(--text);
 }
 .ml-slot-ac-host{position:relative;display:inline-block;}
 .ml-slot-ac{left:0;right:auto;top:calc(100% + 2px);width:max-content;min-width:100%;max-width:140px;}
 
 .outlined-axis-label {
-  fill: #333355;
-  stroke: white;
+  fill: var(--text);
+  stroke: var(--surface);
   stroke-width: 2px;
   paint-order: stroke fill;
 }
-
-
-.work-message{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:10000;max-width:90vw;padding:7px 14px;border:1px solid var(--border2);border-radius:7px;background:var(--panel);color:var(--text);font-size:13px;}
 </style>
 </head>
 <body>
 <div class="app" id="app">
-  <div class="topbar">
-    <span class="topbar-title">MathPlot</span>
-    <div class="topbar-actions">
-      <button class="tbtn" id="undoBtn" onclick="undo()" disabled title="Undo">
-        <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 5L3 9l4 4"/><path d="M3 9h9a5 5 0 0 1 0 10h-2"/></svg>
-      </button>
-      <button class="tbtn" id="redoBtn" onclick="redo()" disabled title="Redo">
-        <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M13 5l4 4-4 4"/><path d="M17 9H8a5 5 0 0 0 0 10h2"/></svg>
-      </button>
-      <button class="tbtn" id="screenshotBtn" onclick="screenshotBoard()" title="Copy board screenshot to clipboard">
-        <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h3l1.3-2h5.4L14 7h3v9H3z"/><circle cx="10" cy="11.5" r="2.3"/></svg>
-      </button>
-      <button class="tbtn" id="openFileBtn" onclick="openWorkFile()" title="Open file">
-        <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 13V3h4.5l1.5 2h7v8z"/></svg>
-      </button>
-      <button class="tbtn" id="saveFileBtn" onclick="saveWorkFile()" title="Save to file">
-        <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3a1 1 0 0 1 1-1h8.5L14 4.5V13a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1z"/><path d="M5 2v3.5h5.5V2M4.5 14V9h7v5"/></svg>
-      </button>
-      <button class="tbtn" onclick="clearAll()" title="Clear">Clear</button>
-      <div class="tbtn-sep"></div>
-      <button class="tbtn" onclick="toggleCanvasSettings(event)" title="settings">
-        <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><line x1="3" y1="6" x2="17" y2="6"/><circle cx="12" cy="6" r="2" fill="currentColor" stroke="none"/><line x1="3" y1="10" x2="17" y2="10"/><circle cx="7" cy="10" r="2" fill="currentColor" stroke="none"/><line x1="3" y1="14" x2="17" y2="14"/><circle cx="14" cy="14" r="2" fill="currentColor" stroke="none"/></svg>
-      </button>
-      <button class="tbtn" onclick="toggleHelp()" title="Help">?</button>
-    </div>
-  </div>
+  <header class="suite-bar">
+    <button onclick="clearAll()" title="Clear">Clear</button>
+    <button onclick="toggleCanvasSettings(event)" class="bar-icon" title="Settings" aria-label="Settings"><svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><line x1="3" y1="6" x2="17" y2="6"/><circle cx="12" cy="6" r="2" fill="currentColor" stroke="none"/><line x1="3" y1="10" x2="17" y2="10"/><circle cx="7" cy="10" r="2" fill="currentColor" stroke="none"/><line x1="3" y1="14" x2="17" y2="14"/><circle cx="14" cy="14" r="2" fill="currentColor" stroke="none"/></svg></button>
+    <button class="bar-icon" id="screenshotBtn" aria-label="Copy a picture of the graph" onclick="screenshotBoard()" title="Copy a picture of the graph"><svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h3l1.3-2h5.4L14 7h3v9H3z"/><circle cx="10" cy="11.5" r="2.3"/></svg></button>
+    <button class="bar-icon" onclick="toggleHelp()" title="Help" aria-label="Help">?</button>
+  </header>
 
   <div class="main-row">
   <div class="sidebar">
@@ -593,20 +685,20 @@ input[type=range]{width:80px;accent-color:var(--accent)}
   </div>
 
   <div id="helpModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:9999;overflow:auto">
-    <div style="background:#1e1e2e;color:#cdd6f4;max-width:680px;margin:40px auto;border-radius:8px;padding:24px;font-family:monospace;font-size:13px;position:relative">
-      <button onclick="toggleHelp()" style="position:absolute;top:12px;right:16px;background:none;border:none;color:#cdd6f4;font-size:20px;cursor:pointer">✕</button>
-      <h2 style="margin:0 0 16px;font-size:16px;color:#89b4fa">Commands</h2>
+    <div style="background:var(--surface);color:var(--text);max-width:680px;margin:40px auto;border-radius:8px;padding:24px;font-family:monospace;font-size:13px;position:relative">
+      <button onclick="toggleHelp()" style="position:absolute;top:12px;right:16px;background:none;border:none;color:var(--text2);font-size:20px;cursor:pointer">✕</button>
+      <h2 style="margin:0 0 16px;font-size:16px;color:var(--accent)">Commands</h2>
       <div id="helpCmds"></div>
-      <h2 style="margin:20px 0 12px;font-size:16px;color:#89b4fa">Object properties</h2>
+      <h2 style="margin:20px 0 12px;font-size:16px;color:var(--accent)">Object properties</h2>
       <div style="line-height:1.8">
-        <div><span style="color:#f9e2af">P.x, P.y</span> — coordinates of point or glider \(P\)</div>
-        <div><span style="color:#f9e2af">L.m, L.q</span> — slope and \(y\)-intercept of line \(L\)</div>
-        <div><span style="color:#f9e2af">L.ang</span> — angle of line \(L\) in radians</div>
-        <div><span style="color:#f9e2af">c.cx, c.cy, c.r</span> — center and radius of circle \(\mathcal{C}\)</div>
-        <div><span style="color:#f9e2af">v.norm, v.ang</span> — magnitude and angle of vector \(\vec{v}\)</div>
-        <div><span style="color:#f9e2af">I.val</span> — signed area of integral \(I\)</div>
-        <div><span style="color:#f9e2af">f.D(x), f.DD(x)</span> — first and second derivative of \(f\) at \(x\)</div>
-        <div><span style="color:#f9e2af">val(expr)</span> — writes the numeric value of expr in the label</div>
+        <div><span style="color:var(--accent)">P.x, P.y</span> — coordinates of point or glider \(P\)</div>
+        <div><span style="color:var(--accent)">L.m, L.q</span> — slope and \(y\)-intercept of line \(L\)</div>
+        <div><span style="color:var(--accent)">L.ang</span> — angle of line \(L\) in radians</div>
+        <div><span style="color:var(--accent)">c.cx, c.cy, c.r</span> — center and radius of circle \(\mathcal{C}\)</div>
+        <div><span style="color:var(--accent)">v.norm, v.ang</span> — magnitude and angle of vector \(\vec{v}\)</div>
+        <div><span style="color:var(--accent)">I.val</span> — signed area of integral \(I\)</div>
+        <div><span style="color:var(--accent)">f.D(x), f.DD(x)</span> — first and second derivative of \(f\) at \(x\)</div>
+        <div><span style="color:var(--accent)">val(expr)</span> — writes the numeric value of expr in the label</div>
       </div>
     </div>
   </div>
@@ -622,8 +714,6 @@ input[type=range]{width:80px;accent-color:var(--accent)}
       <div class="cs-row"><span class="cs-label">tick labels</span>
         <button class="cs-toggle on" id="cs-labels" onclick="toggleCSOption('labels')">on</button></div>
       <div class="cs-sep"></div>
-      <div class="cs-row"><span class="cs-label">theme</span>
-        <button class="cs-toggle on" id="cs-theme" onclick="toggleCSOption('theme')">light</button></div>
       <div class="cs-row"><span class="cs-label">keep aspect</span>
         <button class="cs-toggle on" id="cs-aspect" onclick="toggleCSOption('aspect')">on</button></div>
       <div class="cs-sep"></div>
@@ -2197,7 +2287,7 @@ const MAX_UNDO  = 30;
 const SNAPSHOT_SKIP = new Set(['expr','confirmed','confirmedExpr','error','richLatex','registeredLabel']);
 
 function snapshotRows(){
-  return JSON.parse(JSON.stringify(rows.map(r=>{
+  const snap = JSON.parse(JSON.stringify(rows.map(r=>{
     const out = {};
     for(const k of Object.keys(r).sort()){
       if(SNAPSHOT_SKIP.has(k) || k.startsWith('_')) continue;
@@ -2208,6 +2298,8 @@ function snapshotRows(){
     out.confirmed = !!r.confirmedExpr;
     return out;
   })));
+  snap.gliders = gliderPositions();
+  return snap;
 }
 
 function snapshotEqual(a, b){
@@ -2240,6 +2332,8 @@ function pushCheckpoint(snap){
 }
 
 function restoreSnapshot(snapshot){
+  const now = gliderPositions();
+  for(const [label, pos] of Object.entries(snapshot.gliders || {})) _preservedGliderPos[label] = now[label] || pos;
   rows = snapshot.map(s=>{
     const r = Object.assign(makeRow(s.expr, s.label), s);
     r.confirmedExpr = s.confirmed ? s.expr : '';
@@ -2259,8 +2353,8 @@ function toggleHelp(){
     const div = document.getElementById('helpCmds');
     div.innerHTML = AC_DEFS.map(d=>`
       <div style="margin-bottom:6px">
-        <span style="color:#f9e2af">${d.sig}</span>
-        ${d.desc?`<span style="color:#a6adc8"> — ${d.desc}</span>`:''}
+        <span style="color:var(--accent)">${d.sig}</span>
+        ${d.desc?`<span style="color:var(--text2)"> — ${d.desc}</span>`:''}
       </div>`).join('');
       renderMathInElement(div);
   }
@@ -2272,10 +2366,8 @@ document.getElementById('helpModal').addEventListener('click', e=>{
 });
 
 function updateUndoButtons(){
-  const u=document.getElementById('undoBtn');
-  const r=document.getElementById('redoBtn');
-  if(u) u.disabled = undoStack.length===0;
-  if(r) r.disabled = redoStack.length===0;
+  window.Suite?.refreshButtons();
+  window.Suite?.changed();
 }
 
 function undo(){
@@ -4558,17 +4650,6 @@ function closePopoverIfOutside(e){
     toggleSeqModal();
 }
 document.addEventListener('pointerdown', closePopoverIfOutside);
-
-document.addEventListener('keydown', e=>{
-  if(!(e.ctrlKey || e.metaKey)) return;
-  const k = e.key.toLowerCase();
-  if(k!=='z' && k!=='y') return;
-  const t = e.target;
-  if(t.closest && t.closest('input, textarea, math-field, [contenteditable="true"]')) return;
-  e.preventDefault();
-  if(k==='y' || (k==='z' && e.shiftKey)) redo();
-  else undo();
-});
 
 document.addEventListener('keydown', e=>{
   if(e.code!=='IntlBackslash') return;
@@ -8315,7 +8396,7 @@ function runAll(skipDomSync=false){
 <script>// ════════════════════════════════════════════════════════════════
 //  CANVAS SETTINGS
 // ════════════════════════════════════════════════════════════════
-const csState = { axes:true, labels:true, theme:'light', aspect:true };
+const csState = { axes:true, labels:true, aspect:true };
 let csAxes=[];
 
 function toggleCanvasSettings(e){
@@ -8680,17 +8761,10 @@ function cycleGrid(){
 
 function toggleCSOption(key){
   const btn = document.getElementById('cs-'+key);
-  if(key==='theme'){
-    csState.theme = csState.theme==='light'?'dark':'light';
-    applyTheme();
-    btn.textContent = csState.theme;
-    btn.classList.toggle('on', csState.theme==='light');
-  } else {
-    csState[key] = !csState[key];
-    btn.textContent = csState[key]?'on':'off';
-    btn.classList.toggle('on', csState[key]);
-    applyCSOption(key);
-  }
+  csState[key] = !csState[key];
+  btn.textContent = csState[key]?'on':'off';
+  btn.classList.toggle('on', csState[key]);
+  applyCSOption(key);
 }
 
 function applyCSOption(key){
@@ -8718,30 +8792,11 @@ function applyCSOption(key){
   // }
 }
 
-const DARK_THEME = {
-  bg:'#0c0c11', panel:'#13131c', border:'#232335', border2:'#2e2e48',
-  text:'#c4c4de', muted:'#4e4e68', rowh:'#1c1c2a',
-  axisColor:'#8888aa', gridColor:'#222236', tickLabel:'#8888cc',
-  jxgBg:'#0c0c11'
-};
-const LIGHT_THEME = {
-  bg:'#ffffff', panel:'#f0f0f5', border:'#d0d0e0', border2:'#b0b0cc',
-  text:'#1a1a2e', muted:'#8888aa', rowh:'#e8e8f5',
-  axisColor:'#333355', gridColor:'#ddddee', tickLabel:'#333355',
-  jxgBg:'#ffffff'
-};
+const DARK_THEME = { axisColor:'#8888aa', gridColor:'#2e3845' };
+const LIGHT_THEME = { axisColor:'#333355', gridColor:'#ddddee' };
 
 function applyTheme(){
-  const t = csState.theme==='dark' ? DARK_THEME : LIGHT_THEME;
-  const r = document.documentElement.style;
-  r.setProperty('--bg',      t.bg);
-  r.setProperty('--panel',   t.panel);
-  r.setProperty('--border',  t.border);
-  r.setProperty('--border2', t.border2);
-  r.setProperty('--text',    t.text);
-  r.setProperty('--muted',   t.muted);
-  r.setProperty('--row-h',   t.rowh);
-  document.querySelector('.board-wrap').style.background = t.jxgBg;
+  const t = Suite.theme==='dark' ? DARK_THEME : LIGHT_THEME;
   // update axes and grid colors
   csAxisColor = t.axisColor;
   csGridColor = t.gridColor;
@@ -8867,180 +8922,6 @@ renderRows();
 runAll();
 </script>
 <script>// ════════════════════════════════════════════════════════════════
-//  EMBED PERSISTENCE — round-trips through OneClaute's embed-block
-//  postMessage protocol (embed-init / embed-save) so reopening a page
-//  restores the same board instead of starting blank.
-// ════════════════════════════════════════════════════════════════
-function cloneRowsForSave(){
-  return JSON.parse(JSON.stringify(rows, (k,v)=>{
-    if(k==='_integralDragHandlers') return undefined;
-    if(typeof v==='function') return undefined;
-    return v;
-  })).map(r=>({ ...r, confirmedExpr:r.confirmedExpr ?? '' }));
-}
-
-function gliderPositions(){
-  const found = {};
-  rows.forEach(r=>{
-    if(getKind(r.expr)!=='glider') return;
-    const pt = registry[r.label]?.jsxObjs?.[0];
-    const pos = pt ? {x:pt.X(), y:pt.Y()} : _preservedGliderPos[r.label];
-    if(pos && isFinite(pos.x) && isFinite(pos.y)) found[r.label] = {x:+pos.x.toPrecision(10), y:+pos.y.toPrecision(10)};
-  });
-  return found;
-}
-
-function restoreGliderPositions(saved){
-  for(const label of Object.keys(_preservedGliderPos)) delete _preservedGliderPos[label];
-  for(const [label, pos] of Object.entries(saved || {}))
-    if(isFinite(pos?.x) && isFinite(pos?.y)) _preservedGliderPos[label] = {x:+pos.x, y:+pos.y};
-}
-
-function serializeEmbedState(){
-  const gliders = gliderPositions();
-  return {
-    v: 1,
-    rows: cloneRowsForSave(),
-    constants: constants.map(c=>({name:c.name, expr:c.expr, raw:c.raw})),
-    ...(Object.keys(gliders).length ? {gliders} : {}),
-    bbox: board.getBoundingBox().map(v=>+v.toPrecision(10)),
-    view: { grid:csState.gridMode, axes:csState.axes, labels:csState.labels, theme:csState.theme, aspect:csState.aspect, input:csState.inputMode },
-  };
-}
-
-function restoreView(view){
-  if(!view) return;
-  if(GRID_STATES.includes(view.grid) && view.grid !== csState.gridMode) cycleGrid();
-  for(const key of ['axes','labels','aspect'])
-    if(typeof view[key]==='boolean' && view[key] !== csState[key]) toggleCSOption(key);
-  if(!csState.axes) applyCSOption('axes');
-  if(['light','dark'].includes(view.theme) && view.theme !== csState.theme) toggleCSOption('theme');
-  if(INPUT_MODES.includes(view.input)) while(csState.inputMode !== view.input) cycleInputMode();
-}
-
-function restoreEmbedState(state){
-  if(!state) return;
-  restoreView(state.view);
-  if(Array.isArray(state.constants)){
-    constants = state.constants.map(c=>({
-      id: ++constantIdSeq, name:c.name, expr:c.expr, raw:c.raw||`${c.name}=${c.expr}`,
-      error:'', registeredName:null
-    }));
-  }
-  if(Array.isArray(state.rows)){
-    rowIdSeq = Math.max(rowIdSeq, ...state.rows.map(r=>+r.id||0), rowIdSeq);
-    restoreGliderPositions(state.gliders);
-    restoreSnapshot(state.rows); // runAll(true) inside also (re-)registers constants
-  }
-  if(Array.isArray(state.bbox) && state.bbox.length===4){
-    try{ board.setBoundingBox(state.bbox, false); }catch(e){}
-  }
-  updateUndoButtons();
-}
-
-let _lastEmbedStateJSON = null;
-function pollEmbedState(){
-  let state, json;
-  try{
-    state = serializeEmbedState();
-    json = JSON.stringify(state);
-  }catch(e){ return; }
-  if(json === _lastEmbedStateJSON) return;
-  _lastEmbedStateJSON = json;
-  try{ parent.postMessage({type:'embed-save', state}, '*'); }catch(e){}
-  storeOwnWork(json);
-}
-setInterval(pollEmbedState, 1500);
-window.addEventListener('beforeunload', pollEmbedState);
-document.addEventListener('visibilitychange', ()=>{ if(document.hidden) pollEmbedState(); });
-
-window.addEventListener('message', e=>{
-  if(e.source===window.parent && e.data && e.data.type==='embed-save-request'){
-    try{
-      const state = serializeEmbedState();
-      _lastEmbedStateJSON = JSON.stringify(state);
-      parent.postMessage({type:'embed-save', state, asked:true}, '*');
-    }catch(err){ console.warn('[mathplot] save failed', err); }
-    return;
-  }
-  if(e.data && e.data.type==='embed-init'){
-    try{ restoreEmbedState(e.data.state); }catch(err){ console.warn('[mathplot] restore failed', err); }
-  }
-});
-if(window.__embedState) restoreEmbedState(window.__embedState);
-</script>
-<script>const WORK_APP = 'mathplot', WORK_KEY = 'mathplot:work';
-const standsAlone = window.parent === window;
-const openedFromLink = standsAlone && /^#s=/.test(location.hash);
-let ownWorkReady = false;
-
-function storeOwnWork(json){
-  if(!standsAlone || openedFromLink || !ownWorkReady) return;
-  try{ localStorage.setItem(WORK_KEY, json); }catch(e){}
-}
-
-function openOwnWork(){
-  try{
-    const saved = JSON.parse(localStorage.getItem(WORK_KEY));
-    if(saved) restoreEmbedState(saved);
-  }catch(e){ console.warn('[mathplot] own work not restored', e); }
-}
-
-window.addEventListener('load', ()=>{
-  if(!standsAlone || openedFromLink) return;
-  openOwnWork();
-  ownWorkReady = true;
-});
-
-function workMessage(text){
-  document.querySelector('.work-message')?.remove();
-  const el = document.createElement('div');
-  el.className = 'work-message';
-  el.setAttribute('role', 'status');
-  el.textContent = text;
-  document.body.appendChild(el);
-  setTimeout(()=>el.remove(), 5000);
-}
-
-function saveWorkFile(){
-  const work = { suite:1, app:WORK_APP, title:'MathPlot', data:serializeEmbedState() };
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([JSON.stringify(work, null, 2)], {type:'application/json'}));
-  a.download = 'mathplot.json';
-  a.click();
-  setTimeout(()=>URL.revokeObjectURL(a.href), 10000);
-}
-
-async function readWorkFile(file){
-  let work = null;
-  try{ work = JSON.parse(await file.text()); }catch(e){}
-  if(work?.app !== WORK_APP || !Array.isArray(work.data?.rows)){
-    workMessage(work?.suite && work.app !== WORK_APP ? `Not opened: this file belongs to ${work.title || work.app}.` : 'Not opened: this is not a MathPlot file.');
-    return;
-  }
-  const before = serializeEmbedState();
-  pushCheckpoint();
-  try{ restoreEmbedState(work.data); }
-  catch(e){
-    console.error(e);
-    restoreEmbedState(before);
-    workMessage('Not opened: the file is damaged.');
-  }
-}
-
-function openWorkFile(){
-  const input = document.createElement('input');
-  input.type = 'file';
-  input.accept = '.json,application/json';
-  input.onchange = ()=>{ if(input.files[0]) readWorkFile(input.files[0]); };
-  input.click();
-}
-
-document.addEventListener('keydown', e=>{
-  if(standsAlone && (e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase()==='s'){ e.preventDefault(); saveWorkFile(); }
-});
-</script>
-<script>// ════════════════════════════════════════════════════════════════
 //  BOARD SCREENSHOT — html2canvas rasterizes the board-wrap (SVG +
 //  overlay/vfield canvases, no sidebar/toolbar) and the result is
 //  copied to the clipboard as a PNG.
@@ -9049,7 +8930,7 @@ function renderBoardToCanvas(){
   const wrap = document.querySelector('.board-wrap');
   if(!wrap) return Promise.reject(new Error('board not found'));
   if(typeof html2canvas === 'undefined') return Promise.reject(new Error('html2canvas not loaded'));
-  return html2canvas(wrap, {backgroundColor:'#ffffff', scale: window.devicePixelRatio||1});
+  return html2canvas(wrap, {backgroundColor: getComputedStyle(wrap).backgroundColor, scale: window.devicePixelRatio||1});
 }
 
 function flashScreenshotBtn(ok){
@@ -9098,33 +8979,439 @@ async function screenshotBoard(){
 }
 </script>
 <script>(() => {
-  if (window.parent !== window) return;
-  const code = () => /^#s=([\w-]+)/.exec(location.hash)?.[1] ?? null;
-  const note = text => {
-    const el = document.createElement('div');
-    el.textContent = text;
-    el.style.cssText = 'position:fixed;right:8px;bottom:6px;z-index:99999;padding:2px 8px;border-radius:6px;background:#ffffffe0;color:#444;font:12px system-ui,sans-serif;pointer-events:none';
-    document.body.append(el);
-    return el;
+  const root = document.documentElement;
+  const embedded = window.parent !== window;
+  const titled = !embedded || window.name === 'oneclaute-window';
+  const HISTORY_LIMIT = 100;
+  const FILE_KEY = /^\uFEFF?\s*\{\s*"suite"\s*:\s*1\s*,\s*"app"\s*:\s*"([\w-]+)"(?:\s*,\s*"title"\s*:\s*("(?:[^"\\]|\\.)*"))?/;
+  const ICONS = {
+    undo: '<path d="M6 3 2.5 6.5 6 10"/><path d="M2.5 6.5H9a4 4 0 0 1 0 8H6"/>',
+    redo: '<path d="M10 3l3.5 3.5L10 10"/><path d="M13.5 6.5H7a4 4 0 0 0 0 8h3"/>',
+    open: '<path d="M1.5 13V3h4.5l1.5 2h7v8z"/>',
+    save: '<path d="M2 3a1 1 0 0 1 1-1h8.5L14 4.5V13a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1z"/><path d="M5 2v3.5h5.5V2M4.5 14V9h7v5"/>',
+    theme: '<circle cx="8" cy="8" r="6"/><path d="M8 2a6 6 0 0 1 0 12z" fill="currentColor"/>',
+    compact: '<path d="M6.5 2v4.5H2M9.5 14V9.5H14M6.5 6.5 2 2M9.5 9.5 14 14"/>',
+    full: '<path d="M2 6V2h4M14 10v4h-4M2 2l4.5 4.5M14 14 9.5 9.5"/>',
   };
-  window.addEventListener('hashchange', () => { if (code()) location.reload(); });
-  window.addEventListener('load', async () => {
-    note('AI-made app');
-    if (!code()) return;
+
+  let app = null, view = embedded ? 'compact' : 'full', theme = 'light';
+  let last = '', lastLook = '', undoStack = [], redoStack = [], ready = false, linked = false, timer = 0, buttons = {}, viewBtn, folded = new Set();
+
+  const store = {
+    get(key) { if (embedded) return null; try { return localStorage.getItem(key); } catch { return null; } },
+    set(key, value) { if (embedded) return; try { localStorage.setItem(key, value); } catch {} },
+  };
+
+  const icon = name => `<svg viewBox="0 0 16 16" aria-hidden="true">${ICONS[name]}</svg>`;
+  const labels = () => [...document.querySelectorAll('[data-fold]')];
+  function getState() {
+    const state = app.getState();
+    return folded.size ? { ...state, look: { ...state.look, folded: [...folded] } } : state;
+  }
+  function setState(state) {
+    const saved = state?.look?.folded;
+    folded = new Set(Array.isArray(saved) ? labels().map(el => el.id).filter(id => saved.includes(id)) : []);
+    showFolded();
+    app.setState(state);
+  }
+  function showFolded() {
+    for (const el of labels()) {
+      el.classList.toggle('folded', folded.has(el.id));
+      el.setAttribute('aria-expanded', !folded.has(el.id));
+      el.title = folded.has(el.id) ? 'Show' : 'Hide';
+    }
+  }
+  function setupLabels() {
+    for (const el of labels()) {
+      el.tabIndex = 0;
+      el.setAttribute('role', 'button');
+      const flip = () => {
+        if (!folded.delete(el.id)) folded.add(el.id);
+        showFolded();
+        app.onThemeChange?.(theme);
+        changed();
+      };
+      el.addEventListener('click', flip);
+      el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flip(); } });
+    }
+  }
+
+  const snapshot = () => JSON.stringify({ ...getState(), look: undefined });
+  const lookNow = () => JSON.stringify(getState().look ?? null);
+  const envelope = () => ({ suite: 1, app: app.id, title: app.title, view, theme, data: getState() });
+
+  function toast(text) {
+    document.querySelector('.suite-toast')?.remove();
+    const el = document.createElement('div');
+    el.className = 'suite-toast';
+    el.setAttribute('role', 'status');
+    el.textContent = text;
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), Math.max(4000, text.length * 65));
+  }
+
+  function persist() {
+    if (!ready) return;
+    const state = envelope();
+    if (embedded) window.parent.postMessage({ type: 'embed-save', state }, '*');
+    else if (!linked) store.set('suite:' + app.id, JSON.stringify(state));
+  }
+
+  function check() {
+    clearTimeout(timer);
+    timer = 0;
+    if (!app) return;
+    const now = snapshot(), look = lookNow();
+    if (now === last) {
+      if (look !== lastLook) { lastLook = look; persist(); }
+      return;
+    }
+    lastLook = look;
+    if (ready && !app.history) {
+      undoStack.push(last);
+      if (undoStack.length > HISTORY_LIMIT) undoStack.shift();
+      redoStack = [];
+    }
+    last = now;
+    persist();
+    refreshButtons();
+  }
+
+  function changed() {
+    clearTimeout(timer);
+    timer = setTimeout(check, 300);
+  }
+
+  function step(from, to) {
+    check();
+    if (!from().length) return;
+    to().push(last);
+    setState({ ...JSON.parse(from().pop()), look: JSON.parse(lastLook) });
+    last = snapshot();
+    lastLook = lookNow();
+    persist();
+    refreshButtons();
+  }
+  function ownStep(name) {
+    check();
+    app.history[name]();
+    check();
+    refreshButtons();
+  }
+  const undo = () => app.history ? ownStep('undo') : step(() => undoStack, () => redoStack);
+  const redo = () => app.history ? ownStep('redo') : step(() => redoStack, () => undoStack);
+
+  function applyLook() {
+    root.dataset.view = view;
+    root.dataset.theme = theme;
+    if (!viewBtn) return;
+    const next = view === 'compact' ? 'full' : 'compact';
+    viewBtn.innerHTML = icon(next);
+    viewBtn.title = next === 'full' ? 'Full view' : 'Compact view';
+    viewBtn.setAttribute('aria-label', viewBtn.title);
+  }
+
+  function setView(next) {
+    view = next === 'compact' ? 'compact' : 'full';
+    applyLook();
+    persist();
+    app.onViewChange?.(view);
+    window.dispatchEvent(new Event('resize'));
+  }
+
+  function setTheme(next) {
+    theme = next === 'dark' ? 'dark' : 'light';
+    applyLook();
+    store.set('suite-theme', theme);
+    persist();
+    app.onThemeChange?.(theme);
+  }
+
+  function refreshButtons() {
+    if (!buttons.undo) return;
+    buttons.undo.disabled = app.history ? !app.history.canUndo() : !undoStack.length;
+    buttons.redo.disabled = app.history ? !app.history.canRedo() : !redoStack.length;
+  }
+
+  function restore(saved) {
+    if (app.upgrade) saved = app.upgrade(saved);
+    const wrapped = saved && saved.suite;
+    if (wrapped) {
+      if (saved.app !== app.id) throw new Error(`this was saved by "${saved.app}"`);
+      if (saved.view) view = saved.view === 'compact' ? 'compact' : 'full';
+      if (saved.theme) theme = saved.theme === 'dark' ? 'dark' : 'light';
+      applyLook();
+    }
+    setState(wrapped ? saved.data : saved);
+  }
+
+  function resetHistory() {
+    last = snapshot();
+    lastLook = lookNow();
+    undoStack = [];
+    redoStack = [];
+    refreshButtons();
+  }
+
+  function saveFile() {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(envelope(), null, 2)], { type: 'application/json' }));
+    a.download = app.id + '.json';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  }
+
+  async function loadFile(file) {
+    check();
+    const before = JSON.stringify(app.getState());
+    const owner = FILE_KEY.exec(await file.slice(0, 400).text());
+    if (!owner) { toast(`Not opened: this is not a ${app.title} file.`); return; }
+    if (owner[1] !== app.id) { toast(`Not opened: this file belongs to ${owner[2] ? `"${JSON.parse(owner[2])}"` : `the app "${owner[1]}"`}, not to ${app.title}.`); return; }
     try {
-      const bytes = Uint8Array.from(atob(code().replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
-      const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
-      const saved = JSON.parse(await new Response(stream).text());
-      window.postMessage({ type: 'embed-init', state: saved.data }, '*');
+      const data = JSON.parse(await file.text()).data;
+      app.history?.mark();
+      app.setState(data);
+    } catch {
+      app.setState(JSON.parse(before));
+      toast('Not opened: the file is damaged.');
+    }
+    check();
+  }
+
+  function openFile() {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = '.json,application/json';
+    input.onchange = () => input.files[0] && loadFile(input.files[0]);
+    input.click();
+  }
+
+  function buildBar() {
+    let bar = document.querySelector('.suite-bar');
+    if (!bar) {
+      bar = document.createElement('header');
+      bar.className = 'suite-bar';
+      document.body.prepend(bar);
+    }
+    let heading = bar.querySelector('h1');
+    if (titled && !heading) {
+      heading = document.createElement('h1');
+      heading.className = 'full-only';
+      heading.textContent = app.title;
+      bar.prepend(heading);
+    } else if (!titled) heading?.remove();
+    const tools = document.createElement('div');
+    tools.className = 'suite-tools';
+    const add = (name, title, run) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.title = title;
+      b.setAttribute('aria-label', title);
+      b.innerHTML = icon(name);
+      b.onclick = run;
+      tools.appendChild(b);
+      buttons[name] = b;
+    };
+    add('undo', 'Undo', undo);
+    add('redo', 'Redo', redo);
+    add('open', 'Open file', openFile);
+    add('save', 'Save to file', saveFile);
+    add('theme', 'Light / dark', () => setTheme(theme === 'dark' ? 'light' : 'dark'));
+    viewBtn = document.createElement('button');
+    viewBtn.type = 'button';
+    viewBtn.className = 'suite-view';
+    viewBtn.onclick = () => setView(view === 'compact' ? 'full' : 'compact');
+    tools.append(viewBtn);
+    if (root.hasAttribute('data-site') && !embedded) {
+      const note = document.createElement('span');
+      note.className = 'suite-note';
+      note.textContent = 'AI-made app';
+      tools.prepend(note);
+    }
+    bar.append(tools);
+  }
+
+  const linkCode = () => embedded ? null : /^#s=([\w-]+)/.exec(location.hash)?.[1] ?? null;
+
+  async function readLink(code) {
+    const bytes = Uint8Array.from(atob(code.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+    const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+    return JSON.parse(await new Response(stream).text());
+  }
+
+  async function openLink(code, own) {
+    try {
+      const saved = await readLink(code);
+      if (!saved?.suite) throw new Error('not a saved state');
+      restore(saved);
     } catch (e) {
       console.error(e);
-      window.openOwnWork?.();
-      const el = note('The link could not be opened: it may be incomplete, or this browser may be too old.');
-      el.style.bottom = '32px';
-      setTimeout(() => el.remove(), 8000);
+      linked = false;
+      setState(app.initial);
+      if (own) try { restore(own); } catch { setState(app.initial); }
+      toast('The link could not be opened: it may be incomplete, or this browser may be too old.');
     }
+    const chosen = store.get('suite-theme');
+    if (chosen) theme = chosen === 'dark' ? 'dark' : 'light';
+    applyLook();
+    app.onThemeChange?.(theme);
+    resetHistory();
+  }
+
+  function start(options) {
+    app = options;
+    document.title = app.title;
+    theme = store.get('suite-theme') === 'dark' ? 'dark' : 'light';
+    buildBar();
+    setupLabels();
+    applyLook();
+
+    let saved = window.__embedState ?? null;
+    if (!saved) try { saved = JSON.parse(store.get('suite:' + app.id)); } catch {}
+    const sharedTheme = store.get('suite-theme');
+    const code = linkCode();
+    linked = !!code;
+    try {
+      restore((linked ? null : saved) ?? app.initial);
+    } catch (e) {
+      console.error(e);
+      setState(app.initial);
+      toast('The saved state could not be restored.');
+    }
+    if (sharedTheme && sharedTheme !== theme) { theme = sharedTheme === 'dark' ? 'dark' : 'light'; applyLook(); app.onThemeChange?.(theme); }
+    resetHistory();
+    if (code) openLink(code, saved);
+    window.addEventListener('hashchange', () => { if (linkCode()) location.reload(); });
+
+    const arm = () => setTimeout(() => { if (!ready) { check(); ready = true; } }, 300);
+    if (document.readyState === 'complete') arm(); else window.addEventListener('load', arm);
+
+    for (const type of ['input', 'change', 'click', 'pointerup', 'keyup', 'wheel']) document.addEventListener(type, changed, { capture: true, passive: true });
+    window.addEventListener('pagehide', check);
+    document.addEventListener('visibilitychange', () => { if (document.hidden) check(); });
+    document.addEventListener('keydown', e => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+      const key = e.key.toLowerCase();
+      if (key === 's' && !embedded) { e.preventDefault(); saveFile(); return; }
+      if (e.target.closest?.('input, textarea, select, math-field, [contenteditable="true"]')) return;
+      if (key === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); }
+      else if (key === 'y') { e.preventDefault(); redo(); }
+    });
+  }
+
+  window.addEventListener('message', e => {
+    if (embedded && app && e.source === window.parent && e.data?.type === 'embed-save-request') {
+      check();
+      window.parent.postMessage({ type: 'embed-save', state: envelope(), asked: true }, '*');
+      return;
+    }
+    if (!embedded || !app || e.source !== window.parent || e.data?.type !== 'embed-init' || !e.data.state) return;
+    try {
+      restore(e.data.state);
+    } catch (err) {
+      console.error(err);
+      setState(app.initial);
+      toast('The saved state could not be restored.');
+    }
+    resetHistory();
+    ready = true;
   });
+
+  applyLook();
+  window.Suite = { start, changed, undo, redo, setView, setTheme, toast, refreshButtons, embedded, get view() { return view; }, get theme() { return theme; } };
 })();
+</script>
+<script>function cloneRowsForSave(){
+  return JSON.parse(JSON.stringify(rows, (k,v)=>{
+    if(k==='_integralDragHandlers') return undefined;
+    if(typeof v==='function') return undefined;
+    return v;
+  })).map(r=>({ ...r, confirmedExpr:r.confirmedExpr ?? '' }));
+}
+
+function gliderPositions(){
+  const found = {};
+  rows.forEach(r=>{
+    if(getKind(r.expr)!=='glider') return;
+    const pt = registry[r.label]?.jsxObjs?.[0];
+    const pos = pt ? {x:pt.X(), y:pt.Y()} : _preservedGliderPos[r.label];
+    if(pos && isFinite(pos.x) && isFinite(pos.y)) found[r.label] = {x:+pos.x.toPrecision(10), y:+pos.y.toPrecision(10)};
+  });
+  return found;
+}
+
+function restoreGliderPositions(saved){
+  for(const label of Object.keys(_preservedGliderPos)) delete _preservedGliderPos[label];
+  for(const [label, pos] of Object.entries(saved || {}))
+    if(isFinite(pos?.x) && isFinite(pos?.y)) _preservedGliderPos[label] = {x:+pos.x, y:+pos.y};
+}
+
+function plotState(){
+  const gliders = gliderPositions();
+  return {
+    v: 1,
+    rows: cloneRowsForSave(),
+    constants: constants.map(c=>({name:c.name, expr:c.expr, raw:c.raw})),
+    ...(Object.keys(gliders).length ? {gliders} : {}),
+    bbox: board.getBoundingBox().map(v=>+v.toPrecision(10)),
+    view: { grid:csState.gridMode, axes:csState.axes, labels:csState.labels, aspect:csState.aspect, input:csState.inputMode },
+  };
+}
+
+function restoreView(view){
+  if(!view) return;
+  if(GRID_STATES.includes(view.grid) && view.grid !== csState.gridMode) cycleGrid();
+  for(const key of ['axes','labels','aspect'])
+    if(typeof view[key]==='boolean' && view[key] !== csState[key]) toggleCSOption(key);
+  if(!csState.axes) applyCSOption('axes');
+  if(INPUT_MODES.includes(view.input)) while(csState.inputMode !== view.input) cycleInputMode();
+}
+
+function restorePlot(state){
+  if(!state) return;
+  restoreView(state.view);
+  if(Array.isArray(state.constants)){
+    constants = state.constants.map(c=>({
+      id: ++constantIdSeq, name:c.name, expr:c.expr, raw:c.raw||`${c.name}=${c.expr}`,
+      error:'', registeredName:null
+    }));
+  }
+  if(Array.isArray(state.rows)){
+    rowIdSeq = Math.max(rowIdSeq, ...state.rows.map(r=>+r.id||0), rowIdSeq);
+    restoreGliderPositions(state.gliders);
+    restoreSnapshot(state.rows); // runAll(true) inside also (re-)registers constants
+  }
+  if(Array.isArray(state.bbox) && state.bbox.length===4){
+    try{ board.setBoundingBox(state.bbox, false); }catch(e){}
+  }
+  updateUndoButtons();
+}
+
+const WORK_ID = 'mathplot';
+
+document.addEventListener('DOMContentLoaded', ()=>{
+  const old = !Suite.embedded && !localStorage.getItem('suite:'+WORK_ID) && localStorage.getItem('mathplot:work');
+  if(old) localStorage.setItem('suite:'+WORK_ID, old);
+  Suite.start({
+    id: WORK_ID,
+    title: 'MathPlot',
+    initial: plotState(),
+    getState: plotState,
+    setState: state=>{ fitBoard(); restorePlot(state); applyTheme(); },
+    upgrade: saved=>({
+      suite:1, app:WORK_ID,
+      ...(saved.suite ? saved : {data:saved}),
+      theme: saved.theme || (saved.suite ? saved.data : saved)?.view?.theme,
+    }),
+    history: {
+      undo, redo,
+      canUndo: ()=>undoStack.length>0,
+      canRedo: ()=>redoStack.length>0,
+      mark: ()=>pushCheckpoint(),
+    },
+    onThemeChange: applyTheme,
+  });
+});
 </script>
 </body>
 </html>

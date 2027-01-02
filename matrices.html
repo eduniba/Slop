@@ -4085,6 +4085,7 @@ else window.MatrixCases = (() => {
 <script>(() => {
   const root = document.documentElement;
   const embedded = window.parent !== window;
+  const titled = !embedded || window.name === 'oneclaute-window';
   const HISTORY_LIMIT = 100;
   const FILE_KEY = /^\uFEFF?\s*\{\s*"suite"\s*:\s*1\s*,\s*"app"\s*:\s*"([\w-]+)"(?:\s*,\s*"title"\s*:\s*("(?:[^"\\]|\\.)*"))?/;
   const ICONS = {
@@ -4170,7 +4171,7 @@ else window.MatrixCases = (() => {
       return;
     }
     lastLook = look;
-    if (ready) {
+    if (ready && !app.history) {
       undoStack.push(last);
       if (undoStack.length > HISTORY_LIMIT) undoStack.shift();
       redoStack = [];
@@ -4195,8 +4196,14 @@ else window.MatrixCases = (() => {
     persist();
     refreshButtons();
   }
-  const undo = () => step(() => undoStack, () => redoStack);
-  const redo = () => step(() => redoStack, () => undoStack);
+  function ownStep(name) {
+    check();
+    app.history[name]();
+    check();
+    refreshButtons();
+  }
+  const undo = () => app.history ? ownStep('undo') : step(() => undoStack, () => redoStack);
+  const redo = () => app.history ? ownStep('redo') : step(() => redoStack, () => undoStack);
 
   function applyLook() {
     root.dataset.view = view;
@@ -4226,11 +4233,12 @@ else window.MatrixCases = (() => {
 
   function refreshButtons() {
     if (!buttons.undo) return;
-    buttons.undo.disabled = !undoStack.length;
-    buttons.redo.disabled = !redoStack.length;
+    buttons.undo.disabled = app.history ? !app.history.canUndo() : !undoStack.length;
+    buttons.redo.disabled = app.history ? !app.history.canRedo() : !redoStack.length;
   }
 
   function restore(saved) {
+    if (app.upgrade) saved = app.upgrade(saved);
     const wrapped = saved && saved.suite;
     if (wrapped) {
       if (saved.app !== app.id) throw new Error(`this was saved by "${saved.app}"`);
@@ -4264,7 +4272,9 @@ else window.MatrixCases = (() => {
     if (!owner) { toast(`Not opened: this is not a ${app.title} file.`); return; }
     if (owner[1] !== app.id) { toast(`Not opened: this file belongs to ${owner[2] ? `"${JSON.parse(owner[2])}"` : `the app "${owner[1]}"`}, not to ${app.title}.`); return; }
     try {
-      app.setState(JSON.parse(await file.text()).data);
+      const data = JSON.parse(await file.text()).data;
+      app.history?.mark();
+      app.setState(data);
     } catch {
       app.setState(JSON.parse(before));
       toast('Not opened: the file is damaged.');
@@ -4287,12 +4297,13 @@ else window.MatrixCases = (() => {
       bar.className = 'suite-bar';
       document.body.prepend(bar);
     }
-    if (!bar.querySelector('h1')) {
-      const h = document.createElement('h1');
-      h.className = 'full-only';
-      h.textContent = app.title;
-      bar.prepend(h);
-    }
+    let heading = bar.querySelector('h1');
+    if (titled && !heading) {
+      heading = document.createElement('h1');
+      heading.className = 'full-only';
+      heading.textContent = app.title;
+      bar.prepend(heading);
+    } else if (!titled) heading?.remove();
     const tools = document.createElement('div');
     tools.className = 'suite-tools';
     const add = (name, title, run) => {
@@ -4411,7 +4422,7 @@ else window.MatrixCases = (() => {
   });
 
   applyLook();
-  window.Suite = { start, changed, undo, redo, setView, setTheme, toast, embedded, get view() { return view; }, get theme() { return theme; } };
+  window.Suite = { start, changed, undo, redo, setView, setTheme, toast, refreshButtons, embedded, get view() { return view; }, get theme() { return theme; } };
 })();
 </script>
 <style>
@@ -4658,7 +4669,7 @@ input[type="text"] { text-align: center; }
 </head>
 <body>
 <header class="suite-bar">
-  <h1 hidden>Matrices</h1>
+  <h1 class="full-only">Matrices</h1>
   <div class="seg" id="tabs">
     <button type="button" class="active" data-tab="tab-rowops" onclick="switchTab('tab-rowops')">Row operations</button>
     <button type="button" data-tab="tab-product" onclick="switchTab('tab-product')">Product</button>

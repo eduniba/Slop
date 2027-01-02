@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="fr" translate="no">
+<html data-site lang="fr" translate="no">
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -18,6 +18,142 @@
   // no virtual keyboard
   try { window.mathVirtualKeyboard.policy = 'manual'; } catch (e) {}
 </script>
+<style>:root {
+  color-scheme: light;
+  --bg: #eef1f5;
+  --surface: #ffffff;
+  --surface2: #f6f8fb;
+  --surface3: #e4e9f0;
+  --border: #d5dbe3;
+  --border2: #aeb9c6;
+  --text: #2b3440;
+  --text2: #4a5462;
+  --text3: #7a8492;
+  --accent: #0b62e4;
+  --accent2: #fd7e14;
+  --danger: #c62f3f;
+  --green: #198754;
+  --plus: #d9480f;
+  --minus: #1c62d6;
+  --on-accent: #ffffff;
+  --radius: 6px;
+  --font-family: system-ui, -apple-system, sans-serif;
+  --accent-soft: color-mix(in srgb, var(--accent) 14%, var(--surface));
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #12161c;
+  --surface: #1b212a;
+  --surface2: #232b36;
+  --surface3: #2e3845;
+  --border: #36414f;
+  --border2: #4f5e71;
+  --text: #e6ebf1;
+  --text2: #a8b3c1;
+  --text3: #7b8796;
+  --accent: #6ea8fe;
+  --accent2: #ffa05c;
+  --danger: #ff8591;
+  --green: #6fd39a;
+  --plus: #ff9a57;
+  --minus: #78adff;
+  --on-accent: #101822;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; padding: 20px; background: var(--bg); color: var(--text); font: 15px/1.4 var(--font-family); }
+[data-view="compact"] body { padding: 8px; }
+[data-view="compact"] .full-only, [data-view="full"] .compact-only { display: none !important; }
+
+table { font: inherit; color: inherit; }
+button, select, input, textarea { font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 3px 10px; }
+button, select { cursor: pointer; }
+button:hover:not(:disabled), select:hover { border-color: var(--accent); }
+button:disabled { opacity: .35; cursor: default; }
+:is(button, select, input, textarea, [data-fold]):focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+button.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 86%, var(--text)); }
+input.stepper::-webkit-inner-spin-button { opacity: 1; height: 1.6em; margin-left: 4px; cursor: pointer; }
+input.bad { border-color: var(--danger); color: var(--danger); }
+
+math-field { color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); --caret-color: var(--accent); --selection-background-color: var(--accent-soft); --selection-color: var(--text); --contains-highlight-background-color: transparent; }
+math-field:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; }
+math-field::part(menu-toggle), math-field::part(virtual-keyboard-toggle) { display: none; }
+
+.panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px; }
+.muted { color: var(--text2); }
+.error { color: var(--danger); font-size: 12.5px; }
+
+.suite-bar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 14px; }
+.suite-bar h1 { font-size: 19px; font-weight: 700; color: var(--accent); margin: 0 8px 0 0; }
+.suite-tools { display: flex; gap: 4px; margin-left: auto; }
+.suite-tools button, .suite-view { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; padding: 0; }
+.suite-tools svg, .suite-view svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+[data-view="compact"] .suite-bar { gap: 6px; margin-bottom: 6px; font-size: 13px; }
+[data-view="compact"] .suite-bar :is(button, select, input) { padding: 1px 7px; }
+[data-view="compact"] .suite-tools { gap: 2px; }
+[data-view="compact"] :is(.suite-tools button, .suite-view) { width: 25px; height: 25px; padding: 0; }
+[data-view="compact"] :is(.suite-tools, .suite-view) svg { width: 14px; height: 14px; }
+.suite-view { flex: none; }
+
+.suite-note { align-self: center; margin-right: 6px; color: var(--text2); font-size: 12px; white-space: nowrap; }
+.suite-tools svg { color: var(--accent); }
+.suite-toast { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 9999; max-width: 90vw; padding: 7px 14px; background: var(--surface3); color: var(--text); border: 1px solid var(--border2); border-radius: var(--radius); font-size: 13px; }
+
+.suite-plot { position: relative; flex: 1; min-width: 0; min-height: 220px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+.suite-plot canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: move; touch-action: none; }
+.suite-plot > button { position: absolute; right: 8px; bottom: 8px; padding: 2px 9px; font-size: 12.5px; }
+.suite-plot > .error { position: absolute; left: 8px; top: 6px; padding: 1px 7px; background: var(--surface); border-radius: var(--radius); pointer-events: none; }
+.suite-plot > .error:empty { display: none; }
+[data-view="compact"] .suite-plot { min-height: 120px; }
+.suite-plot [data-fold] { padding-right: 24px; cursor: pointer; user-select: none; }
+.suite-plot [data-fold]:hover { color: var(--accent); }
+[data-fold]::after { content: ""; position: absolute; right: 9px; top: 10px; width: 6px; height: 6px; border: solid var(--text3); border-width: 1.5px 1.5px 0 0; transform: rotate(-45deg); }
+[data-view="compact"] [data-fold]::after { top: 8px; right: 8px; }
+[data-fold].folded > * { display: none; }
+[data-fold].folded::before { content: attr(data-fold); font-size: 12.5px; line-height: 20px; }
+[data-fold].folded::after { transform: translateY(-2px) rotate(135deg); }
+.suite-plot [data-fold=""].folded { min-width: 24px; min-height: 26px; padding: 0; }
+
+.suite-fields { flex: none; gap: 8px 18px; }
+.suite-fields label { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.suite-fields math-field { min-width: 0; font-size: 19px; padding: 2px 6px; }
+.suite-fields .field { flex: 0 1 300px; }
+.suite-fields .field math-field { flex: 1; }
+.suite-fields .stepper { width: 84px; height: 42px; font-size: 18px; padding: 2px 6px 2px 10px; }
+[data-view="compact"] .suite-fields { gap: 4px 14px; }
+[data-view="compact"] .suite-fields math-field { font-size: 16px; padding: 0 4px; }
+[data-view="compact"] .suite-fields .field { flex: 1 1 200px; max-width: 300px; }
+[data-view="compact"] .suite-fields .stepper { width: 66px; height: 36px; font-size: 15px; padding: 0 4px 0 8px; }
+
+.seg { display: inline-flex; }
+.seg button { padding: 4px 11px; border-radius: 0; margin-left: -1px; color: var(--text2); }
+.seg button:first-child { border-radius: var(--radius) 0 0 var(--radius); }
+.seg button:last-child { border-radius: 0 var(--radius) var(--radius) 0; }
+.auto { position: relative; display: flex; }
+.auto > span { position: absolute; left: 7px; top: 50%; transform: translateY(-50%); color: var(--text3); font-size: 12.5px; pointer-events: none; }
+.auto.filled > span, .auto:focus-within > span { display: none; }
+.suite-fields .auto { flex: 1; min-width: 0; }
+.corner { position: absolute; right: 8px; bottom: 8px; display: flex; align-items: center; gap: 6px; }
+.corner button { position: static; padding: 1px 9px; font-size: 12.5px; }
+.corner button:not(.primary) { background: var(--surface); }
+.seg button.on, .corner .seg button.on:not(.primary) { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+
+.suite-legend { position: absolute; left: 8px; bottom: 8px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); font-size: 13.5px; }
+.suite-legend > button { display: flex; align-items: center; gap: 6px; border: 0; padding: 3px 9px; font-size: 12.5px; background: none; }
+.suite-legend > button::after { content: ""; width: 6px; height: 6px; border: solid var(--text3); border-width: 1.5px 1.5px 0 0; transform: translateY(2px) rotate(-45deg); }
+.suite-legend.open > button::after { transform: translateY(-2px) rotate(135deg); }
+.suite-legend-body { display: none; padding: 7px 10px 3px; gap: 4px; }
+.suite-legend.open .suite-legend-body { display: grid; }
+.suite-legend label { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
+.suite-legend .row { display: flex; align-items: center; gap: 8px; }
+.suite-legend input[type="checkbox"] { accent-color: var(--accent); margin: 0; }
+.suite-legend input[type="range"] { width: 70px; padding: 0; accent-color: var(--accent); }
+.suite-legend output { min-width: 2.2em; font-variant-numeric: tabular-nums; }
+[data-view="compact"] .suite-legend { left: 6px; bottom: 6px; font-size: 13px; }
+
+@media print { .suite-tools, .suite-view, .suite-toast { display: none !important; } }
+</style>
 <style>
   :root{
     --board:#16281f;
@@ -30,117 +166,62 @@
     --accent-yellow:#f0c453;
     --accent-red:#e2574c;
     --accent-blue:#7fb2c9;
-    --ui-bg:#f4f1ea;
-    --ui-panel:#ffffff;
-    --ui-ink:#1e2622;
-    --ui-line:#dcd6c8;
-  }
-  *{box-sizing:border-box;}
-  body{
-    margin:0;
-    background:var(--ui-bg);
-    color:var(--ui-ink);
-    font-family:'IBM Plex Sans', sans-serif;
-    padding:0;
   }
   .wrap{width:100%;}
-  .panel{
-    position:relative;
-    background:var(--ui-panel);
-    border:none;
-    border-radius:0;
-    padding:12px 16px;
-    margin-bottom:0;
-  }
   .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;}
   input[type=text]{
     flex:1;
     min-width:240px;
     font-size:15px;
     padding:8px 12px;
-    border:1.5px solid var(--ui-line);
+    border:1.5px solid var(--border);
     border-radius:7px;
-    background:#fbfaf6;
-    color:var(--ui-ink);
+    background:var(--surface);
+    color:var(--text);
   }
   input[type=text]:focus{outline:2px solid var(--accent-blue); outline-offset:1px;}
-  button{
-    font-family:'IBM Plex Sans', sans-serif;
-    font-weight:600;
-    font-size:13.5px;
-    padding:8px 16px;
-    border-radius:7px;
-    border:none;
-    cursor:pointer;
-    transition:transform .08s ease, box-shadow .08s ease;
-  }
-  button:active{transform:translateY(1px);}
-  .btn-primary{background:#1e2622;color:#f4f1e6;}
-  .btn-primary:hover{background:#33403a;}
-  .btn-secondary{background:#eae5d8;color:#1e2622;}
-  .btn-secondary:hover{background:#ddd6c4;}
-  .btn-danger{background:#f6e4e2;color:#a13327;padding:6px 10px;font-size:12.5px;}
+  .btn-danger{color:var(--danger);}
   .error-box{
     display:none;
-    background:#fbeceb;
-    border:1px solid #eec4bf;
-    color:#a13327;
+    background:color-mix(in srgb, var(--danger) 12%, var(--surface));
+    border:1px solid color-mix(in srgb, var(--danger) 40%, var(--surface));
+    color:var(--danger);
     padding:8px 12px;
     border-radius:7px;
     margin-top:8px;
     font-size:13px;
     white-space:pre-line;
   }
-  .domain-row{display:flex;gap:6px;margin-bottom:6px;align-items:center;}
   .sign-row{display:flex;gap:6px;margin-bottom:6px;align-items:center;}
-  .sign-row input[type=text], .domain-row input[type=text]{
+  .sign-row input[type=text]{
     font-size:14px;
     padding:6px 10px;
-    border:1.3px solid var(--ui-line);
+    border:1.3px solid var(--border);
     border-radius:6px;
-    background:#fbfaf6;
+    background:var(--surface);
     min-width:0;
   }
-  .sign-row-num{font-size:12px;color:#8a9187;font-weight:600;white-space:nowrap;flex:0 0 100px;}
+  .sign-row-num{font-size:12px;color:var(--text2);font-weight:600;white-space:nowrap;flex:0 0 100px;}
   .sign-row .sign-label-input{flex:0 0 130px;}
   .sign-row .sign-cond-input{flex:0 0 200px;}
   .sign-row .sign-zeros-input{flex:0 0 130px;color:var(--accent-red);}
-  #domainInput{flex:0 0 280px;color:var(--accent-red);}
-  math-field{
-    display:block;
-    min-width:0;
-    font-size:16px;
-    padding:3px 8px;
-    border:1.3px solid var(--ui-line);
-    border-radius:6px;
-    background:#fbfaf6;
-    color:var(--ui-ink);
-    --caret-color:var(--ui-ink);
-    --selection-background-color:#cfe3ec;
-    --selection-color:var(--ui-ink);
-    --placeholder-color:#aab1a8;
-  }
+  math-field{display:block;min-width:0;font-size:16px;padding:3px 8px;--placeholder-color:var(--text3);}
   .help-overlay{display:none;position:fixed;inset:0;background:rgba(20,28,24,0.45);z-index:2000;align-items:center;justify-content:center;padding:16px;}
   .help-overlay.open{display:flex;}
-  .help-panel{background:#fff;border-radius:12px;box-shadow:0 12px 40px rgba(0,0,0,0.3);width:min(720px,100%);max-height:calc(100vh - 32px);display:flex;flex-direction:column;overflow:hidden;}
-  .help-head{display:flex;align-items:center;justify-content:space-between;padding:12px 18px;border-bottom:1px solid var(--ui-line);}
+  .help-panel{background:var(--surface);border-radius:12px;box-shadow:0 12px 40px rgba(0,0,0,0.3);width:min(720px,100%);max-height:calc(100vh - 32px);display:flex;flex-direction:column;overflow:hidden;}
+  .help-head{display:flex;align-items:center;justify-content:space-between;padding:12px 18px;border-bottom:1px solid var(--border);}
   .help-head h2{margin:0;font-size:16px;font-weight:600;}
   .help-body{padding:6px 18px 16px;overflow-y:auto;font-size:13.5px;line-height:1.5;}
-  .help-body h3{font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:#5c6a60;margin:16px 0 6px;}
+  .help-body h3{font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--text2);margin:16px 0 6px;}
   .help-body ul{margin:0;padding-left:18px;}
   .help-body li{margin:3px 0;}
-  .help-body code{font-family:'IBM Plex Mono',monospace;font-size:12.5px;background:#f1eee4;border-radius:4px;padding:1px 5px;}
+  .help-body code{font-family:'IBM Plex Mono',monospace;font-size:12.5px;background:var(--surface3);border-radius:4px;padding:1px 5px;}
   .help-body table{border-collapse:collapse;width:100%;}
   .help-body td{padding:3px 8px 3px 0;vertical-align:top;}
   .help-body td:first-child{white-space:nowrap;}
-  math-field:focus-within{outline:2px solid var(--accent-blue); outline-offset:1px;}
-  /* no virtual-keyboard button, no menu button */
-  math-field::part(virtual-keyboard-toggle),
-  math-field::part(menu-toggle){display:none;}
-  .domain-inline-label{font-size:13px;color:#5c6a60;font-weight:600;white-space:nowrap;flex:0 0 100px;}
-  .domain-row #domainInput{flex:0 1 280px;min-width:90px;}
-  .domain-row button{flex-shrink:0;}
-  .icon-btn{width:28px;height:28px;flex:0 0 auto;padding:0;display:flex;align-items:center;justify-content:center;font-size:14px;line-height:1;}
+  .domain-inline-label{color:var(--text2);white-space:nowrap;flex:none;}
+  #domainInput{flex:1 1 120px;min-width:90px;max-width:280px;color:var(--accent-red);}
+  .icon-btn{width:30px;height:30px;flex:0 0 auto;padding:0;display:flex;align-items:center;justify-content:center;font-size:14px;line-height:1;}
 
   .board-frame{
     background:var(--frame);
@@ -185,10 +266,8 @@
     line-height:1;
   }
   .board-icon-btn:hover{background:rgba(244,241,230,0.22);}
-  .board.plain-mode .board-icon-btn{background:#f0efe8;border-color:var(--ui-line);color:#1e2622;}
-  .panel.board-fullscreen-host .domain-row,
-  .panel.board-fullscreen-host #signRowsEl,
-  .panel.board-fullscreen-host .error-box{
+  .board.plain-mode .board-icon-btn{background:#f0efe8;border-color:#dcd6c8;color:#1e2622;}
+  .board-fullscreen-host :is(.suite-bar, #signRowsEl, .error-box){
     display:none;
   }
   .board-frame.fullscreen{
@@ -201,23 +280,23 @@
     left:0;
     flex-direction:column;
     gap:8px;
-    background:#fff;
-    border:1px solid var(--ui-line);
+    background:var(--surface);
+    border:1px solid var(--border);
     border-radius:8px;
     box-shadow:0 4px 16px rgba(0,0,0,0.2);
     padding:10px 12px;
     z-index:3;
   }
   .legend-popover.open{display:flex;}
-  .legend-opt{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--ui-ink);cursor:pointer;user-select:none;white-space:nowrap;}
+  .legend-opt{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--text);cursor:pointer;user-select:none;white-space:nowrap;}
   .legend-opt input{width:13px;height:13px;accent-color:#3b6fd1;cursor:pointer;}
   .row-color-popover{
     position:fixed;
     display:none;
     grid-template-columns:repeat(5, 20px);
     gap:5px;
-    background:#fff;
-    border:1px solid var(--ui-line);
+    background:var(--surface);
+    border:1px solid var(--border);
     border-radius:8px;
     box-shadow:0 4px 16px rgba(0,0,0,0.2);
     padding:8px;
@@ -225,14 +304,9 @@
   }
   .row-color-popover.open{display:grid;}
   .row-color-swatch{width:20px;height:20px;border-radius:4px;cursor:pointer;border:1px solid rgba(0,0,0,0.15);}
-  .icon-btn svg{flex:none;}
-  [data-view="compact"] .full-only{display:none !important;}
-  [data-view="compact"] .panel{padding:4px 8px;}
-  [data-view="compact"] :is(.domain-row, .sign-row){gap:4px;margin-bottom:0;}
-  [data-view="compact"] .domain-row{margin-bottom:4px;}
-  [data-view="compact"] .domain-inline-label{flex:none;font-size:12.5px;}
-  [data-view="compact"] :is(.domain-row, .sign-row) button{padding:1px 8px;font-size:13px;height:25px;}
-  [data-view="compact"] :is(.domain-row, .sign-row) .icon-btn{width:25px;padding:0;}
+  [data-view="compact"] .sign-row{gap:4px;margin-bottom:0;}
+  [data-view="compact"] .sign-row button{padding:1px 8px;font-size:13px;height:25px;}
+  [data-view="compact"] .icon-btn, [data-view="compact"] .sign-row .icon-btn{width:25px;height:25px;padding:0;}
   [data-view="compact"] math-field{font-size:15px;padding:0 5px;}
   [data-view="compact"] #signRowsEl{display:flex;flex-wrap:wrap;gap:4px 14px;}
   [data-view="compact"] .sign-row{flex:1 1 330px;max-width:460px;min-width:0;}
@@ -247,20 +321,16 @@
 </style>
 </head>
 <body>
+<header class="suite-bar">
+  <label class="domain-inline-label" for="domainInput">Domaine :</label>
+  <math-field id="domainInput"></math-field>
+  <button class="primary" id="confirmBtn" type="button">Confirmer</button>
+  <button id="importBtn" type="button">Import</button>
+  <button class="icon-btn full-only" id="helpBtn" type="button" aria-label="Aide" title="Aide / Help">?</button>
+</header>
+<textarea id="importCapture" aria-hidden="true" tabindex="-1" style="position:fixed;top:-9999px;left:-9999px;width:1px;height:1px;opacity:0;padding:0;border:none;"></textarea>
 <div class="wrap">
-  <div class="panel">
-    <div class="domain-row">
-      <label class="domain-inline-label" for="domainInput">Domaine :</label>
-      <math-field id="domainInput"></math-field>
-      <button class="btn-secondary" id="importBtn" type="button" style="margin-left:auto;">Import</button>
-      <button class="btn-secondary icon-btn" id="openFileBtn" type="button" aria-label="Ouvrir un fichier" title="Ouvrir un fichier"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 13V3h4.5l1.5 2h7v8z"/></svg></button>
-      <button class="btn-secondary icon-btn" id="saveFileBtn" type="button" aria-label="Enregistrer dans un fichier" title="Enregistrer dans un fichier"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3a1 1 0 0 1 1-1h8.5L14 4.5V13a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1z"/><path d="M5 2v3.5h5.5V2M4.5 14V9h7v5"/></svg></button>
-      <textarea id="importCapture" aria-hidden="true" tabindex="-1" style="position:fixed;top:-9999px;left:-9999px;width:1px;height:1px;opacity:0;padding:0;border:none;"></textarea>
-      <button class="btn-primary" id="confirmBtn">Confirmer</button>
-      <button class="btn-secondary icon-btn full-only" id="helpBtn" type="button" aria-label="Aide" title="Aide / Help">?</button>
-      <button class="btn-secondary icon-btn" id="viewBtn" type="button"></button>
-    </div>
-
+  <div>
     <div id="signRowsEl"></div>
 
     <div class="error-box" id="errorBox"></div>
@@ -275,7 +345,7 @@
             <label class="legend-opt"><input type="checkbox" id="optArrows"> f'</label>
             <label class="legend-opt"><input type="checkbox" id="optArches"> f''</label>
             <label class="legend-opt"><input type="checkbox" id="optPlain"> plain</label>
-            <button type="button" class="btn-secondary" id="resetZonesBtn" style="font-size:12px;padding:5px 10px;">Réinitialiser les intervalles</button>
+            <button type="button" id="resetZonesBtn" style="font-size:12px;padding:5px 10px;">Réinitialiser les intervalles</button>
           </div>
         </div>
         <div id="diagramContainer"></div>
@@ -286,11 +356,354 @@
 
 <div class="help-overlay" id="helpOverlay">
   <div class="help-panel" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
-    <div class="help-head"><h2 id="helpTitle"></h2><button type="button" class="btn-secondary icon-btn" id="helpClose" aria-label="Close">✕</button></div>
+    <div class="help-head"><h2 id="helpTitle"></h2><button type="button" class="icon-btn" id="helpClose" aria-label="Close">✕</button></div>
     <div class="help-body" id="helpBody"></div>
   </div>
 </div>
 
+<script>(() => {
+  const root = document.documentElement;
+  const embedded = window.parent !== window;
+  const titled = !embedded || window.name === 'oneclaute-window';
+  const HISTORY_LIMIT = 100;
+  const FILE_KEY = /^\uFEFF?\s*\{\s*"suite"\s*:\s*1\s*,\s*"app"\s*:\s*"([\w-]+)"(?:\s*,\s*"title"\s*:\s*("(?:[^"\\]|\\.)*"))?/;
+  const ICONS = {
+    undo: '<path d="M6 3 2.5 6.5 6 10"/><path d="M2.5 6.5H9a4 4 0 0 1 0 8H6"/>',
+    redo: '<path d="M10 3l3.5 3.5L10 10"/><path d="M13.5 6.5H7a4 4 0 0 0 0 8h3"/>',
+    open: '<path d="M1.5 13V3h4.5l1.5 2h7v8z"/>',
+    save: '<path d="M2 3a1 1 0 0 1 1-1h8.5L14 4.5V13a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1z"/><path d="M5 2v3.5h5.5V2M4.5 14V9h7v5"/>',
+    theme: '<circle cx="8" cy="8" r="6"/><path d="M8 2a6 6 0 0 1 0 12z" fill="currentColor"/>',
+    compact: '<path d="M6.5 2v4.5H2M9.5 14V9.5H14M6.5 6.5 2 2M9.5 9.5 14 14"/>',
+    full: '<path d="M2 6V2h4M14 10v4h-4M2 2l4.5 4.5M14 14 9.5 9.5"/>',
+  };
+
+  let app = null, view = embedded ? 'compact' : 'full', theme = 'light';
+  let last = '', lastLook = '', undoStack = [], redoStack = [], ready = false, linked = false, timer = 0, buttons = {}, viewBtn, folded = new Set();
+
+  const store = {
+    get(key) { if (embedded) return null; try { return localStorage.getItem(key); } catch { return null; } },
+    set(key, value) { if (embedded) return; try { localStorage.setItem(key, value); } catch {} },
+  };
+
+  const icon = name => `<svg viewBox="0 0 16 16" aria-hidden="true">${ICONS[name]}</svg>`;
+  const labels = () => [...document.querySelectorAll('[data-fold]')];
+  function getState() {
+    const state = app.getState();
+    return folded.size ? { ...state, look: { ...state.look, folded: [...folded] } } : state;
+  }
+  function setState(state) {
+    const saved = state?.look?.folded;
+    folded = new Set(Array.isArray(saved) ? labels().map(el => el.id).filter(id => saved.includes(id)) : []);
+    showFolded();
+    app.setState(state);
+  }
+  function showFolded() {
+    for (const el of labels()) {
+      el.classList.toggle('folded', folded.has(el.id));
+      el.setAttribute('aria-expanded', !folded.has(el.id));
+      el.title = folded.has(el.id) ? 'Show' : 'Hide';
+    }
+  }
+  function setupLabels() {
+    for (const el of labels()) {
+      el.tabIndex = 0;
+      el.setAttribute('role', 'button');
+      const flip = () => {
+        if (!folded.delete(el.id)) folded.add(el.id);
+        showFolded();
+        app.onThemeChange?.(theme);
+        changed();
+      };
+      el.addEventListener('click', flip);
+      el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flip(); } });
+    }
+  }
+
+  const snapshot = () => JSON.stringify({ ...getState(), look: undefined });
+  const lookNow = () => JSON.stringify(getState().look ?? null);
+  const envelope = () => ({ suite: 1, app: app.id, title: app.title, view, theme, data: getState() });
+
+  function toast(text) {
+    document.querySelector('.suite-toast')?.remove();
+    const el = document.createElement('div');
+    el.className = 'suite-toast';
+    el.setAttribute('role', 'status');
+    el.textContent = text;
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), Math.max(4000, text.length * 65));
+  }
+
+  function persist() {
+    if (!ready) return;
+    const state = envelope();
+    if (embedded) window.parent.postMessage({ type: 'embed-save', state }, '*');
+    else if (!linked) store.set('suite:' + app.id, JSON.stringify(state));
+  }
+
+  function check() {
+    clearTimeout(timer);
+    timer = 0;
+    if (!app) return;
+    const now = snapshot(), look = lookNow();
+    if (now === last) {
+      if (look !== lastLook) { lastLook = look; persist(); }
+      return;
+    }
+    lastLook = look;
+    if (ready && !app.history) {
+      undoStack.push(last);
+      if (undoStack.length > HISTORY_LIMIT) undoStack.shift();
+      redoStack = [];
+    }
+    last = now;
+    persist();
+    refreshButtons();
+  }
+
+  function changed() {
+    clearTimeout(timer);
+    timer = setTimeout(check, 300);
+  }
+
+  function step(from, to) {
+    check();
+    if (!from().length) return;
+    to().push(last);
+    setState({ ...JSON.parse(from().pop()), look: JSON.parse(lastLook) });
+    last = snapshot();
+    lastLook = lookNow();
+    persist();
+    refreshButtons();
+  }
+  function ownStep(name) {
+    check();
+    app.history[name]();
+    check();
+    refreshButtons();
+  }
+  const undo = () => app.history ? ownStep('undo') : step(() => undoStack, () => redoStack);
+  const redo = () => app.history ? ownStep('redo') : step(() => redoStack, () => undoStack);
+
+  function applyLook() {
+    root.dataset.view = view;
+    root.dataset.theme = theme;
+    if (!viewBtn) return;
+    const next = view === 'compact' ? 'full' : 'compact';
+    viewBtn.innerHTML = icon(next);
+    viewBtn.title = next === 'full' ? 'Full view' : 'Compact view';
+    viewBtn.setAttribute('aria-label', viewBtn.title);
+  }
+
+  function setView(next) {
+    view = next === 'compact' ? 'compact' : 'full';
+    applyLook();
+    persist();
+    app.onViewChange?.(view);
+    window.dispatchEvent(new Event('resize'));
+  }
+
+  function setTheme(next) {
+    theme = next === 'dark' ? 'dark' : 'light';
+    applyLook();
+    store.set('suite-theme', theme);
+    persist();
+    app.onThemeChange?.(theme);
+  }
+
+  function refreshButtons() {
+    if (!buttons.undo) return;
+    buttons.undo.disabled = app.history ? !app.history.canUndo() : !undoStack.length;
+    buttons.redo.disabled = app.history ? !app.history.canRedo() : !redoStack.length;
+  }
+
+  function restore(saved) {
+    if (app.upgrade) saved = app.upgrade(saved);
+    const wrapped = saved && saved.suite;
+    if (wrapped) {
+      if (saved.app !== app.id) throw new Error(`this was saved by "${saved.app}"`);
+      if (saved.view) view = saved.view === 'compact' ? 'compact' : 'full';
+      if (saved.theme) theme = saved.theme === 'dark' ? 'dark' : 'light';
+      applyLook();
+    }
+    setState(wrapped ? saved.data : saved);
+  }
+
+  function resetHistory() {
+    last = snapshot();
+    lastLook = lookNow();
+    undoStack = [];
+    redoStack = [];
+    refreshButtons();
+  }
+
+  function saveFile() {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(envelope(), null, 2)], { type: 'application/json' }));
+    a.download = app.id + '.json';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  }
+
+  async function loadFile(file) {
+    check();
+    const before = JSON.stringify(app.getState());
+    const owner = FILE_KEY.exec(await file.slice(0, 400).text());
+    if (!owner) { toast(`Not opened: this is not a ${app.title} file.`); return; }
+    if (owner[1] !== app.id) { toast(`Not opened: this file belongs to ${owner[2] ? `"${JSON.parse(owner[2])}"` : `the app "${owner[1]}"`}, not to ${app.title}.`); return; }
+    try {
+      const data = JSON.parse(await file.text()).data;
+      app.history?.mark();
+      app.setState(data);
+    } catch {
+      app.setState(JSON.parse(before));
+      toast('Not opened: the file is damaged.');
+    }
+    check();
+  }
+
+  function openFile() {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = '.json,application/json';
+    input.onchange = () => input.files[0] && loadFile(input.files[0]);
+    input.click();
+  }
+
+  function buildBar() {
+    let bar = document.querySelector('.suite-bar');
+    if (!bar) {
+      bar = document.createElement('header');
+      bar.className = 'suite-bar';
+      document.body.prepend(bar);
+    }
+    let heading = bar.querySelector('h1');
+    if (titled && !heading) {
+      heading = document.createElement('h1');
+      heading.className = 'full-only';
+      heading.textContent = app.title;
+      bar.prepend(heading);
+    } else if (!titled) heading?.remove();
+    const tools = document.createElement('div');
+    tools.className = 'suite-tools';
+    const add = (name, title, run) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.title = title;
+      b.setAttribute('aria-label', title);
+      b.innerHTML = icon(name);
+      b.onclick = run;
+      tools.appendChild(b);
+      buttons[name] = b;
+    };
+    add('undo', 'Undo', undo);
+    add('redo', 'Redo', redo);
+    add('open', 'Open file', openFile);
+    add('save', 'Save to file', saveFile);
+    add('theme', 'Light / dark', () => setTheme(theme === 'dark' ? 'light' : 'dark'));
+    viewBtn = document.createElement('button');
+    viewBtn.type = 'button';
+    viewBtn.className = 'suite-view';
+    viewBtn.onclick = () => setView(view === 'compact' ? 'full' : 'compact');
+    tools.append(viewBtn);
+    if (root.hasAttribute('data-site') && !embedded) {
+      const note = document.createElement('span');
+      note.className = 'suite-note';
+      note.textContent = 'AI-made app';
+      tools.prepend(note);
+    }
+    bar.append(tools);
+  }
+
+  const linkCode = () => embedded ? null : /^#s=([\w-]+)/.exec(location.hash)?.[1] ?? null;
+
+  async function readLink(code) {
+    const bytes = Uint8Array.from(atob(code.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+    const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+    return JSON.parse(await new Response(stream).text());
+  }
+
+  async function openLink(code, own) {
+    try {
+      const saved = await readLink(code);
+      if (!saved?.suite) throw new Error('not a saved state');
+      restore(saved);
+    } catch (e) {
+      console.error(e);
+      linked = false;
+      setState(app.initial);
+      if (own) try { restore(own); } catch { setState(app.initial); }
+      toast('The link could not be opened: it may be incomplete, or this browser may be too old.');
+    }
+    const chosen = store.get('suite-theme');
+    if (chosen) theme = chosen === 'dark' ? 'dark' : 'light';
+    applyLook();
+    app.onThemeChange?.(theme);
+    resetHistory();
+  }
+
+  function start(options) {
+    app = options;
+    document.title = app.title;
+    theme = store.get('suite-theme') === 'dark' ? 'dark' : 'light';
+    buildBar();
+    setupLabels();
+    applyLook();
+
+    let saved = window.__embedState ?? null;
+    if (!saved) try { saved = JSON.parse(store.get('suite:' + app.id)); } catch {}
+    const sharedTheme = store.get('suite-theme');
+    const code = linkCode();
+    linked = !!code;
+    try {
+      restore((linked ? null : saved) ?? app.initial);
+    } catch (e) {
+      console.error(e);
+      setState(app.initial);
+      toast('The saved state could not be restored.');
+    }
+    if (sharedTheme && sharedTheme !== theme) { theme = sharedTheme === 'dark' ? 'dark' : 'light'; applyLook(); app.onThemeChange?.(theme); }
+    resetHistory();
+    if (code) openLink(code, saved);
+    window.addEventListener('hashchange', () => { if (linkCode()) location.reload(); });
+
+    const arm = () => setTimeout(() => { if (!ready) { check(); ready = true; } }, 300);
+    if (document.readyState === 'complete') arm(); else window.addEventListener('load', arm);
+
+    for (const type of ['input', 'change', 'click', 'pointerup', 'keyup', 'wheel']) document.addEventListener(type, changed, { capture: true, passive: true });
+    window.addEventListener('pagehide', check);
+    document.addEventListener('visibilitychange', () => { if (document.hidden) check(); });
+    document.addEventListener('keydown', e => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+      const key = e.key.toLowerCase();
+      if (key === 's' && !embedded) { e.preventDefault(); saveFile(); return; }
+      if (e.target.closest?.('input, textarea, select, math-field, [contenteditable="true"]')) return;
+      if (key === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); }
+      else if (key === 'y') { e.preventDefault(); redo(); }
+    });
+  }
+
+  window.addEventListener('message', e => {
+    if (embedded && app && e.source === window.parent && e.data?.type === 'embed-save-request') {
+      check();
+      window.parent.postMessage({ type: 'embed-save', state: envelope(), asked: true }, '*');
+      return;
+    }
+    if (!embedded || !app || e.source !== window.parent || e.data?.type !== 'embed-init' || !e.data.state) return;
+    try {
+      restore(e.data.state);
+    } catch (err) {
+      console.error(err);
+      setState(app.initial);
+      toast('The saved state could not be restored.');
+    }
+    resetHistory();
+    ready = true;
+  });
+
+  applyLook();
+  window.Suite = { start, changed, undo, redo, setView, setTheme, toast, refreshButtons, embedded, get view() { return view; }, get theme() { return theme; } };
+})();
+</script>
 <script>
 "use strict";
 /* =========================================================
@@ -1128,7 +1541,7 @@ function render(rowsData, excludedRangesRaw, excludedPoints) {
 
     hideError();
     lastScheme = { rowsData, excludedRangesRaw, excludedPoints };
-    saveState();
+    Suite.changed();
   } catch (e) {
     showError('Erreur d\'affichage : ' + e.message);
   }
@@ -1172,45 +1585,12 @@ function rerenderLast() {
 optDots.onchange = rerenderLast;
 optArrows.onchange = () => { if (optArrows.checked) optArches.checked = false; rerenderLast(); };
 optArches.onchange = () => { if (optArches.checked) optArrows.checked = false; rerenderLast(); };
-const VIEW_ICONS = {
-  compact: '<path d="M6.5 2v4.5H2M9.5 14V9.5H14M6.5 6.5 2 2M9.5 9.5 14 14"/>',
-  full: '<path d="M2 6V2h4M14 10v4h-4M2 2l4.5 4.5M14 14 9.5 9.5"/>',
-};
-const viewBtn = document.getElementById('viewBtn');
-let view = window.parent === window ? 'full' : 'compact';
-
-function applyView() {
-  const next = view === 'compact' ? 'full' : 'compact', en = optPlain.checked;
-  document.documentElement.dataset.view = view;
-  viewBtn.innerHTML = `<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${VIEW_ICONS[next]}</svg>`;
-  viewBtn.title = next === 'full' ? (en ? 'Full view' : 'Vue complète') : (en ? 'Compact view' : 'Vue compacte');
-  viewBtn.setAttribute('aria-label', viewBtn.title);
-}
-applyView();
-
-function restoreView(state) {
-  if (state?.view !== 'compact' && state?.view !== 'full') return;
-  view = state.view;
-  applyView();
-}
-
-viewBtn.addEventListener('click', () => {
-  view = view === 'compact' ? 'full' : 'compact';
-  applyView();
-  rerenderLast();
-  saveState();
-});
-
 function applyLanguage() {
   const en = optPlain.checked;
-  applyView();
   const domainLabel = document.querySelector('.domain-inline-label');
   if (domainLabel) domainLabel.textContent = en ? 'Domain:' : 'Domaine :';
   confirmBtn.textContent = en ? 'Confirm' : 'Confirmer';
   importBtn.textContent = 'Import';
-  openFileBtn.title = en ? 'Open file' : 'Ouvrir un fichier';
-  saveFileBtn.title = en ? 'Save to file' : 'Enregistrer dans un fichier';
-  for (const b of [openFileBtn, saveFileBtn]) b.setAttribute('aria-label', b.title);
   resetZonesBtn.textContent = en ? 'Reset intervals' : 'Réinitialiser les intervalles';
   renderSignRows();
 }
@@ -1266,7 +1646,7 @@ window.addEventListener('mousemove', (e) => {
   scheduleAxisRerender();
 });
 window.addEventListener('mouseup', () => {
-  if (axisDragState) { axisDragState = null; saveState(); }
+  if (axisDragState) { axisDragState = null; Suite.changed(); }
 });
 
 /* ---- click a dot: empty <-> full ---- */
@@ -1327,9 +1707,6 @@ function addSignRow(label, value, zeros, color, dots) {
 }
 
 /* ---- MathLive fields ---- */
-const openFileBtn = document.getElementById('openFileBtn'), saveFileBtn = document.getElementById('saveFileBtn');
-const WORK_KEY = 'signscheme:work', standsAlone = window.parent === window;
-let ownWorkReady = false;
 const mlReady = customElements.whenDefined('math-field');
 
 function cfgMF(mf) {
@@ -1398,7 +1775,7 @@ function renderSignRows() {
 
     if (i === signRows.length - 1) {
       const addBtn = document.createElement('button');
-      addBtn.className = 'btn-secondary icon-btn'; addBtn.textContent = '+'; addBtn.type = 'button';
+      addBtn.className = 'icon-btn'; addBtn.textContent = '+'; addBtn.type = 'button';
       addBtn.onclick = () => addSignRow('', '', '');
       el.appendChild(addBtn);
     }
@@ -1606,7 +1983,6 @@ importBtn.onclick = doImport;
    ========================================================= */
 function currentState() {
   return {
-    view,
     domainValue: domainInput.value,
     opts: getOpts(),
     signRows: signRows.map(r => ({ label: r.label, value: r.value, zeros: r.zeros, color: r.color, dots: r.dots })),
@@ -1618,56 +1994,6 @@ function currentState() {
     leftMarginExtra,
   };
 }
-
-function saveState() {
-  const state = currentState();
-  window.parent?.postMessage({ type: 'embed-save', state }, '*');
-  if (ownWorkReady) try { localStorage.setItem(WORK_KEY, JSON.stringify(state)); } catch {}
-}
-
-function openOwnWork() {
-  try {
-    const saved = JSON.parse(localStorage.getItem(WORK_KEY));
-    restoreView(saved);
-    restoreState(saved);
-  } catch {}
-}
-
-function saveWorkFile() {
-  const work = { suite: 1, app: 'signscheme', title: 'Tableau de signes', data: currentState() };
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([JSON.stringify(work, null, 2)], { type: 'application/json' }));
-  a.download = 'signscheme.json';
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
-}
-
-async function readWorkFile(file) {
-  let work = null;
-  try { work = JSON.parse(await file.text()); } catch {}
-  if (work?.app !== 'signscheme' || !Array.isArray(work.data?.signRows)) {
-    const en = optPlain.checked;
-    const owner = work?.suite && work.app !== 'signscheme' ? work.title || work.app : '';
-    showError(owner
-      ? (en ? `Not opened: this file belongs to ${owner}.` : `Non ouvert : ce fichier appartient à ${owner}.`)
-      : (en ? 'Not opened: this is not a sign table file.' : "Non ouvert : ce n'est pas un fichier de tableau de signes."));
-    return;
-  }
-  restoreState(work.data);
-  saveState();
-}
-
-openFileBtn.addEventListener('click', () => {
-  const input = document.createElement('input');
-  input.type = 'file';
-  input.accept = '.json,application/json';
-  input.onchange = () => { if (input.files[0]) readWorkFile(input.files[0]); };
-  input.click();
-});
-saveFileBtn.addEventListener('click', saveWorkFile);
-document.addEventListener('keydown', e => {
-  if (standsAlone && (e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 's') { e.preventDefault(); saveWorkFile(); }
-});
 
 function restoreState(state) {
   if (!state || typeof state !== 'object') return;
@@ -1687,23 +2013,15 @@ function restoreState(state) {
       }));
     }
     if (typeof state.leftMarginExtra === 'number') leftMarginExtra = state.leftMarginExtra;
-    if (Array.isArray(state.signRows) && state.signRows.length) {
+    if (Array.isArray(state.signRows)) {
       signRows = [];
+      if (!state.signRows.length) addSignRow();
       state.signRows.forEach(r => addSignRow(legacyLatex(r.label), legacyLatex(r.value, plainToLatex), legacyLatex(r.zeros), r.color, r.dots));
     }
     applyLanguage();
     runConfirm();
   } catch (e) { /* malformed saved state — ignore and keep default seed */ }
 }
-
-window.addEventListener('message', (e) => {
-  if (e.source !== window.parent) return;
-  if (e.data?.type === 'embed-save-request') window.parent.postMessage({ type: 'embed-save', state: currentState(), asked: true }, '*');
-  if (e.data?.type === 'embed-init') mlReady.then(() => {
-    if (!standsAlone) restoreView(e.data.state);
-    restoreState(e.data.state);
-  });
-});
 
 const legendCogBtn = document.getElementById('legendCogBtn');
 const legendPopover = document.getElementById('legendPopover');
@@ -1716,7 +2034,7 @@ resetZonesBtn.addEventListener('click', () => {
   zoneOverrides = [];
   legendPopover.classList.remove('open');
   rerenderLast();
-  saveState();
+  Suite.changed();
 });
 document.addEventListener('click', (e) => {
   if (!legendPopover.classList.contains('open')) return;
@@ -1725,7 +2043,7 @@ document.addEventListener('click', (e) => {
 });
 
 const fullscreenBtn = document.getElementById('fullscreenBtn');
-const panelEl = document.querySelector('.panel');
+const panelEl = document.body;
 
 function setFullscreen(isFull) {
   boardFrameEl.classList.toggle('fullscreen', isFull);
@@ -1890,39 +2208,18 @@ addSignRow('', '', '');
 mlReady.then(() => {
   cfgMF(domainInput);
   runConfirm();
-  if (!standsAlone || /^#s=/.test(location.hash)) return;
-  openOwnWork();
-  ownWorkReady = true;
-});
-</script>
-<script>(() => {
-  if (window.parent !== window) return;
-  const code = () => /^#s=([\w-]+)/.exec(location.hash)?.[1] ?? null;
-  const note = text => {
-    const el = document.createElement('div');
-    el.textContent = text;
-    el.style.cssText = 'position:fixed;right:8px;bottom:6px;z-index:99999;padding:2px 8px;border-radius:6px;background:#ffffffe0;color:#444;font:12px system-ui,sans-serif;pointer-events:none';
-    document.body.append(el);
-    return el;
-  };
-  window.addEventListener('hashchange', () => { if (code()) location.reload(); });
-  window.addEventListener('load', async () => {
-    note('AI-made app');
-    if (!code()) return;
-    try {
-      const bytes = Uint8Array.from(atob(code().replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
-      const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
-      const saved = JSON.parse(await new Response(stream).text());
-      window.postMessage({ type: 'embed-init', state: saved.data }, '*');
-    } catch (e) {
-      console.error(e);
-      window.openOwnWork?.();
-      const el = note('The link could not be opened: it may be incomplete, or this browser may be too old.');
-      el.style.bottom = '32px';
-      setTimeout(() => el.remove(), 8000);
-    }
+  const old = !Suite.embedded && !localStorage.getItem('suite:signscheme') && localStorage.getItem('signscheme:work');
+  if (old) localStorage.setItem('suite:signscheme', old);
+  Suite.start({
+    id: 'signscheme',
+    title: 'Tableau de signes',
+    initial: currentState(),
+    getState: currentState,
+    setState: restoreState,
+    upgrade: saved => saved.suite ? saved : { suite: 1, app: 'signscheme', view: saved.view, data: saved },
+    onViewChange: rerenderLast,
   });
-})();
+});
 </script>
 </body>
 </html>
